@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 114.6,
+        "ceiling": 121.8,
         "floor": 1.5,
         "history": [
           {
@@ -329,11 +329,23 @@
             "ceiling": 114.6,
             "measured": 112.2,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 120.8,
+            "measured": 118.33,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 121.8,
+            "measured": 120.01,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 93.6,
+        "ceiling": 99.5,
         "floor": 0.2,
         "history": [
           {
@@ -622,11 +634,23 @@
             "ceiling": 93.6,
             "measured": 92.5,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 98.9,
+            "measured": 97.68,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 99.5,
+            "measured": 99.04,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 385.8,
+        "ceiling": 410.9,
         "floor": 2,
         "history": [
           {
@@ -1107,11 +1131,23 @@
             "ceiling": 385.8,
             "measured": 382.9,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 406,
+            "measured": 402.99,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 410.9,
+            "measured": 407.93,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 102.1,
+        "ceiling": 108.5,
         "floor": 1,
         "history": [
           {
@@ -1418,6 +1454,18 @@
             "ceiling": 102.1,
             "measured": 100.69,
             "reason": "shared triggerQuery helper in the core and its API row"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 107.8,
+            "measured": 105.78,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 108.5,
+            "measured": 107.25,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -1425,7 +1473,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 109.2,
+        "ceiling": 115.9,
         "floor": 1,
         "history": [
           {
@@ -1756,11 +1804,23 @@
             "ceiling": 109.2,
             "measured": 107.81,
             "reason": "shared triggerQuery helper in the core and its API row"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 115,
+            "measured": 112.99,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 115.9,
+            "measured": 114.6,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 90.1,
+        "ceiling": 95.6,
         "floor": 0.5,
         "history": [
           {
@@ -2025,11 +2085,23 @@
             "ceiling": 90.1,
             "measured": 88.7,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 94.9,
+            "measured": 93.4,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 95.6,
+            "measured": 94.76,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 367.8,
+        "ceiling": 390.8,
         "floor": 1.5,
         "history": [
           {
@@ -2504,11 +2576,23 @@
             "ceiling": 367.8,
             "measured": 365.4,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 385.9,
+            "measured": 383.4,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 390.8,
+            "measured": 388.35,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 97.75,
+        "ceiling": 103.7,
         "floor": 0.75,
         "history": [
           {
@@ -2773,6 +2857,18 @@
             "ceiling": 97.75,
             "measured": 96.1,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 103,
+            "measured": 101.24,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 103.7,
+            "measured": 102.65,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -2780,7 +2876,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 321.3,
+        "ceiling": 356.5,
         "floor": 2,
         "history": [
           {
@@ -3261,11 +3357,23 @@
             "ceiling": 321.3,
             "measured": 318.29,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 349.4,
+            "measured": 346.44,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 356.5,
+            "measured": 354.1,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 255.2,
+        "ceiling": 281.6,
         "floor": 2,
         "history": [
           {
@@ -3716,11 +3824,23 @@
             "ceiling": 255.2,
             "measured": 252.41,
             "reason": "collaboration snapshot and header refactor"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 276.5,
+            "measured": 273.49,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 281.6,
+            "measured": 279.27,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 1082.9,
+        "ceiling": 1197.4,
         "floor": 4,
         "history": [
           {
@@ -4387,11 +4507,23 @@
             "ceiling": 1082.9,
             "measured": 1077.9,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 1174.7,
+            "measured": 1169.69,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 1197.4,
+            "measured": 1192.35,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 276.9,
+        "ceiling": 305.8,
         "floor": 2,
         "history": [
           {
@@ -4824,6 +4956,18 @@
             "ceiling": 276.9,
             "measured": 274.6,
             "reason": "precomputed lowercase terms and pagination break tests in bundled plugins"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 301.6,
+            "measured": 298.64,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 305.8,
+            "measured": 303.5,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -4831,7 +4975,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 21,
+        "ceiling": 21.8,
         "floor": 0.5,
         "history": [
           {
@@ -4940,11 +5084,23 @@
             "ceiling": 21,
             "measured": 19.53,
             "reason": "emoji picker and footnote follow-ups plus sanitizer and Markdown fixes"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 21.25,
+            "measured": 20.64,
+            "reason": "Small plugin CSS additions for custom templates, steps and gallery edits."
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 21.8,
+            "measured": 20.95,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 17.8,
+        "ceiling": 18.9,
         "floor": 0.5,
         "history": [
           {
@@ -5029,11 +5185,17 @@
             "ceiling": 17.8,
             "measured": 16.34,
             "reason": "the footnote editing and searchable named emoji picker"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 18.9,
+            "measured": 17.37,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
           }
         ]
       },
       "raw": {
-        "ceiling": 127.5,
+        "ceiling": 133.4,
         "floor": 1,
         "history": [
           {
@@ -5286,11 +5448,29 @@
             "ceiling": 127.5,
             "measured": 126.4,
             "reason": "table of contents block styles in the editor"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 130,
+            "measured": 128.01,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 130.5,
+            "measured": 129.4,
+            "reason": "Small plugin CSS additions for custom templates, steps and gallery edits."
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 133.4,
+            "measured": 131.45,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 18.8,
+        "ceiling": 19.9,
         "floor": 0.4,
         "history": [
           {
@@ -5381,6 +5561,12 @@
             "ceiling": 18.8,
             "measured": 18.4,
             "reason": "ratcheted to measured size plus the floor"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 19.9,
+            "measured": 18.54,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
           }
         ]
       }
@@ -5388,7 +5574,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 198,
+        "ceiling": 208.3,
         "floor": 1,
         "history": [
           {
@@ -5791,11 +5977,23 @@
             "ceiling": 198,
             "measured": 196.02,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 206.1,
+            "measured": 204.09,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 208.3,
+            "measured": 207.04,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 159.5,
+        "ceiling": 168.3,
         "floor": 1,
         "history": [
           {
@@ -6168,11 +6366,23 @@
             "ceiling": 159.5,
             "measured": 158.12,
             "reason": "shared triggerQuery helper in the core and its API row"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 166.6,
+            "measured": 164.61,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 168.3,
+            "measured": 166.86,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 723.6,
+        "ceiling": 768,
         "floor": 2,
         "history": [
           {
@@ -6785,11 +6995,23 @@
             "ceiling": 723.6,
             "measured": 720.64,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 756.8,
+            "measured": 753.75,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 768,
+            "measured": 765.03,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 174.6,
+        "ceiling": 184.2,
         "floor": 1,
         "history": [
           {
@@ -7180,6 +7402,18 @@
             "ceiling": 174.6,
             "measured": 173.22,
             "reason": "shared triggerQuery helper in the core and its API row"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 182.3,
+            "measured": 180.3,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 184.2,
+            "measured": 182.81,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -7187,7 +7421,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 198,
+        "ceiling": 208.3,
         "floor": 1,
         "history": [
           {
@@ -7584,11 +7818,23 @@
             "ceiling": 198,
             "measured": 196.02,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 206.1,
+            "measured": 204.08,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 208.3,
+            "measured": 207.03,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 159.5,
+        "ceiling": 168.3,
         "floor": 1,
         "history": [
           {
@@ -7979,11 +8225,23 @@
             "ceiling": 159.5,
             "measured": 157.93,
             "reason": "the shared chunk loader timeout in the core"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 166.5,
+            "measured": 164.55,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 168.3,
+            "measured": 166.88,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 723.6,
+        "ceiling": 768,
         "floor": 2,
         "history": [
           {
@@ -8614,11 +8872,23 @@
             "ceiling": 723.6,
             "measured": 720.59,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 756.7,
+            "measured": 753.7,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 768,
+            "measured": 764.98,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 174.7,
+        "ceiling": 184.2,
         "floor": 1,
         "history": [
           {
@@ -9009,6 +9279,18 @@
             "ceiling": 174.7,
             "measured": 172.8,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 182.3,
+            "measured": 180.29,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 184.2,
+            "measured": 182.81,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -9016,7 +9298,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 190.1,
+        "ceiling": 199.3,
         "floor": 1,
         "history": [
           {
@@ -9419,11 +9701,23 @@
             "ceiling": 190.1,
             "measured": 188.12,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 197.2,
+            "measured": 195.17,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 199.3,
+            "measured": 198.03,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 153.5,
+        "ceiling": 161.2,
         "floor": 1,
         "history": [
           {
@@ -9808,11 +10102,23 @@
             "ceiling": 153.5,
             "measured": 151.6,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 159.5,
+            "measured": 157.54,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 161.2,
+            "measured": 159.76,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 690,
+        "ceiling": 730.7,
         "floor": 2,
         "history": [
           {
@@ -10449,11 +10755,23 @@
             "ceiling": 690,
             "measured": 687.05,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 719.4,
+            "measured": 716.45,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 730.7,
+            "measured": 727.72,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 167.7,
+        "ceiling": 176.4,
         "floor": 1,
         "history": [
           {
@@ -10856,6 +11174,18 @@
             "ceiling": 167.7,
             "measured": 166.35,
             "reason": "shared triggerQuery helper in the core and its API row"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 174.6,
+            "measured": 172.57,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 176.4,
+            "measured": 175.1,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -10863,7 +11193,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 544.6,
+        "ceiling": 600.6,
         "floor": 2,
         "history": [
           {
@@ -11458,11 +11788,23 @@
             "ceiling": 544.6,
             "measured": 541.63,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 587.6,
+            "measured": 584.62,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 600.6,
+            "measured": 598.3,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 415.1,
+        "ceiling": 454.9,
         "floor": 2,
         "history": [
           {
@@ -12057,11 +12399,23 @@
             "ceiling": 415.1,
             "measured": 412.05,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 445.7,
+            "measured": 442.68,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 454.9,
+            "measured": 452.63,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "raw": {
-        "ceiling": 2104.6,
+        "ceiling": 2326.2,
         "floor": 4,
         "history": [
           {
@@ -12890,11 +13244,23 @@
             "ceiling": 2104.6,
             "measured": 2099.62,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 2274.9,
+            "measured": 2269.91,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 2326.2,
+            "measured": 2321.19,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 458,
+        "ceiling": 502.9,
         "floor": 2,
         "history": [
           {
@@ -13465,6 +13831,18 @@
             "ceiling": 458,
             "measured": 455.02,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 492.5,
+            "measured": 489.55,
+            "reason": "core and plugin feature additions across the editor"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 502.9,
+            "measured": 500.64,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -13473,7 +13851,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 231.1,
+        "ceiling": 253.1,
         "floor": 2,
         "history": [
           {
@@ -13870,11 +14248,23 @@
             "ceiling": 231.1,
             "measured": 228.13,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 246.3,
+            "measured": 243.33,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 253.1,
+            "measured": 250.79,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 197.3,
+        "ceiling": 216.5,
         "floor": 2,
         "history": [
           {
@@ -14229,6 +14619,18 @@
             "ceiling": 197.3,
             "measured": 194.4,
             "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 210.7,
+            "measured": 207.75,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 216.5,
+            "measured": 214.24,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -14241,7 +14643,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 134.3,
+        "ceiling": 142.8,
         "floor": 1.5,
         "history": [
           {
@@ -14572,11 +14974,23 @@
             "ceiling": 134.3,
             "measured": 131.9,
             "reason": "the plugin follow-up batch: theme-safe plugin UI, image upload, audio note size controls, data-table fallback, citations metadata clearing, mirror metadata, dialog focus return and docs/tests"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 141.3,
+            "measured": 138.76,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 142.8,
+            "measured": 140.96,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 112,
+        "ceiling": 118.6,
         "floor": 1.5,
         "history": [
           {
@@ -14901,12 +15315,24 @@
             "ceiling": 112,
             "measured": 110.01,
             "reason": "the shared chunk loader timeout in the core"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 117.5,
+            "measured": 115.04,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 118.6,
+            "measured": 116.82,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 133.7,
+        "ceiling": 141.9,
         "floor": 0.1,
         "history": [
           {
@@ -15112,6 +15538,18 @@
             "ceiling": 133.7,
             "measured": 133.32,
             "reason": "context menu link scheme guard"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 140.4,
+            "measured": 139.34,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 141.9,
+            "measured": 141.55,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -15129,7 +15567,7 @@
         "plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 178.8,
+        "ceiling": 193.7,
         "floor": 2,
         "history": [
           {
@@ -15508,11 +15946,23 @@
             "ceiling": 178.8,
             "measured": 175.8,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 190.5,
+            "measured": 187.52,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 193.7,
+            "measured": 191.29,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "brotli": {
-        "ceiling": 151.5,
+        "ceiling": 164,
         "floor": 2,
         "history": [
           {
@@ -15861,12 +16311,24 @@
             "ceiling": 151.5,
             "measured": 148.52,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 161.6,
+            "measured": 158.56,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 164,
+            "measured": 161.68,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 179.5,
+        "ceiling": 194.3,
         "floor": 0.1,
         "history": [
           {
@@ -16120,6 +16582,18 @@
             "ceiling": 179.5,
             "measured": 178.44,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 191.3,
+            "measured": 190.16,
+            "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 194.3,
+            "measured": 193.92,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
@@ -16129,17 +16603,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening.",
+      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening.",
       "maxPageKB": 12.3,
       "maxTotalKB": 915,
       "maxFiles": 6,
-      "wireKB": 172.5
+      "wireKB": 187.5
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 77.9,
+          "ceiling": 78.5,
           "floor": 0.5,
           "history": [
             {
@@ -16285,13 +16759,19 @@
               "ceiling": 77.9,
               "measured": 76.41,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 78.5,
+              "measured": 77.65,
+              "reason": "AI disclosure section in README"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 148.5,
+          "ceiling": 153.6,
           "floor": 0.5,
           "history": [
             {
@@ -16683,13 +17163,19 @@
               "ceiling": 148.5,
               "measured": 147.55,
               "reason": "shared triggerQuery helper in the core and its API row"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 153.6,
+              "measured": 152.11,
+              "reason": "documentation for the new core and plugin features"
             }
           ]
         }
       },
       "files.html": {
         "htmlKB": {
-          "ceiling": 265.1,
+          "ceiling": 273.4,
           "floor": 0.5,
           "history": [
             {
@@ -17363,6 +17849,18 @@
               "ceiling": 265.1,
               "measured": 263.62,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 268.8,
+              "measured": 267.27,
+              "reason": "documentation for the new core and plugin features"
+            },
+            {
+              "date": "2026-12-27",
+              "ceiling": 273.4,
+              "measured": 272.63,
+              "reason": "Follow-up batch: docs and file layout updates"
             }
           ]
         }
@@ -18281,12 +18779,12 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 21,
+        "wireKB": 21.8,
         "$comment": "The compressed page and its request overhead stay under 21 KB; the builder page grew slightly with the footnote dialog and emoji picker styles, then with the larger emoji list and tone controls, and with the seven plugin follow-up entries."
       },
       "features.html": {
         "htmlKB": {
-          "ceiling": 19.2,
+          "ceiling": 22.9,
           "floor": 0.5,
           "history": [
             {
@@ -18342,13 +18840,19 @@
               "ceiling": 19.2,
               "measured": 18.7,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 22.9,
+              "measured": 21.43,
+              "reason": "documentation for the new core and plugin features"
             }
           ]
         }
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 57.7,
+          "ceiling": 59.8,
           "floor": 0.5,
           "history": [
             {
@@ -18506,6 +19010,12 @@
               "ceiling": 57.7,
               "measured": 56.22,
               "reason": "print paginator layout follow-up features and documentation"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 59.8,
+              "measured": 58.32,
+              "reason": "documentation for the new core and plugin features"
             }
           ]
         }
@@ -18594,7 +19104,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 349.8,
+          "ceiling": 352.5,
           "floor": 0.5,
           "history": [
             {
@@ -19418,6 +19928,18 @@
               "ceiling": 349.8,
               "measured": 349.25,
               "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2026-12-27",
+              "ceiling": 352.1,
+              "measured": 351.29,
+              "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 352.5,
+              "measured": 351.6,
+              "reason": "AI disclosure section in CHANGELOG"
             }
           ]
         }
@@ -19796,7 +20318,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 211.3,
+          "ceiling": 229.4,
           "floor": 0.5,
           "history": [
             {
@@ -20110,13 +20632,25 @@
               "ceiling": 211.3,
               "measured": 209.8,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-26",
+              "ceiling": 227.2,
+              "measured": 225.67,
+              "reason": "documentation for the new core and plugin features"
+            },
+            {
+              "date": "2026-12-27",
+              "ceiling": 229.4,
+              "measured": 228.56,
+              "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page.",
-    "exampleMaxKB": 318,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page. The shared example ceiling rose to 336 KB brotli for the core and plugin feature batch, and to 346 KB for the follow-up batch. The per-demo-page wire ceiling rose to 182.5 KB for the core and plugin feature batch.",
+    "exampleMaxKB": 346,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -20125,9 +20659,9 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 58,
-      "maxFileKB": 19,
-      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch. The total cap moved to 56 KB for the skin-tone labels. The total cap moved to 58 KB and the per-file cap to 19 KB for emoji category filters, shortcode search, singular match counts and removal status strings."
+      "maxKB": 66,
+      "maxFileKB": 22,
+      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch. The total cap moved to 56 KB for the skin-tone labels. The total cap moved to 58 KB and the per-file cap to 19 KB for emoji category filters, shortcode search, singular match counts and removal status strings. The total cap moved to 66 KB and the per-file cap to 22 KB for the core additions: text case, list styles, spacing, date/time, search options, table sorting and smart typography."
     },
     "vendor": {
       "maxKB": 900,
@@ -20149,7 +20683,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 55.6,
+        "ceiling": 57,
         "floor": 1.5,
         "history": [
           {
@@ -20259,13 +20793,19 @@
             "ceiling": 55.6,
             "measured": 53.06,
             "reason": "print paginator layout follow-up features and documentation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 57,
+            "measured": 54.52,
+            "reason": "documentation for the new core and plugin features"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 97,
+        "ceiling": 101,
         "floor": 1.5,
         "history": [
           {
@@ -20603,6 +21143,12 @@
             "ceiling": 97,
             "measured": 94.92,
             "reason": "document the core helpers in API.md"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 101,
+            "measured": 98.49,
+            "reason": "documentation for the new core and plugin features"
           }
         ]
       }
@@ -20731,7 +21277,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 161.6,
+        "ceiling": 176.7,
         "floor": 1.5,
         "history": [
           {
@@ -21009,26 +21555,39 @@
             "ceiling": 161.6,
             "measured": 159.11,
             "reason": "demo security hardening and collaboration validation"
+          },
+          {
+            "date": "2026-12-26",
+            "ceiling": 174.3,
+            "measured": 171.8,
+            "reason": "documentation for the new core and plugin features"
+          },
+          {
+            "date": "2026-12-27",
+            "ceiling": 176.7,
+            "measured": 174.23,
+            "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
           }
         ]
       }
     }
   },
   "plugins": {
-    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli. The plugin follow-up batch takes the set to 660 KB minified and 215 KB brotli. The total minified cap moved to 662 KB for the icon paint fix and plugin follow-ups, and to 667 KB for the second follow-up batch: shared helpers, storage fidelity, compare scoping, pin announcements and edit recording. The plugin follow-up batch (theme-safe UI, image upload, audio note size controls, data-table fallback, citations metadata clearing and mirror metadata) takes the set to 671.2 KB minified and 215.2 KB brotli; the totals move to 675 KB minified and 217 KB brotli. The collaboration, template preview and SVG input hardening take the brotli total to 219 KB.",
-    "maxEachKB": 47,
+    "$comment": "The forms plugin carries a builder, an element editor, validation, conditional fields and draft storage, at 44.3 KB minified. The totals include the standalone forms-runtime module that published pages use without the editor. The total moved to 268 KB minified and 85.5 KB brotli for the picker and first export, then to 280 KB and 88.5 KB for the export rewrite for the template picker's search, thumbnail preview, alt wiring, localised labels and the email export with its copy dialog, and to 288 KB and 91 KB for the export's brand palette, layout chooser, multipart `.eml`, image-blocked preview and CSV download, to 360 KB and 116 KB for the eight CMS follow-up plugins, to 366 KB and 117 KB for their revision data, review lock, redirect rules, index link check, term list, compare and server search, and to 367 KB for the picker row guard, the tag and term limits and the notice that carries no token. The checklist plugin takes the set to 370 KB and 118 KB brotli, and the publish queue's wrapped rows and themed Due mark to 371 KB. The queue's refresh, group headings, page links, relative times, filter, copy button, skip notes and notice safeguards take it to 379 KB and 120 KB brotli, and its settled lists, confirmed notice and badge work to 381 KB and 121 KB, and the host loop, details, clock, focus and cap checks to 387 KB and 123 KB, and to 466 KB and 148 KB brotli for the twelve authoring plugins: version compare, cross-references, citations, merge fields, EPUB and ODT export, callouts, collapsible sections, charts, glossary, code highlighting, document properties and style check. The authoring follow-ups take the set to 470 KB minified and 151 KB brotli for CSV charts, imported citations, the merged check report, first-use glossary terms and export metadata, and to 475 KB and 153 KB for the lorem ipsum plugin, the style check plural strings and the table evidence in the accessibility report. The authoring follow-ups take it to 492 KB minified and 158 KB brotli: citation locators and `et al.`, a chart edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel and the folded email note. The footnote editing and searchable named emoji picker take the set to 531 KB minified and 170 KB brotli. The footnote follow-ups take the set to 534 KB minified and 171 KB brotli, and the emoji and footnote follow-up batch to 535 KB minified and 171 KB brotli. The footnote draft identity, restored-draft hint and reference-focus batch takes the set to 537 KB minified and 172 KB brotli. The seven new plugins (watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities) take the set to 571 KB minified and 184 KB brotli. Their follow-ups take the set to 595 KB minified and 192 KB brotli: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvements (contrast check, bulk citations, structure diff, review export, sign-off signatures) take the set to 650 KB minified and 210 KB brotli. The plugin follow-up batch takes the set to 660 KB minified and 215 KB brotli. The total minified cap moved to 662 KB for the icon paint fix and plugin follow-ups, and to 667 KB for the second follow-up batch: shared helpers, storage fidelity, compare scoping, pin announcements and edit recording. The plugin follow-up batch (theme-safe UI, image upload, audio note size controls, data-table fallback, citations metadata clearing and mirror metadata) takes the set to 671.2 KB minified and 215.2 KB brotli; the totals move to 675 KB minified and 217 KB brotli. The collaboration, template preview and SVG input hardening take the brotli total to 219 KB. The per-plugin brotli cap moved to 13.5 KB and the totals to 750 KB minified and 240 KB brotli for the core and plugin feature batch: templates, forms, markdown, office paste, docx, ebook export, comments, track changes, revisions, collab, accessibility, SEO, link and style checks, charts, data tables, annotations, QR presets, media and gallery, and timelines. The follow-up batch raised the per-plugin and total ceilings for chart SVG output, Word review paste, portable templates and the timeline stylesheet move.",
+    "maxEachKB": 52,
     "growthKB": 2,
-    "maxEachBrotliKB": 12.5,
-    "totalMinifiedKB": 675,
-    "totalBrotliKB": 219
+    "maxEachBrotliKB": 14.5,
+    "totalMinifiedKB": 765,
+    "totalBrotliKB": 244
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package.",
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch.",
     "maxPackedRatio": 0.3,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 15.5,
+    "maxUnpackedMB": 16.5,
     "maxMapKB": 2850,
-    "maxFiles": 530
+    "maxFiles": 530,
+    "maxSingleFileMB": 2.4
   },
   "history": {
     "maxGrowthBrotliBytes": 32768
@@ -21044,10 +21603,10 @@
   },
   "requestOverheadBytes": 300,
   "duplicates": {
-    "maxTotalBytes": 33500,
+    "maxTotalBytes": 38500,
     "maxRunTokens": 90,
     "maxPairBytes": 300,
-    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B. The plugin follow-up batch adds short theme-fallback and dialog runs across the edited plugins, taking the shared total to 32354 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 33000 B. The shared trigger query and lowercase term matching add short runs across mention, slash, glossary and document-index, taking the total to 33116 B, so the cap moves to 33500 B."
+    "$comment": "Total shared bytes between any two files. Raised from 15500 B to 18500 B for the three CMS plugins, which share panel and dialog scaffolding. The eight CMS follow-up plugins repeated that pattern, which first needed 36500 B; the `content-index` module now holds the index loading, validation, element, search and single-select picker code they shared, so the cap is back to 28000 B and the original 90-token run. The CMS follow-ups then copied the escaping helper, the index row read and the index fetch, which took the total to 29000 B. The core now exposes one `escapeText`, `content-index` one `rows`, and link-check reads the index through `content-index.load`, so those copies are gone and the total is back under 28000 B. The remaining shared bytes are small generic dialog runs across the older plugin set, not the repeated page-index code. The twelve authoring plugins repeat the escaping helper and the labelled-dialog scaffolding, which took the total to 41000 B and the longest run to 100 tokens. The plugins now call one kit instead: `AuroraDocs.dialog` holds `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button` and `foot` beside the dialogs that use them, and `AuroraDocs.fetchJson` holds the JSON read the dialog plugins shared. Those copies are gone, so the cap is back to 28000 B and the 90-token run. The four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement patches add small generic dialog and registration runs, taking the total to 32000 B while the longest run stays under 90 tokens and the largest pair stays under 300 B. The plugin follow-up batch adds short theme-fallback and dialog runs across the edited plugins, taking the shared total to 32354 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 33000 B. The shared trigger query and lowercase term matching add short runs across mention, slash, glossary and document-index, taking the total to 33116 B, so the cap moves to 33500 B. The core and plugin feature batch adds short generic dialog, helper and registration runs across the edited files, taking the shared total to 37450 B while the longest run stays under 90 tokens and the largest pair stays under 300 B, so the total moves to 37500 B. The follow-up batch adds short shared runs across chart, templates and timeline, taking the total to 38034 B while the longest run stays under 90 tokens and the largest pair under 300 B, so the total moves to 38500 B."
   },
   "runtime": {
     "startupMaxRequests": 110,
@@ -21072,7 +21631,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 75.8,
+    "maxKB": 89.2,
     "history": [
       {
         "date": "2026-12-08",
@@ -21181,6 +21740,18 @@
         "maxKB": 75.8,
         "measured": 74.8,
         "reason": "undoable TOC and section updates, citation edge style rules and shared chunk loader"
+      },
+      {
+        "date": "2026-12-26",
+        "maxKB": 79.1,
+        "measured": 78.14,
+        "reason": "new core declarations for editing, typography, search, tables and date commands"
+      },
+      {
+        "date": "2026-12-27",
+        "maxKB": 89.2,
+        "measured": 88.18,
+        "reason": "Follow-up batch: full plugin API declarations and contract types"
       }
     ]
   },

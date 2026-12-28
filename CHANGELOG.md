@@ -7,6 +7,14 @@ All notable changes to AuroraDocs. The version number is in `package.json` and `
 First complete version. A plain JavaScript WYSIWYG editor with no `document.execCommand()`, multiple
 isolated instances, and a plugin API. Built up in these areas:
 
+### Built with AI
+- AuroraDocs was built with AI assistance. Freebuff, an AI coding agent, wrote the code, tests and documentation under human direction and review. The project does not use an AI service at run time.
+
+### Follow-up batch
+- Find and replace expands capture references (`$1`, `$&`, `$<name>`) in regex replacements, refuses complex nested-quantifier patterns and stops slow regex runs at a step budget, reports when results stop at 10,000 matches, and uses Unicode word boundaries for whole-word search. Typing runs (smart typography and autolink) form one undo step. Letter and word spacing follow an exact selection, sentence and title case continue across bold, italic and link boundaries, smart quotes and casing follow the editor `lang` (English, German, French, with locale-aware Unicode casing), and new checks cover each case.
+- Track changes records formatting changes (bold, italic, alignment and block style) as `ad-fmt-mark` marks with accept and reject, alongside text insertions and deletions. The chart plugin adds an SVG output option, draws every series for pie, doughnut and scatter charts, and puts the data table beside each new chart by default. Office paste converts `w:insText`/`w:delText`, field codes and results (including safe HYPERLINK links) and Word numbered and bulleted list definitions into nested lists. Templates can export and import custom templates as JSON and save required placeholders for each custom template. Timeline styling moves from inline styles into `css/auroradocs.css` and the published `plugins/timeline/aurora-timeline.css` with theme and print rules. Every shipped editor plugin API now has TypeScript declarations in `index.d.ts` and a runtime contract check in `test/plugin-api-types.mjs`.
+- Added focused browser checks for the follow-ups: `search-hardening`, `format-followups`, `track-format`, `chart-followups`, `office-review`, `templates-portable`, `timeline-css` and `plugin-api-types`.
+
 ### Plugins
 - Section numbering joins the plugin set: `section-numbers` numbers headings from their order and inserts “Section 2.1” references that follow edits. The table of contents plugin can insert a contents block with `insertToc`, and its entries show the printed page number in print and print preview. Citations adds `apa`, `mla`, `chicago` and `vancouver` styles with metadata-first reference formatting and a `styles()` method. Shipped plugins now use the shared `AuroraDocs.make()` and `AuroraDocs.escapeText()` helpers instead of local copies, checked by `test/plugin-helpers.mjs`. The forms builder dialogs load lazily from `plugins/forms/forms-builder.js`. The full bundle leaves out the `example` API-demo plugin. Nine new example pages cover forms, citations, merge fields, cross-references, publish queue, sign-off, data table, version compare and style check.
 
@@ -1760,8 +1768,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (107.9 KB
-  gzip against 112.5 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (318.3 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (114.6 KB
+  gzip against 120.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (354.1 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

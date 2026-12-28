@@ -13,7 +13,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   - heading order: a level is skipped, such as H2 straight to H4 (1.3.1)
  *   - an empty heading (1.3.1, 2.4.6)
  *   - a link with no text, which a screen reader cannot announce (2.4.4, 4.1.2)
+ *   - a form control without a label, aria-label, aria-labelledby or wrapping label (1.3.1, 4.1.2)
+ *   - a radio or checkbox group without a fieldset and legend (or a named group role) (1.3.1)
+ *   - a duplicate id in the document (4.1.1)
  *   - a table without a header row or header cells (1.3.1)
+ *   - table header/scope mismatches, such as scope on a td or scope="col" in tbody (1.3.1)
  *   - a collapsible block whose summary is missing or empty (1.3.1, 4.1.2)
  *   - text that is too small to read comfortably: below minFontPx (1.4.4)
  *   - text with too little colour contrast (1.4.3): 4.5:1 normally, 3:1 for large text
@@ -44,7 +48,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       a11yHeadingSkip: 'Heading level skips from %1 to %2. Use the next level down.',
       a11yHeadingEmpty: 'This heading is empty.',
       a11yLinkEmpty: 'This link has no text a screen reader can read.',
+      a11yFormLabel: 'This form control has no label. Add a label, aria-label or aria-labelledby.',
+      a11yFormGroup: 'Related radio or checkbox fields need a fieldset with a legend.',
+      a11yDuplicateId: 'This id is used more than once: “%1”. IDs must be unique.',
       a11yTableHeaders: 'This table has no header cells. Mark the first row as headers.',
+      a11yTableHeaderCells: 'This table header row uses data cells. Use header cells (th) in the first row.',
+      a11yTableScopeOnCell: 'The scope attribute only applies to header cells (th), not data cells (td).',
+      a11yTableScopeInvalid: 'The scope value “%1” is not valid. Use row, col, rowgroup or colgroup.',
+      a11yTableScopePosition: 'A column scope header should be in the table head (thead).',
       a11yDetailsLabel: 'This collapsible block has no summary, so a screen reader cannot name it.',
       a11yDetailsEmpty: 'This summary is empty, so the block has no name.',
       a11yFontSmall: 'Text is %1px. Use at least %2px for body text.',
@@ -58,7 +69,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       a11yHeadingSkip: 'Überschriftenebene springt von %1 auf %2. Verwende die nächste Ebene.',
       a11yHeadingEmpty: 'Diese Überschrift ist leer.',
       a11yLinkEmpty: 'Dieser Link hat keinen Text, den ein Screenreader vorlesen kann.',
+      a11yFormLabel: 'Dieses Formularfeld hat keine Beschriftung. Fügen Sie ein Label, aria-label oder aria-labelledby hinzu.',
+      a11yFormGroup: 'Zusammengehörige Radio- oder Kontrollkästchen-Felder brauchen ein fieldset mit legend.',
+      a11yDuplicateId: 'Diese ID wird mehrfach verwendet: „%1“. IDs müssen eindeutig sein.',
       a11yTableHeaders: 'Diese Tabelle hat keine Kopfzellen. Markiere die erste Zeile als Kopfzeile.',
+      a11yTableHeaderCells: 'Diese Tabellenkopfzeile verwendet Datenzellen. Verwenden Sie Kopfzellen (th) in der ersten Zeile.',
+      a11yTableScopeOnCell: 'Das Attribut scope gilt nur für Kopfzellen (th), nicht für Datenzellen (td).',
+      a11yTableScopeInvalid: 'Der scope-Wert „%1“ ist ungültig. Verwenden Sie row, col, rowgroup oder colgroup.',
+      a11yTableScopePosition: 'Kopfzellen mit Spaltenbezug gehören in den Tabellenkopf (thead).',
       a11yDetailsLabel: 'Dieser aufklappbare Block hat keine Zusammenfassung, ein Screenreader kann ihn nicht benennen.',
       a11yDetailsEmpty: 'Diese Zusammenfassung ist leer, der Block hat keinen Namen.',
       a11yFontSmall: 'Text ist %1px. Verwende für Fließtext mindestens %2px.',
@@ -156,6 +174,31 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       var t = function (k) { return ed.t(k); };
       var on = function (name) { return cfg.checks[name] !== false; };
 
+      function labelNamed(label) {
+        return !!(label && (label.textContent.trim() || label.querySelector('img[alt]:not([alt=""])')));
+      }
+
+      function idText(id) {
+        var node = document.getElementById(id);
+        return node && node.textContent ? node.textContent.trim() : '';
+      }
+
+      /** An accessible name from aria-label or aria-labelledby. */
+      function hasAriaName(el) {
+        if ((el.getAttribute('aria-label') || '').trim()) return true;
+        var ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        for (var i = 0; i < ids.length; i++) { if (idText(ids[i])) return true; }
+        return false;
+      }
+
+      /** A control is named by an aria name or a label (explicit or wrapping). */
+      function hasLabel(el) {
+        if (hasAriaName(el)) return true;
+        var labels = el.labels || [];
+        for (var i = 0; i < labels.length; i++) { if (labelNamed(labels[i])) return true; }
+        return false;
+      }
+
       function clear() {
         Array.prototype.forEach.call(ed.editable.querySelectorAll('[' + ATTR + ']'), function (n) {
           n.removeAttribute(ATTR);
@@ -211,9 +254,67 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           });
         }
 
+        if (on('formLabels')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('input,select,textarea'), function (field) {
+            if (field.tagName === 'INPUT' && /^(hidden|submit|reset|button|image)$/i.test(field.type || '')) return;
+            if (field.closest && field.closest('[hidden],.ad-watermark,[data-aurora-ui],script,style,noscript')) return;
+            if (hasLabel(field)) return;
+            add(field, 'error', t('a11yFormLabel'));
+          });
+        }
+
+        if (on('formGroups')) {
+          var groups = Object.create(null);
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('input[type="radio"],input[type="checkbox"]'), function (box) {
+            var name = box.getAttribute('name');
+            if (!name) return;
+            var key = box.type + '\u0000' + name;
+            (groups[key] || (groups[key] = [])).push(box);
+          });
+          Object.keys(groups).forEach(function (key) {
+            var boxes = groups[key];
+            if (boxes.length < 2) return;
+            var first = boxes[0];
+            var fieldset = first.closest && first.closest('fieldset');
+            var legend = null;
+            if (fieldset) {
+              for (var child = fieldset.firstElementChild; child; child = child.nextElementSibling) {
+                if (child.tagName === 'LEGEND') { legend = child; break; }
+              }
+            }
+            if (legend && legend.textContent.trim()) return;
+            var roleGroup = first.closest && first.closest('[role="group"],[role="radiogroup"]');
+            if (roleGroup && hasAriaName(roleGroup)) return;
+            add(first, 'warning', t('a11yFormGroup'));
+          });
+        }
+
+        if (on('duplicateIds')) {
+          var seenIds = Object.create(null);
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('[id]'), function (el) {
+            var id = el.getAttribute('id');
+            if (!id) return;
+            if (seenIds[id]) { add(el, 'warning', fill(t('a11yDuplicateId'), id, '')); return; }
+            seenIds[id] = true;
+          });
+        }
+
         if (on('tableHeaders')) {
           Array.prototype.forEach.call(ed.editable.querySelectorAll('table'), function (tbl) {
-            if (!tbl.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl));
+            if (!tbl.querySelector('th')) { add(tbl, 'warning', t('a11yTableHeaders'), tableText(tbl)); return; }
+            var thead = tbl.querySelector('thead');
+            if (thead && !thead.querySelector('th')) add(tbl, 'warning', t('a11yTableHeaderCells'), tableText(tbl));
+          });
+        }
+
+        if (on('tableScope')) {
+          Array.prototype.forEach.call(ed.editable.querySelectorAll('th[scope],td[scope]'), function (cell) {
+            var scope = String(cell.getAttribute('scope') || '').trim().toLowerCase();
+            if (cell.tagName !== 'TH') { add(cell, 'warning', t('a11yTableScopeOnCell')); return; }
+            if (['row', 'col', 'rowgroup', 'colgroup'].indexOf(scope) < 0) { add(cell, 'warning', fill(t('a11yTableScopeInvalid'), scope, '')); return; }
+            if ((scope === 'col' || scope === 'colgroup') && !(cell.closest && cell.closest('thead'))) {
+              add(cell, 'warning', t('a11yTableScopePosition'));
+            }
           });
         }
 

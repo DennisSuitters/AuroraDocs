@@ -20,17 +20,22 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *
  * Options:
  *   endpoint: null          a LanguageTool-compatible URL, or null for local checks only
- *   language: 'en'          the language sent to the server
+ *   language: 'en'          the language sent to the server and the local rule pack ('en', 'de')
  *   maxSentence: 25         the longest sentence in words before it is reported
  *   passive: true           report likely passive voice
  *   wordy: true             report wordy phrases
  *   weasel: true            report weakening words
  *   profile: 'default'      'ste' applies the STE limits above, whatever the options say
  *   also: ['a11y-check', 'link-check']  plugins the "Check all" button also runs
+ *   persistIgnores: true    keep ignored wordings in localStorage for this editor and page
+ *   ignoreStorageKey: null  override the localStorage key for ignored wordings
+ *   rules: null             custom additions: { maxSentence, wordy: [[phrase, better]], passive: [patterns], weasel: [words] }
+ *   languagePacks: null     extra language packs keyed by language code, with wordy/weasel/passive
  *
  * Every finding can be ignored. An ignored wording is keyed by its rule and its text, so the
- * same words at another place are skipped too, and the count drops with it. The list lives for
- * the session only; `clearIgnores()` brings the findings back.
+ * same words at another place are skipped too, and the count drops with it. Ignored wordings are
+ * saved for this editor and page unless persistIgnores is false; `clearIgnores()` removes them.
+ * Existing in-session ignores use the same key shape and stay valid.
  *
  * Public API (editor.getPlugin('style-check')):
  *   check()                 runs the checks, resolves with the findings
@@ -63,12 +68,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       styleCheckLinkUnsafe: 'This link has an unsafe address.',
       styleCheckLinkPolicy: 'This markup profile cannot carry this link type.',
       styleCheckLinkMissing: 'This link points at a page that is not in the site index.',
-      styleEnglishOnly: 'The rules check English text.',
       styleCheckServerFailed: 'The LanguageTool server did not answer: {message}',
       styleCheckIgnore: 'Ignore',
       styleCheckIgnoreAria: 'Ignore this wording everywhere: {message}',
       styleCheckRestoreIgnores: 'Restore ignored',
       styleCheckIgnoredNote: 'Ignored wordings are skipped until the page reloads.',
+      styleCheckIgnoredSaved: 'Ignored wordings are saved for this editor and page.',
+      styleCheckLanguageNote: 'Local rules use the {language} language pack.',
       styleCheckIgnoredRestored: 'Ignored wordings restored'
     },
     de: {
@@ -90,12 +96,13 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       styleCheckLinkUnsafe: 'Dieser Link hat eine unsichere Adresse.',
       styleCheckLinkPolicy: 'Dieses Markup-Profil kann diesen Linktyp nicht übernehmen.',
       styleCheckLinkMissing: 'Dieser Link zeigt auf eine Seite, die nicht im Seitenindex ist.',
-      styleEnglishOnly: 'Die Regeln prüfen englischen Text.',
       styleCheckServerFailed: 'Der LanguageTool-Server hat nicht geantwortet: {message}',
       styleCheckIgnore: 'Ignorieren',
       styleCheckIgnoreAria: 'Diese Formulierung überall ignorieren: {message}',
       styleCheckRestoreIgnores: 'Ignorierte Formulierungen wiederherstellen',
       styleCheckIgnoredNote: 'Ignorierte Formulierungen werden bis zum Neuladen der Seite übersprungen.',
+      styleCheckIgnoredSaved: 'Ignorierte Formulierungen werden für diesen Editor und diese Seite gespeichert.',
+      styleCheckLanguageNote: 'Die lokalen Regeln verwenden das Sprachpaket {language}.',
       styleCheckIgnoredRestored: 'Ignorierte Formulierungen wiederhergestellt'
     }
   };
@@ -122,6 +129,53 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   var PASSIVE = /\b(am|is|are|was|were|be|been|being)\b(?:\s+[a-z']+){0,3}\s+(made|done|given|taken|written|built|shown|held|sent|found|known|seen|used|called|based|set|put|kept|left|sold|told|asked)\b/gi;
 
+  var DEFAULT_LANGUAGE_PACKS = {
+    en: { label: 'English', wordy: WORDY, weasel: [WEASEL], passive: [PASSIVE] },
+    de: {
+      label: 'Deutsch',
+      wordy: [
+        ['aufgrund der tatsache, dass', 'weil'],
+        ['wegen der tatsache, dass', 'weil'],
+        ['in der lage sein', 'können'],
+        ['zum jetzigen zeitpunkt', 'jetzt'],
+        ['im hinblick auf', 'zu'],
+        ['eine entscheidung treffen', 'entscheiden'],
+        ['hilfe leisten', 'helfen'],
+        ['mit bezug auf', 'zu'],
+        ['vor kurzem', 'kürzlich']
+      ],
+      weasel: [/\b(sehr|wirklich|ziemlich|eigentlich|grundsätzlich|einfach nur)\b/gi],
+      passive: [/\b(wird|werden|wurde|wurden|worden)\b(?:\s+\S+){0,3}\s+(gemacht|geschrieben|gebaut|gezeigt|gesendet|gefunden|genutzt|verwendet|gegeben|genommen|gesehen|erkannt|bezeichnet)\b/gi]
+    }
+  };
+
+  function escapeRegExp(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function patternList(value, asWords) {
+    var items = Array.isArray(value) ? value : (value ? [value] : []);
+    var out = [];
+    items.forEach(function (item) {
+      if (item instanceof RegExp) {
+        var flags = item.flags.indexOf('g') >= 0 ? item.flags : item.flags + 'g';
+        out.push(new RegExp(item.source, flags));
+      } else if (typeof item === 'string' && item.trim()) {
+        try { out.push(new RegExp(asWords ? '\\b' + escapeRegExp(item.trim()) + '\\b' : item, 'gi')); }
+        catch (e) { /* an invalid custom pattern is ignored */ }
+      }
+    });
+    return out;
+  }
+
+  function wordyList(entries) {
+    var out = [];
+    (Array.isArray(entries) ? entries : []).forEach(function (entry) {
+      if (Array.isArray(entry) && entry.length >= 2) out.push([String(entry[0]).toLowerCase(), String(entry[1])]);
+    });
+    return out;
+  }
+
   var BLOCK_SELECTOR = 'p, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, th';
 
   AuroraDocs.registerPlugin({
@@ -132,15 +186,71 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     init: function (ed, options) {
       var opts = Object.assign({
         endpoint: null, language: 'en', maxSentence: 25, passive: true, wordy: true, weasel: true,
-        profile: 'default', also: ['a11y-check', 'link-check']
+        profile: 'default', also: ['a11y-check', 'link-check'],
+        persistIgnores: true, ignoreStorageKey: null, rules: null, languagePacks: null
       }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
       var findings = [];
-      // Rule and wording of every finding the author asked to skip, for this session.
+      var persistIgnores = opts.persistIgnores !== false;
       var ignoredKeys = {};
       var renderReport = null;
       var serverNote = '';
       var running = false;
+
+      function ignoreStorageKey() {
+        if (typeof opts.ignoreStorageKey === 'string' && opts.ignoreStorageKey) return opts.ignoreStorageKey;
+        var id = (ed.options && ed.options.id) || (ed.root && ed.root.id) || 'editor';
+        var page = (window.location && window.location.pathname) || '';
+        return 'aurora-style-ignores:' + id + ':' + page;
+      }
+
+      function readIgnoreKeys(raw) {
+        var out = {};
+        if (!raw) return out;
+        try {
+          var keys = JSON.parse(raw);
+          if (!Array.isArray(keys)) return out;
+          for (var i = 0; i < keys.length && i < 500; i++) {
+            if (typeof keys[i] === 'string' && keys[i].length <= 300) out[keys[i]] = 1;
+          }
+        } catch (e) { /* bad stored data is ignored */ }
+        return out;
+      }
+
+      function loadIgnores() {
+        if (!persistIgnores) return {};
+        try { return readIgnoreKeys(window.localStorage.getItem(ignoreStorageKey())); }
+        catch (e) { return {}; }
+      }
+
+      function saveIgnores() {
+        if (!persistIgnores) return;
+        try {
+          var keys = Object.keys(ignoredKeys);
+          if (keys.length) window.localStorage.setItem(ignoreStorageKey(), JSON.stringify(keys));
+          else window.localStorage.removeItem(ignoreStorageKey());
+        } catch (e) { /* storage may be blocked or full */ }
+      }
+
+      function buildRules() {
+        var code = String(opts.language || 'en').toLowerCase().split('-')[0];
+        var packs = Object.assign({}, DEFAULT_LANGUAGE_PACKS, opts.languagePacks || {});
+        var pack = packs[code] || packs.en;
+        var custom = opts.rules && typeof opts.rules === 'object' ? opts.rules : {};
+        var wordy = (Array.isArray(pack.wordy) ? pack.wordy : []).map(function (pair) {
+          return [String(pair[0]).toLowerCase(), String(pair[1] || '')];
+        });
+        wordy = wordy.concat(wordyList(custom.wordy));
+        var weasel = patternList(pack.weasel, true);
+        if (custom.weasel !== undefined && custom.weasel !== null) weasel = weasel.concat(patternList(custom.weasel, true));
+        var passive = patternList(pack.passive, false);
+        if (custom.passive !== undefined && custom.passive !== null) passive = passive.concat(patternList(custom.passive, false));
+        var limit = Number(opts.maxSentence);
+        if (custom.maxSentence !== undefined && isFinite(Number(custom.maxSentence)) && Number(custom.maxSentence) > 0) limit = Number(custom.maxSentence);
+        return { code: code, label: pack.label || code, limit: limit, wordy: wordy, weasel: weasel, passive: passive };
+      }
+
+      ignoredKeys = loadIgnores();
 
       function blockRange(block, start, end) {
         var walker = document.createTreeWalker(block, 4, null, false);
@@ -206,9 +316,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
       function localFindings() {
         var out = [], blocks = ed.editable.querySelectorAll(BLOCK_SELECTOR), i;
+        var rules = buildRules();
         // The STE profile fixes the limit and the rules, so a page cannot half-apply it.
         var ste = opts.profile === 'ste';
-        var limit = ste ? 20 : opts.maxSentence;
+        var limit = ste ? 20 : rules.limit;
         var wantPassive = ste || opts.passive;
         var wantWordy = ste || opts.wordy;
         var wantWeasel = ste || opts.weasel;
@@ -238,22 +349,26 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }
 
           if (wantPassive) {
-            PASSIVE.lastIndex = 0;
-            while ((match = PASSIVE.exec(text)) !== null) {
-              out.push({
-                kind: 'passive', message: t('styleCheckPassive'),
-                text: match[0], block: block, start: match.index, end: match.index + match[0].length
-              });
-            }
+            rules.passive.forEach(function (pattern) {
+              pattern.lastIndex = 0;
+              var m;
+              while ((m = pattern.exec(text)) !== null) {
+                if (!m[0].length) { pattern.lastIndex += 1; continue; }
+                out.push({
+                  kind: 'passive', message: t('styleCheckPassive'),
+                  text: m[0], block: block, start: m.index, end: m.index + m[0].length
+                });
+              }
+            });
           }
 
           if (wantWordy) {
             var lower = text.toLowerCase(), w;
-            for (w = 0; w < WORDY.length; w++) {
-              var phrase = WORDY[w][0], at = lower.indexOf(phrase);
+            for (w = 0; w < rules.wordy.length; w++) {
+              var phrase = rules.wordy[w][0], at = phrase ? lower.indexOf(phrase) : -1;
               while (at !== -1) {
                 out.push({
-                  kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: WORDY[w][1] }),
+                  kind: 'wordy', message: t('styleCheckWordy', { phrase: text.substr(at, phrase.length), better: rules.wordy[w][1] }),
                   text: text.substr(at, phrase.length), block: block, start: at, end: at + phrase.length
                 });
                 at = lower.indexOf(phrase, at + phrase.length);
@@ -262,13 +377,17 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }
 
           if (wantWeasel) {
-            WEASEL.lastIndex = 0;
-            while ((match = WEASEL.exec(text)) !== null) {
-              out.push({
-                kind: 'weasel', message: t('styleCheckWeasel', { word: match[0] }),
-                text: match[0], block: block, start: match.index, end: match.index + match[0].length
-              });
-            }
+            rules.weasel.forEach(function (pattern) {
+              pattern.lastIndex = 0;
+              var m;
+              while ((m = pattern.exec(text)) !== null) {
+                if (!m[0].length) { pattern.lastIndex += 1; continue; }
+                out.push({
+                  kind: 'weasel', message: t('styleCheckWeasel', { word: m[0] }),
+                  text: m[0], block: block, start: m.index, end: m.index + m[0].length
+                });
+              }
+            });
           }
 
           var spaces = /  +/g;
@@ -323,6 +442,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (!finding || !String(finding.text || '').trim()) return false;
         var key = keyOf(finding);
         ignoredKeys[key] = 1;
+        saveIgnores();
         // The same wording at another place goes with it, so the report matches the next run.
         findings = findings.filter(function (item) { return keyOf(item) !== key; });
         if (renderReport) renderReport();
@@ -334,6 +454,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var count = Object.keys(ignoredKeys).length;
         if (!count) return 0;
         ignoredKeys = {};
+        saveIgnores();
         run(false);
         return count;
       }
@@ -471,11 +592,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       }
 
       ed.registerModal('style-check', function (api) {
-        // The word lists are English, so a German report is empty rather than clean.
-        var english = document.createElement('p');
-        english.className = 'aurora-field-hint';
-        english.textContent = t('styleEnglishOnly');
-        api.body.appendChild(english);
+        var localRules = buildRules();
+        var languageNote = document.createElement('p');
+        languageNote.className = 'aurora-field-hint';
+        languageNote.textContent = t('styleCheckLanguageNote', { language: localRules.label });
+        api.body.appendChild(languageNote);
         if (opts.profile === 'ste') {
           var ste = document.createElement('p');
           ste.className = 'aurora-field-hint';
@@ -520,7 +641,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           note.textContent = serverNote;
           note.hidden = !serverNote;
           var ignoredCount = Object.keys(ignoredKeys).length;
-          ignoredNote.textContent = ignoredCount ? t('styleCheckIgnoredNote') : '';
+          ignoredNote.textContent = ignoredCount ? t(persistIgnores ? 'styleCheckIgnoredSaved' : 'styleCheckIgnoredNote') : '';
           ignoredNote.hidden = !ignoredCount;
           restore.hidden = !ignoredCount;
           list.textContent = '';

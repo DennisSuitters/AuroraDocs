@@ -13,9 +13,21 @@ unless it names a plugin; plugin files are optional and listed at the end.
 - Bold, italic, underline, strike, inline code and clear formatting.
 - Text colour and background colour with a 16-swatch palette (configurable).
 - Left, centre, right and justified alignment; per-block text direction and a document direction.
-- Bullet and numbered lists, nested lists, indent and outdent.
+- Bullet and numbered lists, nested lists, indent and outdent, with list style controls for start
+  number, decimal/alpha/roman numbering, bullet style and continuing numbering from a previous list.
+- Text case commands (UPPERCASE, lowercase, Title Case and Sentence case) for a selection or word,
+  locale-aware with Unicode letters; sentence and title case continue across bold, italic and link
+  boundaries.
+- Typography spacing controls for line height, letter spacing, word spacing, paragraph margins and
+  first-line indent; letter and word spacing follow an exact text selection while block spacing
+  applies to the selected blocks. The sanitiser keeps these styles in HTML and email output.
+- Opt-in smart typography while typing: curly quotes (English, German and French), en/em dashes and
+  ellipsis, outside code; one undo step covers a typing run.
 - Horizontal rules, sub/superscript, quote blocks and fenced code blocks.
-- Find and replace, with match case, replace all and result count.
+- Insert date, time or date-and-time as a localized `<time datetime>` element in any profile.
+- Find and replace, with match case, Unicode whole word, regular expression search, capture-group
+  replacement patterns (`$1`, `$&`, `$<name>`), selection-only search, replace all, a result count
+  and a notice when results stop at 10,000 matches. Unsafe or slow regex patterns are refused.
 - Spell-check toggle and a language-aware editing surface.
 - Word and character count with a selection count.
 - Document outline, block outlines and a heading navigation panel.
@@ -46,6 +58,8 @@ unless it names a plugin; plugin files are optional and listed at the end.
 - Add and delete rows and columns.
 - Merge and split cells, including rectangular selections.
 - Header row and column toggles, caption and scope controls.
+- Row sorting by the current column, ascending or descending, with numeric-aware comparison; tables
+  with merged cells are refused rather than changed.
 - Column resizing saved in `<colgroup>`, with a reset.
 - Cell styling: background, alignment, borders and classes.
 - Table editing is absent from the lite bundle, but existing tables still load, sanitise and save.
@@ -76,9 +90,12 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 
 ## Documents and interchange
 
-- Markdown import and export, with nested lists, GFM tables and optional sanitised raw HTML.
+- Markdown import and export, with nested lists, GFM tables and optional sanitised raw HTML; YAML
+  front matter maps to Content metadata, footnote definitions convert live and fenced math blocks
+  render through the math plugin.
 - Live Markdown conversion while typing.
-- Word `.docx` import and export, including figures and captions.
+- Word `.docx` import and export, including figures and captions; export follows Print layout page
+  size and margins, with header, footer and first/even-page overrides.
 - Print and page-aware print preview/PDF, with page size, margins, headers, footers and page numbers.
 - Sanitised read-only rendering of saved HTML without editor chrome.
 - HTML pretty-printing through `getHTML(true)`.
@@ -88,12 +105,32 @@ The ribbon adds large labelled buttons, group captions and contextual Table, Ima
 
 ## Reviewing and collaboration
 
-- Track changes: insertions and deletions, accept/reject, and merged deletion runs.
-- Comments with threads, resolve/reopen and a comments list.
-- Revisions: snapshots, labels, restore, local storage or a PHP/MySQL server.
-- Real-time collaboration: revision patches, presence, remote carets, BroadcastChannel or WebSocket
-  relay, snapshot resync and reconnect status.
+- Track changes: insertions and deletions with author and timestamp metadata, per-author filtering,
+  accept/reject (also by author), and merged deletion runs.
+- Comments with reply threads, @mention suggestions from a configured user list, resolve/reopen, a
+  comments list and Markdown/JSON exports that include replies.
+- Revisions: snapshots with labels and optional author, restore, local storage or a PHP/MySQL server;
+  server snapshots accept optional label and author and migrate older tables.
+- Real-time collaboration: revision patches, presence with selection ranges and remote selection
+  highlights, a read-only observer mode, BroadcastChannel or WebSocket relay, snapshot resync and
+  reconnect status.
 - Document comparison through revision patches.
+- Checks: accessibility form labels, fieldset groups, duplicate ids and table scope; SEO metadata
+  and search-result preview from Content metadata; link redirects from Slug history; style check
+  with English/German packs, custom rules and reload-persistent ignores.
+
+## Authoring and media plugins
+
+- Templates can save the current selection as a local custom template and enforce required fields.
+- Forms support field groups and multi-step forms with per-step validation and Next/Back controls.
+- Office paste maps Word tracked changes and comments into the review plugins; EPUB/ODT export reads
+  Content metadata and adds chapter and table-of-contents depth options.
+- Charts: grouped or stacked bars, line, pie, doughnut and scatter, multiple series, axis titles and
+  units, data labels and multi-column CSV/table input.
+- Data table imports add filter and sort controls and can replace an existing table in place.
+- Image annotations include an accessible linked callout legend; QR codes support Wi-Fi, vCard,
+  email, SMS and phone payload presets; galleries offer column/masonry layouts and per-item captions
+  and alt text; timelines offer vertical, horizontal and milestone styles with safe event links.
 
 ## Saving and storage
 

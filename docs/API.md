@@ -277,6 +277,12 @@ A `<textarea>` is also accepted as the target, or found inside the target or bes
 | `getBlockType()` | Returns the current block type. |
 | `setAlign(value)` | `'left'`, `'center'`, `'right'` or `'justify'`. This is what the Justify dropdown calls. The three align-only buttons are off by default, so use the dropdown or this method. |
 | `toggleList(type)` | Toggles a list. `'ul'` for bullets, `'ol'` for numbers. |
+| `setTextCase(mode)` | Changes the case of the selected text, or the word at the caret, to `'upper'`, `'lower'`, `'title'` or `'sentence'`. Returns `true` when text changed. Works in the rich, plain and email profiles and is one undo step. Sentence and title state continues across bold, italic and link boundaries; case mapping is Unicode- and locale-aware using the editor `lang`. |
+| `getListStyle()` | Returns `{ tag, start?, numbering?, bullet? }` for the list at the caret, or `null`. `numbering` is `'decimal'`, `'lower-alpha'`, `'upper-alpha'`, `'lower-roman'` or `'upper-roman'`; `bullet` is `'disc'`, `'circle'`, `'square'` or `'none'`. |
+| `setListStyle(options)` | Sets list style: `start` (a number), `numbering` (the names above or `'1'`, `'a'`, `'A'`, `'i'`, `'I'`), `bullet`, or `continue: true` to continue numbering from the previous adjacent list. Saves `ol` `start`/`type` and `ul` `list-style`; returns `true` when a list changed. |
+| `getSpacing()` | Returns `{ lineHeight, letterSpacing, wordSpacing, marginBefore, marginAfter, firstLineIndent }`; unset values are `''`. Letter and word spacing come from the inline style at the caret or selection when present, otherwise from the first selected block. |
+| `setSpacing(values)` | Sets line height, letter/word spacing, paragraph margins and first-line indent. With a non-collapsed selection, letter and word spacing apply to the selected text only as an inline span while the other properties apply to the selected blocks; with a collapsed caret all six apply to the blocks. Empty values clear that style; invalid values return `false` and change nothing. One undo step. |
+| `insertDateTime(options?)` | Inserts a localized `<time datetime>` for `{ mode: 'date' \| 'time' \| 'datetime', date, time, value, locale }` or a `Date`. Values use the editor language unless `locale` is set; invalid values return `false`. Works in all profiles. |
 | `indent()` / `outdent()` | Changes list or block indent. |
 | `toggleCodeBlock()` | Toggles a `pre` block. |
 | `toggleBlockQuote()` | Toggles a blockquote. |
@@ -298,6 +304,7 @@ A `<textarea>` is also accepted as the target, or found inside the target or bes
 | `tableSetScope(scope)` | Sets `scope` on the header cell at the caret: `'row'`, `'col'` or `null` to clear it. A body cell is converted to a `<th>` when a scope is set. |
 | `tableDelete()` | Deletes the table. |
 | `tableSetColumnWidth(index, px)` | Sets the width of a column in the table at the caret. `index` is 0-based; `px` of 0 or less clears the width. Widths are stored in a `<colgroup>`, so they are saved with the content. |
+| `tableSort(direction, columnIndex?)` | Sorts body rows by the current column, or the 0-based `columnIndex`, ascending (`'asc'`) or descending (`'desc'`). Numeric cells sort as numbers and other cells use locale comparison. Keeps the caption, `thead` and `tfoot`, restores the caret cell and returns `true`. A table with merged cells is refused with a warning and returns `false`. |
 
 **Column widths.** Drag the right edge of a header cell to resize its column. The width is saved
   with the table, so it is kept after a reload. The drag handles are editor chrome and are never
@@ -311,9 +318,11 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 
 | Method | Returns | Description |
 | --- | --- | --- |
-| `openSearch(needle?, caseSensitive?)` |  | Opens find and replace, optionally searching at once. |
+| `openSearch(needle?, caseSensitive?, options?)` |  | Opens find and replace, optionally searching at once. The second argument is a boolean or a flags object; `options` accepts `{ caseSensitive, wholeWord, regex, selectionOnly }`. |
 | `closeSearch()` |  | Closes the bar and clears the highlights. |
 | `searchCount()` | number | Matches in the open bar. |
+| `searchOptions()` | object | Current flags: `{ caseSensitive, wholeWord, regex, selectionOnly }`. |
+| `setSearchOptions(options)` |  | Sets one or more find/replace flags. Changing search options restarts the search. |
 | `searchEnabled()` / `setSearchEnabled(on)` | boolean | Reads or changes the Find button and both shortcuts. |
 | `wordCount()` | object | `{ words, characters, selectedWords }`. |
 | `refreshWordCount()` |  | Recounts after a change made outside the editor. |
@@ -350,7 +359,7 @@ A demo of all the table commands and the column drag is in `examples/tables.html
 | `getShortcuts()` | Lists the shortcuts in use. |
 | `addContextMenuHook(fn)` | Adds items to the right-click menu. `fn(target, editor)` returns an array of items. |
 | `addPasteHandler(fn)` | Runs before the default paste. `fn(ctx, editor)` gets the paste context: `ctx.html`, `ctx.text`, `ctx.event`, and `ctx.plain` (true for Ctrl+Shift+V). Return `true` (or set `ctx.handled`) to stop the default paste. |
-| `getPlugin(name)` | Returns a plugin that is loaded in this editor. `AuroraDocs.getPlugin(name)` returns a registered plugin. |
+| `getPlugin(name)` | Returns a plugin that is loaded in this editor. `AuroraDocs.getPlugin(name)` returns a registered plugin. Every shipped editor plugin API has a typed `getPlugin` overload in `index.d.ts`, checked against the runtime API by `test/plugin-api-types.mjs`. |
 | `runCommand(name)` | Runs a registered command by name and returns the editor; throws when the name is unknown. A button that calls a plugin command can use it instead of reaching into the plugin's own API. |
 
 **Image size and aspect lock.** The image dialog has width and height fields and a **Lock aspect
@@ -630,6 +639,12 @@ The `toolbar` option takes these names. They are case-sensitive, and a plugin bu
 | `tableScope` | Header scope | context menu only (table) |
 | `tableDeleteTable` | Delete table | context menu only (table) |
 | `search` | Find and replace | — |
+| `textCase` | Text case | popover with the four case commands; not on the bar by default |
+| `textCaseUpper`, `textCaseLower`, `textCaseTitle`, `textCaseSentence` | UPPERCASE, lowercase, Title Case, Sentence case | not on the bar by default; also in the command palette |
+| `spacing` | Spacing | line height, letter/word spacing, paragraph margins and first-line indent; not on the bar by default |
+| `listStyle` | List style | start number, numbering/bullet style and continue numbering; not on the bar by default |
+| `dateTime` | Date and time | not on the bar by default; also in the Insert text menu |
+| `tableSortAsc`, `tableSortDesc` | Sort ascending, Sort descending | contextual table menu and ribbon Table tab; not on the bar by default |
 
 **Plugin buttons**
 
@@ -1031,9 +1046,19 @@ AuroraDocs.create('#editor', { search: { enabled: true } });
 | --- | --- | --- |
 | `enabled` | `true` | `false` hides the Find button and disables both shortcuts. |
 
-Methods: `openSearch(needle?, caseSensitive?)` opens the bar and optionally searches at once;
+Methods: `openSearch(needle?, caseSensitive?, options?)` opens the bar and optionally searches at once;
   `closeSearch()` closes it and clears the highlights; `searchCount()` returns the matches in the
   open bar; `searchEnabled()` and `setSearchEnabled(on)` read or change the button and shortcuts.
+
+The bar has checkboxes for **Whole word**, **Regex** and **Selection only** beside **Match case**.
+  `searchOptions()` returns `{ caseSensitive, wholeWord, regex, selectionOnly }`, and
+  `setSearchOptions(options)` changes any of them and runs the search again. A regular expression
+  that is invalid, too long, too complex (nested quantifiers that can backtrack) or past its matching
+  step limit shows a message and finds no matches. An invalid or unsafe pattern never changes the
+  document. In regex mode the replacement text expands capture references such as `$1`, `$&`, `$$`
+  and `$<name>`; plain replacement text is inserted literally. Search stops at 10,000 matches and
+  the count says so. Whole-word search uses Unicode word characters, so Cyrillic, Greek and accented
+  letters count as letters.
 
 #### Word count
 

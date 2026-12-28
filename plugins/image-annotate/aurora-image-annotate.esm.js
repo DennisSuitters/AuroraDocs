@@ -73,6 +73,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateNeedAlt: 'Enter alternative text for the image.',
       annotateNeedLabels: 'Add at least one label as x,y,text.',
       annotateBadImage: 'This image could not be loaded.',
+      annotateLegend: 'Callout legend',
+      annotateLegendLink: 'Callout %1: %2',
       annotateNotFound: 'There is no annotated image here to edit.'
     },
     de: {
@@ -101,6 +103,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       annotateNeedAlt: 'Bitte Alternativtext für das Bild eingeben.',
       annotateNeedLabels: 'Bitte mindestens eine Beschriftung als x,y,Text eingeben.',
       annotateBadImage: 'Dieses Bild konnte nicht geladen werden.',
+      annotateLegend: 'Legende der Beschriftungen',
+      annotateLegendLink: 'Beschriftung %1: %2',
       annotateNotFound: 'Hier gibt es kein beschriftetes Bild zum Bearbeiten.'
     }
   };
@@ -202,12 +206,21 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     ctx.fillText(String(number), cx, cy);
   }
 
-  function createFigure(src, alt, caption, labels, dataUrl, width, height) {
+  function uniqueFigureId() {
+    var n = 1;
+    while (document.getElementById('ad-annotate-' + n)) n++;
+    return 'ad-annotate-' + n;
+  }
+
+  function createFigure(src, alt, caption, labels, dataUrl, width, height, t) {
     var figure = document.createElement('figure');
     figure.className = 'ad-annotate';
+    var figureId = uniqueFigureId();
+    figure.id = figureId;
     figure.setAttribute('style', 'margin:12px 0;');
     var img = document.createElement('img');
     img.className = 'ad-annotate-img';
+    img.id = figureId + '-img';
     img.setAttribute('src', dataUrl);
     img.setAttribute('alt', alt);
     img.setAttribute('width', String(width));
@@ -228,18 +241,32 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     geometry.setAttribute('style', 'display:none;');
     geometry.textContent = labels.map(function (label) { return label.x + ',' + label.y; }).join('\n');
     figcap.appendChild(geometry);
+    var described = [];
     var cap = document.createElement('span');
     cap.className = 'ad-annotate-caption';
     cap.textContent = caption;
+    if (caption) {
+      cap.id = figureId + '-caption';
+      described.push(cap.id);
+    }
     figcap.appendChild(cap);
     var list = document.createElement('ol');
     list.className = 'ad-annotate-labels';
-    labels.forEach(function (label) {
+    list.id = figureId + '-legend';
+    list.setAttribute('aria-label', t('annotateLegend'));
+    described.push(list.id);
+    labels.forEach(function (label, i) {
       var li = document.createElement('li');
-      li.textContent = label.text;
+      var link = document.createElement('a');
+      link.href = '#' + img.id;
+      link.textContent = label.text;
+      link.setAttribute('aria-label', t('annotateLegendLink')
+        .replace('%1', String(i + 1)).replace('%2', label.text));
+      li.appendChild(link);
       list.appendChild(li);
     });
     figcap.appendChild(list);
+    img.setAttribute('aria-describedby', described.join(' '));
     figure.appendChild(figcap);
     return figure;
   }
@@ -342,7 +369,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             ed.notify(t('annotateBadImage'), 'error');
             return null;
           }
-          return createFigure(src, alt, caption, labels, dataUrl, width, height);
+          return createFigure(src, alt, caption, labels, dataUrl, width, height, t);
         });
       }
 

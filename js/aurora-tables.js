@@ -440,6 +440,10 @@
         } },
       { name: 'tableScope', group: 'tableData', label: 'tableScope', icon: 'table-scope', contextual: 'table', ribbonOrder: 130,
         popover: function (ed) { return ed._tableScopePopover(); } },
+      { name: 'tableSortAsc', group: 'tableData', label: 'sortAscending', icon: 'indent', contextual: 'table', ribbonOrder: 135,
+        run: run(this.tableSort, 'asc') },
+      { name: 'tableSortDesc', group: 'tableData', label: 'sortDescending', icon: 'outdent', contextual: 'table', ribbonOrder: 136,
+        run: run(this.tableSort, 'desc') },
       { name: 'tableDeleteTable', group: 'tableData', label: 'deleteTable', icon: 'table-delete', contextual: 'table', ribbonOrder: 140, run: run(this.tableDelete) }
     ];
     defs.forEach(function (def) {
@@ -505,6 +509,86 @@
     r.selectNodeContents(next); r.collapse(true);
     this._setSelectionRange(r);
     if (target) this.notify(this.t('cellPosition').replace('{row}', target.r + 1).replace('{col}', target.c + 1));
+    return true;
+  };
+
+  function sortNumber(text) {
+    var s = String(text || '').replace(/\u00A0/g, ' ').trim();
+    if (!s) return null;
+    var negative = /^\(.*\)$/.test(s);
+    if (negative) s = s.slice(1, -1).trim();
+    var percent = /%$/.test(s);
+    if (percent) s = s.slice(0, -1).trim();
+    s = s.replace(/[,\s]/g, '');
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    var n = Number(s);
+    if (!isFinite(n)) return null;
+    return negative ? -n : n;
+  }
+
+  /**
+   * Sorts body rows by the current column (or `columnIndex`). Keeps captions, thead and tfoot.
+   * Merged tables are refused instead of being rearranged incorrectly.
+   */
+  P.tableSort = function (direction, columnIndex) {
+    var dir = direction === 'desc' ? 'desc' : direction === 'asc' ? 'asc' : null;
+    if (!dir) return false;
+    var table = this._tableAt();
+    if (!table) return false;
+    if (Array.prototype.some.call(table.querySelectorAll('td,th'), function (c) { return c.colSpan > 1 || c.rowSpan > 1; })) {
+      this.notify(this.t('tableSortMerged'), 'warning');
+      return false;
+    }
+    var col = columnIndex;
+    var activeCell = null;
+    var range = this._currentRange();
+    if (range) activeCell = cellOf(range.startContainer, this.editable);
+    if (col === undefined || col === null) {
+      if (!activeCell) return false;
+      var pos = cellPos(table, activeCell);
+      if (!pos) return false;
+      col = pos.c;
+    }
+    if (!(col >= 0)) return false;
+    var plans = [];
+    Array.prototype.forEach.call(table.tBodies, function (tbody) {
+      var rows = Array.prototype.slice.call(tbody.rows || tbody.querySelectorAll(':scope > tr'));
+      if (!rows.length) return;
+      if (!table.tHead && rows.length > 1 && Array.prototype.every.call(rows[0].cells, function (c) { return c.nodeName === 'TH'; })) {
+        rows = rows.slice(1);
+      }
+      if (rows.length < 2) return;
+      var keyed = rows.map(function (row, index) {
+        var c = row.cells[col];
+        var text = c ? String(c.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        return { row: row, index: index, text: text, num: sortNumber(text) };
+      });
+      var allNumeric = keyed.every(function (k) { return k.num !== null; });
+      keyed.sort(function (a, b) {
+        var aEmpty = a.text === '', bEmpty = b.text === '';
+        if (aEmpty || bEmpty) return aEmpty && bEmpty ? a.index - b.index : aEmpty ? 1 : -1;
+        var cmp = allNumeric ? a.num - b.num : a.text.localeCompare(b.text, undefined, { numeric: true, sensitivity: 'base' });
+        if (dir === 'desc') cmp = -cmp;
+        return cmp || a.index - b.index;
+      });
+      var ordered = keyed.map(function (k) { return k.row; });
+      var same = ordered.every(function (row, i) { return row === rows[i]; });
+      if (!same) plans.push({ tbody: tbody, rows: ordered });
+    });
+    if (!plans.length) return false;
+    this._pushHistory();
+    plans.forEach(function (plan) {
+      plan.rows.forEach(function (row) { plan.tbody.appendChild(row); });
+    });
+    // Moving a row can drop the browser selection; keep the caret on the same cell so a second
+    // sort (for example ascending then descending) still knows the column.
+    if (activeCell && this.editable.contains(activeCell)) {
+      var caret = document.createRange();
+      caret.selectNodeContents(activeCell);
+      caret.collapse(true);
+      this._setSelectionRange(caret);
+    }
+    this.afterEdit();
     return true;
   };
 

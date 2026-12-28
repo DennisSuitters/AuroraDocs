@@ -9,6 +9,21 @@
 
   var FONT_SIZE_PX = null;
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function localDateValue(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function localTimeValue(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function formRow(ed, labelKey, control) {
+    var row = AuroraDocs.make('label', { class: 'aurora-command-row' });
+    row.appendChild(AuroraDocs.make('span', { text: ed.t(labelKey) }));
+    row.appendChild(control);
+    return row;
+  }
+  function popoverButton(ed, labelKey, onClick) {
+    var b = AuroraDocs.make('button', { type: 'button', text: ed.t(labelKey) });
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
   P._registerCoreCommands = function () {
     var self = this;
     var cmds = [
@@ -65,6 +80,124 @@
         active: function (ed) { return ed.isInlineActive('strike'); } },
       { name: 'clear', group: 'inline', shortcut: 'Mod+\\', run: function (ed) { ed.clearFormatting(); } },
 
+      { name: 'textCase', group: 'inline', type: 'popover', label: 'textCase', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          return ed._listPopover([
+            { label: ed.t('textCaseUpper'), value: 'upper' },
+            { label: ed.t('textCaseLower'), value: 'lower' },
+            { label: ed.t('textCaseTitle'), value: 'title' },
+            { label: ed.t('textCaseSentence'), value: 'sentence' }
+          ], function (value) { ed.setTextCase(value); });
+        } },
+      { name: 'textCaseUpper', group: 'inline', label: 'textCaseUpper', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('upper'); } },
+      { name: 'textCaseLower', group: 'inline', label: 'textCaseLower', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('lower'); } },
+      { name: 'textCaseTitle', group: 'inline', label: 'textCaseTitle', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('title'); } },
+      { name: 'textCaseSentence', group: 'inline', label: 'textCaseSentence', icon: 'font', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        run: function (ed) { ed.setTextCase('sentence'); } },
+
+      { name: 'spacing', group: 'text', type: 'popover', label: 'spacing', icon: 'align-left', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getSpacing();
+          var fields = [
+            ['lineHeight', '1.5'], ['letterSpacing', '0.05em'], ['wordSpacing', '0.1em'],
+            ['marginBefore', '0'], ['marginAfter', '12px'], ['firstLineIndent', '0']
+          ];
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          var inputs = {};
+          fields.forEach(function (f) {
+            var input = AuroraDocs.make('input', { type: 'text', value: cur[f[0]] || '', placeholder: f[1], 'aria-label': ed.t(f[0]) });
+            inputs[f[0]] = input;
+            var key = f[0] === 'marginBefore' ? 'spaceBefore' : f[0] === 'marginAfter' ? 'spaceAfter' : f[0];
+            wrap.appendChild(formRow(ed, key, input));
+          });
+          var apply = popoverButton(ed, 'apply', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = inputs[f[0]].value; });
+            ed._closePopover(); ed._restoreRange();
+            if (!ed.setSpacing(values)) ed.notify(ed.t('spacingInvalid'), 'error');
+          });
+          var clear = popoverButton(ed, 'clear', function () {
+            var values = {};
+            fields.forEach(function (f) { values[f[0]] = ''; });
+            ed._closePopover(); ed._restoreRange();
+            ed.setSpacing(values);
+          });
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [clear, apply]));
+          return wrap;
+        } },
+
+      { name: 'listStyle', group: 'lists', type: 'popover', label: 'listStyle', icon: 'ol', defaultToolbar: false, noRibbon: true, handlesCode: false,
+        popover: function (ed) {
+          var cur = ed.getListStyle();
+          if (!cur) return AuroraDocs.make('div', { class: 'aurora-command-note', text: ed.t('listStyleNone') });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          if (cur.tag === 'ol') {
+            var start = AuroraDocs.make('input', { type: 'number', min: '-9999', max: '9999', step: '1', value: String(cur.start),
+              'aria-label': ed.t('listStart') });
+            var num = AuroraDocs.make('select', { 'aria-label': ed.t('listNumbering') }, [
+              ['decimal', 'listDecimal'], ['lower-alpha', 'listLowerAlpha'], ['upper-alpha', 'listUpperAlpha'],
+              ['lower-roman', 'listLowerRoman'], ['upper-roman', 'listUpperRoman']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            num.value = cur.numbering;
+            wrap.appendChild(formRow(ed, 'listStart', start));
+            wrap.appendChild(formRow(ed, 'listNumbering', num));
+            var cont = popoverButton(ed, 'continueNumbering', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ continue: true, numbering: num.value });
+            });
+            var apply = popoverButton(ed, 'apply', function () {
+              ed._closePopover(); ed._restoreRange();
+              ed.setListStyle({ start: start.value, numbering: num.value });
+            });
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [cont, apply]));
+          } else {
+            var bullet = AuroraDocs.make('select', { 'aria-label': ed.t('listBullet') }, [
+              ['disc', 'listDisc'], ['circle', 'listCircle'], ['square', 'listSquare'], ['none', 'listNone']
+            ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+            bullet.value = cur.bullet;
+            wrap.appendChild(formRow(ed, 'listBullet', bullet));
+            wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+              popoverButton(ed, 'apply', function () {
+                ed._closePopover(); ed._restoreRange();
+                ed.setListStyle({ bullet: bullet.value });
+              })
+            ]));
+          }
+          return wrap;
+        } },
+
+      { name: 'dateTime', group: 'insert', type: 'popover', label: 'dateTime', icon: 'word-count', defaultToolbar: false, noRibbon: true, plainSafe: true,
+        popover: function (ed) {
+          var now = new Date();
+          var mode = AuroraDocs.make('select', { 'aria-label': ed.t('dateTime') }, [
+            ['date', 'dateOnly'], ['time', 'timeOnly'], ['datetime', 'dateTimeBoth']
+          ].map(function (o) { return AuroraDocs.make('option', { value: o[0], text: ed.t(o[1]) }); }));
+          var date = AuroraDocs.make('input', { type: 'date', value: localDateValue(now), 'aria-label': ed.t('dateOnly') });
+          var time = AuroraDocs.make('input', { type: 'time', value: localTimeValue(now), 'aria-label': ed.t('timeOnly') });
+          var dateRow = formRow(ed, 'dateOnly', date);
+          var timeRow = formRow(ed, 'timeOnly', time);
+          timeRow.hidden = true;
+          mode.addEventListener('change', function () {
+            dateRow.hidden = mode.value === 'time';
+            timeRow.hidden = mode.value === 'date';
+          });
+          var wrap = AuroraDocs.make('div', { class: 'aurora-command-form' });
+          wrap.appendChild(formRow(ed, 'dateTime', mode));
+          wrap.appendChild(dateRow);
+          wrap.appendChild(timeRow);
+          wrap.appendChild(AuroraDocs.make('div', { class: 'aurora-command-actions' }, [
+            popoverButton(ed, 'insert', function () {
+              var opts = { mode: mode.value, date: date.value, time: time.value };
+              ed._closePopover(); ed._restoreRange();
+              if (!ed.insertDateTime(opts)) ed.notify(ed.t('dateTimeInvalid'), 'error');
+            })
+          ]));
+          return wrap;
+        } },
+
       { name: 'foreColor', group: 'colour', type: 'color', label: 'foreColor', panelRole: 'group', swatch: '#e11d48',
         popover: function (ed) { return ed._paletteContent(function (c) { ed.applyInlineStyle('color', c); }, 'foreColor'); } },
       { name: 'backColor', group: 'colour', type: 'color', label: 'backColor', panelRole: 'group', swatch: '#fef08a',
@@ -110,6 +243,53 @@
     this.commands.forEach(function (cmd) {
       if (cmd.name === 'clear' && !cmd.label) cmd.label = 'clear';
     });
+  };
+
+  /** Inserts a localized <time datetime> for a date, a time or both. */
+  P.insertDateTime = function (options) {
+    var opts = options instanceof Date ? { mode: 'datetime', value: options } : Object.assign({}, options || {});
+    var now = opts.value instanceof Date ? opts.value : new Date();
+    var mode = opts.mode || 'date';
+    if (mode !== 'date' && mode !== 'time' && mode !== 'datetime') return false;
+    var dateStr = opts.date ? String(opts.date) : localDateValue(now);
+    var timeStr = opts.time ? String(opts.time) : localTimeValue(now);
+    var dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    var tm = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(timeStr);
+    if (mode !== 'time' && !dm) return false;
+    if (mode !== 'date' && !tm) return false;
+    var y = dm ? Number(dm[1]) : now.getFullYear();
+    var mo = dm ? Number(dm[2]) : now.getMonth() + 1;
+    var d = dm ? Number(dm[3]) : now.getDate();
+    var hh = tm ? Number(tm[1]) : now.getHours();
+    var mm = tm ? Number(tm[2]) : now.getMinutes();
+    var ss = tm && tm[3] ? Number(tm[3]) : 0;
+    var date = new Date(y, mo - 1, d, hh, mm, ss);
+    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d
+      || hh > 23 || mm > 59 || ss > 59) return false;
+    var datetime;
+    if (mode === 'date') datetime = dateStr;
+    else if (mode === 'time') datetime = pad2(hh) + ':' + pad2(mm) + (tm && tm[3] ? ':' + pad2(ss) : '');
+    else {
+      var off = -date.getTimezoneOffset();
+      var sign = off >= 0 ? '+' : '-';
+      var abs = Math.abs(off);
+      datetime = dateStr + 'T' + pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss)
+        + sign + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60);
+    }
+    var locale = opts.locale || this.options.lang || (document.documentElement && document.documentElement.lang) || undefined;
+    var display;
+    try {
+      if (mode === 'date') display = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(date);
+      else if (mode === 'time') display = new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);
+      else display = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    } catch (e) {
+      if (mode === 'date') display = dateStr;
+      else if (mode === 'time') display = pad2(hh) + ':' + pad2(mm);
+      else display = dateStr + ' ' + pad2(hh) + ':' + pad2(mm);
+    }
+    var esc = AuroraDocs.escapeText;
+    this.insertHTML('<time datetime="' + esc(datetime) + '">' + esc(display) + '</time>');
+    return true;
   };
 
   /** True when the caret is inside a list of the given tag (UL or OL). */

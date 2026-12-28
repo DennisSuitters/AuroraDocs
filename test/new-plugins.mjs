@@ -450,11 +450,12 @@ try {
       heading: live && live.querySelector('.ad-timeline-title') && live.querySelector('.ad-timeline-title').textContent,
       items: live ? live.querySelectorAll('.ad-timeline-item').length : 0,
       date: date && date.textContent, title: title && title.textContent,
-      dateStyle: date && date.getAttribute('style'),
+      dateClass: date && date.className,
+      noInlineStyle: !live || !live.querySelector('[style]'),
       body: live && live.querySelectorAll('.ad-timeline-item')[0].textContent,
       savedHas: /class="ad-timeline"/.test(saved), cleanHas: /class="ad-timeline"/.test(clean),
-      cleanStyle: /border: 1px solid/.test(clean) && /background-color/.test(clean),
-      cleanList: /<ol[^>]*class="ad-timeline"/.test(clean) && /list-style:\s*none/.test(clean)
+      cleanClass: /class="ad-timeline-date"/.test(clean) && !/style=/.test(clean),
+      cleanList: /<ol[^>]*class="ad-timeline"/.test(clean)
         && /<li[^>]*class="ad-timeline-item"/.test(clean),
       capped: capped && capped.querySelectorAll('.ad-timeline-item').length,
       liveSecond: max && max.querySelectorAll('.ad-timeline-item').length,
@@ -469,11 +470,11 @@ try {
       && timeline.tag === 'OL' && timeline.liTag === 'LI'
       && timeline.heading === 'Roadmap' && timeline.items === 3
       && timeline.date === '2024' && timeline.title === 'Launch'
-      && /font-weight:\s*700/.test(timeline.dateStyle || ''),
+      && timeline.dateClass === 'ad-timeline-date' && timeline.noInlineStyle,
     JSON.stringify(timeline));
-  check('timeline styles and classes survive saving and events are capped at 50',
-    timeline.savedHas && timeline.cleanHas && timeline.cleanStyle && timeline.cleanList
-      && timeline.capped === 50 && timeline.liveSecond === 50 && timeline.empty === null,
+  check('timeline classes survive saving and events are capped at 50',
+    timeline.savedHas && timeline.cleanHas && timeline.cleanClass && timeline.cleanList
+      && timeline.noInlineStyle && timeline.capped === 50 && timeline.liveSecond === 50 && timeline.empty === null,
     JSON.stringify(timeline));
 
   const timelineEdit = await p.evaluate(async () => {

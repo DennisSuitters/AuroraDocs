@@ -5,7 +5,7 @@
  * small: every message is JSON; broadcast it unchanged to every other socket in the same room.
  *
  *   { type: 'hello', room, client, user, markup }
- *   { type: 'presence', client, user, offset }
+ *   { type: 'presence', client, user, offset, from?, to? }
  *   { type: 'patch', client, baseRev, rev, start, remove, insert, markup }
  *   { type: 'request', client }
  *   { type: 'snapshot', client, rev, html, markup }
@@ -19,7 +19,11 @@
  * simultaneous edits converge after resync, and the plugin reports the resync instead of silently
  * losing a change. Store the authoritative document on the server as well as in the editor.
  *
- * API: editor.getPlugin('collab') => { connected(), peers(), close() }
+ * Presence sends the caret `offset` plus the full selection range `from`/`to` when one exists.
+ * Older peers can omit `from`/`to` and keep using `offset`. Set `observer: true` for a read-only
+ * viewer: it sends hello, presence and requests, but never patches, snapshots or markup.
+ *
+ * API: editor.getPlugin('collab') => { connected(), peers(), observer(), close() }
  */
 (function (AuroraDocs) {
   'use strict';
@@ -116,6 +120,16 @@
     return null;
   }
 
+  function rangeBetweenOffsets(root, from, to) {
+    var start = rangeAtOffset(root, from);
+    var end = rangeAtOffset(root, to);
+    if (!start || !end) return null;
+    var r = document.createRange();
+    r.setStart(start.startContainer, start.startOffset);
+    r.setEnd(end.startContainer, end.startOffset);
+    return r.collapsed ? null : r;
+  }
+
   function diff(a, b) {
     var start = 0, endA = a.length, endB = b.length;
     while (start < endA && start < endB && a.charAt(start) === b.charAt(start)) start++;
@@ -199,7 +213,7 @@
     strings: strings,
     init: function (ed, options) {
       var opts = Object.assign({
-        room: 'default', url: null, name: 'Guest', client: id(), color: null,
+        room: 'default', url: null, name: 'Guest', client: id(), color: null, observer: false,
         debounce: 180, endpoint: null, token: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
         // A peer that switched profile while this client also switched can be resolved by the host.
         // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
@@ -208,7 +222,9 @@
         resolveMarkupConflict: null
       }, options || {});
       var tokenValue = typeof opts.token === 'function' ? opts.token({ room: opts.room }) : opts.token;
+      var observer = opts.observer === true;
       opts.user = { id: opts.client, name: opts.name, color: opts.color || '#4f46e5' };
+      if (observer && typeof ed.setReadOnly === 'function') ed.setReadOnly(true);
       var rev = 0, lastHtml = ed.getHTML(), suppress = false, timer = null, connected = false;
       var peers = Object.create(null);
       // Local patches that a snapshot has not confirmed yet. They are replayed on top of any
@@ -287,10 +303,32 @@
         return offsetOf(ed.editable, sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
       }
 
+      function selectionInfo() {
+        var sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return { from: 0, to: 0 };
+        var range = sel.getRangeAt(0);
+        if (!ed.editable.contains(range.startContainer) || !ed.editable.contains(range.endContainer)) {
+          return { from: 0, to: 0 };
+        }
+        var from = offsetOf(ed.editable, range.startContainer, range.startOffset);
+        var to = range.collapsed ? from : offsetOf(ed.editable, range.endContainer, range.endOffset);
+        if (to < from) { var swap = from; from = to; to = swap; }
+        return { from: from, to: to };
+      }
+
+      function presencePayload() {
+        var info = selectionInfo();
+        return {
+          type: 'presence', client: opts.client, user: opts.user,
+          offset: info.from, from: info.from, to: info.to
+        };
+      }
+
       function renderPresence() {
         layer.textContent = '';
         status.textContent = '';
         var list = Object.keys(peers).map(function (k) { return peers[k]; });
+        var box = ed.editable.getBoundingClientRect();
         list.forEach(function (peer) {
           var user = peer.user && typeof peer.user === 'object' ? peer.user : {};
           var color = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(user.color || '')) ? String(user.color) : '#4f46e5';
@@ -301,10 +339,30 @@
           chip.style.color = ink(color);
           chip.textContent = name;
           status.appendChild(chip);
+          if (isNonNegInt(peer.from) && isNonNegInt(peer.to) && peer.to > peer.from) {
+            var selected = rangeBetweenOffsets(ed.editable, peer.from, peer.to);
+            if (selected && selected.getClientRects) {
+              Array.prototype.forEach.call(selected.getClientRects(), function (rect) {
+                if (!rect || (!rect.width && !rect.height)) return;
+                var highlight = document.createElement('span');
+                highlight.className = 'aurora-collab-selection';
+                highlight.style.position = 'absolute';
+                highlight.style.left = (rect.left - box.left + ed.editable.scrollLeft) + 'px';
+                highlight.style.top = (rect.top - box.top + ed.editable.scrollTop) + 'px';
+                highlight.style.width = rect.width + 'px';
+                highlight.style.height = rect.height + 'px';
+                highlight.style.background = color;
+                highlight.style.opacity = '0.22';
+                highlight.style.borderRadius = '2px';
+                highlight.style.pointerEvents = 'none';
+                layer.appendChild(highlight);
+              });
+            }
+          }
           if (typeof peer.offset !== 'number' || !isFinite(peer.offset)) return;
           var r = rangeAtOffset(ed.editable, peer.offset);
           if (!r) return;
-          var rect = r.getBoundingClientRect(), box = ed.editable.getBoundingClientRect();
+          var rect = r.getBoundingClientRect();
           if (!rect || (!rect.width && !rect.height)) return;
           var caret = document.createElement('span');
           caret.className = 'aurora-collab-caret';
@@ -335,7 +393,7 @@
             if (r) ed._setSelectionRange(r);
           }
           lastHtml = ed.getHTML();
-          if (ed._setDirty) ed._setDirty(true);
+          if (!observer && ed._setDirty) ed._setDirty(true);
           if (ed._scheduleStateUpdate) ed._scheduleStateUpdate();
         } finally {
           suppress = false;
@@ -413,7 +471,7 @@
         });
       }
       function persistSnapshot() {
-        if (!opts.endpoint || typeof fetch !== 'function') return;
+        if (!opts.endpoint || typeof fetch !== 'function' || observer) return;
         var url = endpointUrl();
         clearTimeout(persistTimer);
         persistTimer = setTimeout(function () {
@@ -444,7 +502,7 @@
         }, opts.saveDebounce);
       }
       function onSubmit() {
-        if (suppress) return;
+        if (suppress || observer) return;
         var html = ed.getHTML();
         if (html === lastHtml) return;
         var change = diff(lastHtml, html);
@@ -464,18 +522,30 @@
         if (!client || client === opts.client) return;
         if (typeof msg.type !== 'string' || !validMarkup(msg.markup)) return;
         if (msg.type === 'hello') {
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
           // A brand-new blank peer must not overwrite an established document. A peer with
           // changes offers its snapshot; a peer that joins later asks for one when it edits.
-          if (rev > 0) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
+          if (rev > 0 && !observer) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'markup') {
           if (!isMarkupMode(msg.markup)) return;
           // A profile switch is announced at once, before the next patch, so a peer can show the
           // mismatch (or the recovery) without waiting for an edit that would be ignored.
           sameMarkup(msg);
         } else if (msg.type === 'presence') {
-          if (!isNonNegInt(msg.offset)) return;
-          peers[client] = { user: cleanUser(msg.user), offset: msg.offset };
+          var hasRange = msg.from !== undefined || msg.to !== undefined;
+          var offset = msg.offset;
+          var from, to;
+          if (hasRange) {
+            if (!isNonNegInt(msg.from) || !isNonNegInt(msg.to) || msg.from > msg.to
+                || msg.to > MAX_HTML_LENGTH) return;
+            from = msg.from; to = msg.to;
+            if (offset === undefined) offset = from;
+            else if (!isNonNegInt(offset) || offset < from || offset > to) return;
+          } else {
+            if (!isNonNegInt(offset) || offset > MAX_HTML_LENGTH) return;
+            from = offset; to = offset;
+          }
+          peers[client] = { user: cleanUser(msg.user), offset: offset, from: from, to: to };
           renderPresence();
         } else if (msg.type === 'patch') {
           if (!isNonNegInt(msg.baseRev) || !isNonNegInt(msg.rev) || !isNonNegInt(msg.start)
@@ -496,7 +566,7 @@
           rev = msg.rev;
           persistSnapshot();
         } else if (msg.type === 'request') {
-          transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
+          if (!observer) transport.send({ type: 'snapshot', client: opts.client, rev: rev, html: lastHtml, markup: ed.markup });
         } else if (msg.type === 'snapshot') {
           if (!isNonNegInt(msg.rev) || typeof msg.html !== 'string' || msg.html.length > MAX_HTML_LENGTH) return;
           if (msg.rev < rev) return;
@@ -508,7 +578,7 @@
               && !applyRemote(merged, null, { client: client, markup: msg.markup })) return;
           journal = [];
           rev = msg.rev;
-          if (kept) {
+          if (kept && !observer) {
             var change = diff(msg.html, merged);
             var next = rev + 1;
             transport.send({ type: 'patch', client: opts.client, baseRev: rev, rev: next, start: change.start, remove: change.remove, insert: change.insert, markup: ed.markup });
@@ -527,7 +597,7 @@
         if (!on && rev > 0) ed.notify(ed.t('collabOffline'), 'error', 2600);
         if (on) {
           transport.send({ type: 'hello', room: opts.room, client: opts.client, user: opts.user, markup: ed.markup });
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
           transport.send({ type: 'request', client: opts.client });
           loadSnapshot();
         }
@@ -535,18 +605,19 @@
       });
 
       var onChange = function () {
-        if (suppress) return;
+        if (suppress || observer) return;
         clearTimeout(timer);
         timer = setTimeout(onSubmit, opts.debounce);
       };
       var onSelection = function () {
         clearTimeout(ed._collabPresenceTimer);
         ed._collabPresenceTimer = setTimeout(function () {
-          transport.send({ type: 'presence', client: opts.client, user: opts.user, offset: caretOffset() });
+          transport.send(presencePayload());
         }, 80);
       };
       var onScroll = function () { renderPresence(); };
       var onMarkup = function () {
+        if (observer) return;
         // The local profile is part of the room's contract. Tell peers now; patches carry the
         // profile too, so an older peer still gets the mismatch. The blocked flags stay, so a
         // switch back to a peer's profile can report the recovery instead of staying silent.
@@ -574,6 +645,7 @@
 
       return {
         connected: function () { return connected; },
+        observer: function () { return observer; },
         peers: function () { return Object.keys(peers).map(function (k) { return peers[k]; }); },
         snapshot: function () { return { rev: rev, html: lastHtml, markup: ed.markup }; },
         rev: function () { return rev; },

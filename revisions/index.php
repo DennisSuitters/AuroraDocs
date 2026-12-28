@@ -10,14 +10,16 @@
  *       for 'get' and 'remove': the revision's id (the id in the revisions table).
  *       for 'list': empty.
  *   dd  for 'save': the CMS data beside the HTML, as a JSON object of 'cms.' keys. Optional.
+ *   label for 'save': an optional plain-text label (max 200 bytes); when empty the save time is used.
+ *   author for 'save': an optional plain-text author name (max 120 bytes).
  *   a   the action: 'list', 'get', 'save' or 'remove'.
  *
- * The dd column is created on first use and added to an older revisions table automatically.
- * A row saved before this column existed returns no dd, so the browser restores its HTML only.
+ * The dd and author columns are created on first use and added to an older revisions table
+ * automatically. A row saved before dd existed returns no dd, so the browser restores its HTML only.
  *
  * Revisions are stored in the revisions table. Its rid column holds the content row's id,
  * so a revision points back to the content row it belongs to. Its own id is the value used
- * by 'get' and 'remove'. Labels are generated here from the save time.
+ * by 'get' and 'remove'. Labels fall back to the save time when the client sends none.
  *
  * Responses are JSON: {ok: true, ...} or {ok: false, error: "..."}.
  */
@@ -130,6 +132,8 @@ $t = (string)($_POST['t'] ?? '');
 $c = (string)($_POST['c'] ?? '');
 $da = (string)($_POST['da'] ?? '');
 $dd = (string)($_POST['dd'] ?? '');
+$label = trim((string)($_POST['label'] ?? ''));
+$author = trim((string)($_POST['author'] ?? ''));
 $a = (string)($_POST['a'] ?? '');
 
 // The content row id: digits only.
@@ -177,6 +181,12 @@ if ($a === 'save') {
     }
     if (strlen($dd) > 262144) {
         rv_fail('Revision data too large.', 413);
+    }
+    if (strlen($label) > 200 || preg_match('/[\x00-\x1F\x7F]/', $label)) {
+        rv_fail('Invalid label.', 400);
+    }
+    if (strlen($author) > 120 || preg_match('/[\x00-\x1F\x7F]/', $author)) {
+        rv_fail('Invalid author.', 400);
     }
     if ($dd !== '') {
         $decoded = json_decode($dd, true);
@@ -244,6 +254,7 @@ try {
             t VARCHAR(100) NOT NULL,
             c VARCHAR(100) NOT NULL,
             label VARCHAR(200) NOT NULL,
+            author VARCHAR(120) NOT NULL DEFAULT '',
             da LONGTEXT NOT NULL,
             dd LONGTEXT NULL,
             created_at INT UNSIGNED NOT NULL,
@@ -256,6 +267,7 @@ try {
             t VARCHAR(100) NOT NULL,
             c VARCHAR(100) NOT NULL,
             label VARCHAR(200) NOT NULL,
+            author VARCHAR(120) NOT NULL DEFAULT '',
             da TEXT NOT NULL,
             dd TEXT NULL,
             created_at INTEGER NOT NULL
@@ -269,34 +281,39 @@ try {
     rv_fail('Could not prepare the revisions table.', 500);
 }
 
-/** True when the revisions table has the dd column. Older installs may not, until the ALTER below. */
-function rv_has_dd(PDO $pdo, string $driver, string $table): bool {
+/** True when the revisions table has the named column. Older installs may lack dd or author. */
+function rv_has_column(PDO $pdo, string $driver, string $table, string $column): bool {
+    if (!rv_ident($table) || !rv_ident($column)) return false;
     try {
         if ($driver === 'sqlite') {
             $st = $pdo->query("PRAGMA table_info({$table})");
             foreach ($st->fetchAll() as $row) {
-                if (isset($row['name']) && $row['name'] === 'dd') return true;
+                if (isset($row['name']) && $row['name'] === $column) return true;
             }
             return false;
         }
-        $st = $pdo->query("SHOW COLUMNS FROM {$table} LIKE 'dd'");
+        $st = $pdo->query("SHOW COLUMNS FROM {$table} LIKE '{$column}'");
         return (bool)$st->fetch();
     } catch (Throwable $e) {
         return false;
     }
 }
 
-$hasDd = rv_has_dd($pdo, $driver, $rt);
-if (!$hasDd) {
-    // Add the column in place, so an install from before revision data keeps its rows.
+/** Adds a missing column in place, so an older table keeps its rows. */
+function rv_ensure_column(PDO $pdo, string $driver, string $table, string $column, string $ddl): bool {
+    if (rv_has_column($pdo, $driver, $table, $column)) return true;
     try {
-        $pdo->exec("ALTER TABLE {$rt} ADD COLUMN dd " . ($driver === 'mysql' ? 'LONGTEXT NULL' : 'TEXT NULL'));
-        $hasDd = true;
+        $pdo->exec("ALTER TABLE {$table} ADD COLUMN {$ddl}");
+        return true;
     } catch (PDOException $e) {
-        // A concurrent request may have added it; re-check before falling back to HTML-only saves.
-        $hasDd = rv_has_dd($pdo, $driver, $rt);
+        // A concurrent request may have added it; re-check before falling back to fewer columns.
+        return rv_has_column($pdo, $driver, $table, $column);
     }
 }
+
+// dd and author are optional, so a table that cannot gain them keeps working.
+$hasDd = rv_ensure_column($pdo, $driver, $rt, 'dd', 'dd ' . ($driver === 'mysql' ? 'LONGTEXT NULL' : 'TEXT NULL'));
+$hasAuthor = rv_ensure_column($pdo, $driver, $rt, 'author', "author VARCHAR(120) NOT NULL DEFAULT ''");
 
 /** The content row must exist, so revisions are only kept for real content. */
 function rv_content_exists(PDO $pdo, string $table, int $contentId): bool {
@@ -306,11 +323,16 @@ function rv_content_exists(PDO $pdo, string $table, int $contentId): bool {
 }
 
 /** The revisions for one content cell, newest first, without the HTML. */
-function rv_list(PDO $pdo, string $rt, int $contentId, string $t, string $c): array {
-    $st = $pdo->prepare("SELECT id, label, created_at FROM {$rt} WHERE rid = :cid AND t = :t AND c = :c ORDER BY id DESC");
+function rv_list(PDO $pdo, string $rt, int $contentId, string $t, string $c, bool $hasAuthor): array {
+    $st = $pdo->prepare("SELECT id, label, " . ($hasAuthor ? 'author, ' : '') . "created_at FROM {$rt} WHERE rid = :cid AND t = :t AND c = :c ORDER BY id DESC");
     $st->execute([':cid' => $contentId, ':t' => $t, ':c' => $c]);
-    return array_map(function ($r) {
-        return ['id' => (int)$r['id'], 'label' => (string)$r['label'], 'at' => (int)$r['created_at'] * 1000];
+    return array_map(function ($r) use ($hasAuthor) {
+        return [
+            'id' => (int)$r['id'],
+            'label' => (string)$r['label'],
+            'author' => $hasAuthor ? (string)($r['author'] ?? '') : '',
+            'at' => (int)$r['created_at'] * 1000,
+        ];
     }, $st->fetchAll());
 }
 
@@ -320,10 +342,10 @@ if (!rv_content_exists($pdo, $t, $contentId)) {
 
 switch ($a) {
     case 'list':
-        rv_ok(['revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+        rv_ok(['revisions' => rv_list($pdo, $rt, $contentId, $t, $c, $hasAuthor)]);
 
     case 'get':
-        $st = $pdo->prepare("SELECT id, label, da, " . ($hasDd ? 'dd, ' : '') . "created_at FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
+        $st = $pdo->prepare("SELECT id, label, " . ($hasAuthor ? 'author, ' : '') . "da, " . ($hasDd ? 'dd, ' : '') . "created_at FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
         $st->execute([':rev' => $revId, ':cid' => $contentId, ':t' => $t, ':c' => $c]);
         $row = $st->fetch();
         if (!$row) {
@@ -332,6 +354,7 @@ switch ($a) {
         $out = [
             'id' => (int)$row['id'],
             'label' => (string)$row['label'],
+            'author' => $hasAuthor ? (string)($row['author'] ?? '') : '',
             'at' => (int)$row['created_at'] * 1000,
             'da' => (string)$row['da'],
         ];
@@ -341,15 +364,22 @@ switch ($a) {
         rv_ok($out);
 
     case 'save':
-        $label = gmdate('Y-m-d H:i');
+        $saveLabel = $label === '' ? gmdate('Y-m-d H:i') : $label;
         $clean = rv_sanitise($da);
 
         $pdo->beginTransaction();
         try {
-            $cols = 'rid, t, c, label, da, created_at' . ($hasDd ? ', dd' : '');
-            $vals = ':cid, :t, :c, :label, :da, :at' . ($hasDd ? ', :dd' : '');
+            $cols = 'rid, t, c, label, ' . ($hasAuthor ? 'author, ' : '') . 'da, created_at' . ($hasDd ? ', dd' : '');
+            $vals = ':cid, :t, :c, :label, ' . ($hasAuthor ? ':author, ' : '') . ':da, :at' . ($hasDd ? ', :dd' : '');
             $st = $pdo->prepare("INSERT INTO {$rt} ({$cols}) VALUES ({$vals})");
-            $params = [':cid' => $contentId, ':t' => $t, ':c' => $c, ':label' => $label, ':da' => $clean, ':at' => time()];
+            $params = [
+                ':cid' => $contentId, ':t' => $t, ':c' => $c,
+                ':label' => $saveLabel,
+                ':da' => $clean, ':at' => time(),
+            ];
+            if ($hasAuthor) {
+                $params[':author'] = $author;
+            }
             if ($hasDd) {
                 $params[':dd'] = $dd === '' ? null : $dd;
             }
@@ -373,10 +403,10 @@ switch ($a) {
             error_log('AuroraDocs revisions: save failed: ' . $e->getMessage());
             rv_fail('Could not save.', 500);
         }
-        rv_ok(['id' => $newId, 'label' => $label, 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+        rv_ok(['id' => $newId, 'label' => $saveLabel, 'author' => $hasAuthor ? $author : '', 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c, $hasAuthor)]);
 
     case 'remove':
         $st = $pdo->prepare("DELETE FROM {$rt} WHERE id = :rev AND rid = :cid AND t = :t AND c = :c");
         $st->execute([':rev' => $revId, ':cid' => $contentId, ':t' => $t, ':c' => $c]);
-        rv_ok(['removed' => $st->rowCount() > 0, 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c)]);
+        rv_ok(['removed' => $st->rowCount() > 0, 'revisions' => rv_list($pdo, $rt, $contentId, $t, $c, $hasAuthor)]);
 }

@@ -17,6 +17,8 @@
  *   insert(data, opts)      inserts at the caret in one undo step; returns the table or null
  *   importText(text, opts)  parse and insert; returns the table or null
  *   toCSV(target?)          CSV text for any existing table in the editor, or ''
+ *   filterRows(data, query) returns parsed data with rows that match the query
+ *   sortRows(data, column, direction) returns parsed data sorted by a column index
  *   flatten(target?)        explicitly replaces a table with a plain .ad-data-table built from
  *                           its text, caption and header; one undo step; returns it or null
  *   edit(target?)           opens an existing .ad-data-table for editing, or opens the safe
@@ -40,6 +42,14 @@
       dataTableFileLabel: 'Choose a CSV or JSON file',
       dataTableCaption: 'Caption (optional)',
       dataTableHeader: 'First row is a header',
+      dataTableFilter: 'Filter rows',
+      dataTableFilterPlaceholder: 'Show rows containing…',
+      dataTableSort: 'Sort rows by',
+      dataTableSortNone: 'Original order',
+      dataTableSortAsc: 'Ascending',
+      dataTableSortDesc: 'Descending',
+      dataTableColumn: 'Column {n}',
+      dataTableReplace: 'Replace the table at the caret',
       dataTableInsert: 'Insert table',
       dataTableUpdate: 'Save table',
       dataTableInserted: 'Data table inserted',
@@ -65,6 +75,14 @@
       dataTableFileLabel: 'CSV- oder JSON-Datei wählen',
       dataTableCaption: 'Beschriftung (optional)',
       dataTableHeader: 'Erste Zeile ist eine Kopfzeile',
+      dataTableFilter: 'Zeilen filtern',
+      dataTableFilterPlaceholder: 'Zeilen mit … anzeigen',
+      dataTableSort: 'Zeilen sortieren nach',
+      dataTableSortNone: 'Ursprüngliche Reihenfolge',
+      dataTableSortAsc: 'Aufsteigend',
+      dataTableSortDesc: 'Absteigend',
+      dataTableColumn: 'Spalte {n}',
+      dataTableReplace: 'Tabelle am Cursor ersetzen',
       dataTableInsert: 'Tabelle einfügen',
       dataTableUpdate: 'Tabelle speichern',
       dataTableInserted: 'Datentabelle eingefügt',
@@ -271,6 +289,47 @@
         if (result && result.code === 'empty') return t('dataTableEmpty');
         if (result && result.code === 'tooMany') return fill(t('dataTableTooMany'), defaults.maxRows, defaults.maxColumns);
         return t('dataTableInvalid');
+      }
+
+      function cloneData(data) {
+        if (!data || data.error) return data;
+        return {
+          columns: data.columns.slice(),
+          rows: data.rows.map(function (row) { return row.slice(); }),
+          header: data.header
+        };
+      }
+
+      /** Keeps rows that contain the query in any cell, ignoring case. */
+      function filterRows(data, query) {
+        var out = cloneData(data);
+        if (!out || out.error) return out;
+        var needle = String(query == null ? '' : query).trim().toLowerCase();
+        if (!needle) return out;
+        out.rows = out.rows.filter(function (row) {
+          return row.some(function (cell) { return String(cell).toLowerCase().indexOf(needle) >= 0; });
+        });
+        return out;
+      }
+
+      /** Sorts rows by one column index, numerically when both cells are numbers. */
+      function sortRows(data, column, direction) {
+        var out = cloneData(data);
+        if (!out || out.error) return out;
+        var col = Math.floor(Number(column));
+        if (!isFinite(col) || col < 0 || col >= out.columns.length) return out;
+        var sign = String(direction).toLowerCase() === 'desc' ? -1 : 1;
+        out.rows = out.rows.map(function (row, index) { return { row: row, index: index }; })
+          .sort(function (a, b) {
+            var av = a.row[col] == null ? '' : String(a.row[col]);
+            var bv = b.row[col] == null ? '' : String(b.row[col]);
+            var an = av.trim() === '' ? NaN : Number(av.replace(/\s/g, '').replace(',', '.'));
+            var bn = bv.trim() === '' ? NaN : Number(bv.replace(/\s/g, '').replace(',', '.'));
+            var order = !isNaN(an) && !isNaN(bn)
+              ? an - bn : av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
+            return (order * sign) || (a.index - b.index);
+          }).map(function (entry) { return entry.row; });
+        return out;
       }
 
       function build(data, opts) {
@@ -614,10 +673,42 @@
         error.hidden = true;
         var caption = kit.input('text', initial ? initial.caption : '', { placeholder: t('dataTableCaption') });
         var header = kit.checkbox(t('dataTableHeader'), initial ? initial.header : defaults.header);
+        var filter = kit.input('search', '', { placeholder: t('dataTableFilterPlaceholder'), 'aria-label': t('dataTableFilter') });
+        var sortColumn = kit.select([['', t('dataTableSortNone')]], { 'aria-label': t('dataTableSort') }, '');
+        var sortDir = kit.select([['asc', t('dataTableSortAsc')], ['desc', t('dataTableSortDesc')]],
+          { 'aria-label': t('dataTableSort') }, 'asc');
+        var replaceTarget = !editing ? AuroraDocs.dialog.atCaret(ed, 'table') : null;
+        var replaceBox = replaceTarget ? kit.checkbox(t('dataTableReplace'), false) : null;
 
         function parseCurrent() {
           return parse(paste.value, { header: header.input.checked, delimiter: defaults.delimiter,
             maxRows: defaults.maxRows, maxColumns: defaults.maxColumns, maxCellLength: defaults.maxCellLength });
+        }
+
+        function applyControls(parsed) {
+          var out = filterRows(parsed, filter.value);
+          if (sortColumn.value !== '') out = sortRows(out, Number(sortColumn.value), sortDir.value);
+          return out;
+        }
+
+        function refreshSortOptions() {
+          var parsed = parseCurrent();
+          var previous = sortColumn.value;
+          while (sortColumn.firstChild) sortColumn.removeChild(sortColumn.firstChild);
+          var none = document.createElement('option');
+          none.value = '';
+          none.textContent = t('dataTableSortNone');
+          sortColumn.appendChild(none);
+          if (!parsed.error) {
+            for (var c = 0; c < parsed.columns.length; c++) {
+              var opt = document.createElement('option');
+              opt.value = String(c);
+              opt.textContent = parsed.columns[c] || t('dataTableColumn', { n: c + 1 });
+              sortColumn.appendChild(opt);
+            }
+          }
+          var count = Array.isArray(parsed.columns) ? parsed.columns.length : 0;
+          sortColumn.value = previous && Number(previous) < count ? previous : '';
         }
 
         function clearError() {
@@ -640,6 +731,10 @@
         dlg.body.appendChild(error);
         dlg.body.appendChild(kit.field(t('dataTableCaption'), caption));
         dlg.body.appendChild(header.el);
+        dlg.body.appendChild(kit.field(t('dataTableFilter'), filter));
+        dlg.body.appendChild(kit.field(t('dataTableSort'), sortColumn));
+        dlg.body.appendChild(kit.field(t('dataTableSort'), sortDir));
+        if (replaceBox) dlg.body.appendChild(replaceBox.el);
 
         file.addEventListener('change', function () {
           var chosen = file.files && file.files[0];
@@ -647,12 +742,14 @@
           kit.readTextFile(chosen).then(function (text) {
             paste.value = String(text || '');
             clearError();
+            refreshSortOptions();
             kit.focus(paste);
           }, function () {
             showError(t('dataTableFileFailed'));
           });
         });
-        paste.addEventListener('input', clearError);
+        paste.addEventListener('input', function () { clearError(); refreshSortOptions(); });
+        header.input.addEventListener('change', refreshSortOptions);
 
         kit.foot(dlg, editing ? t('dataTableUpdate') : t('dataTableInsert'), function () {
           if (!paste.value.trim()) {
@@ -666,6 +763,7 @@
             kit.focus(paste);
             return;
           }
+          parsed = applyControls(parsed);
           var options = { caption: caption.value, header: header.input.checked };
           var table = build(parsed, options);
           if (!table) {
@@ -674,8 +772,9 @@
             return;
           }
           dlg.close();
-          place(table, editing);
+          place(table, editing || (replaceBox && replaceBox.input.checked ? replaceTarget : null));
         });
+        refreshSortOptions();
         kit.focus(paste);
       });
 
@@ -702,6 +801,8 @@
         insert: insert,
         importText: importText,
         toCSV: toCSV,
+        filterRows: filterRows,
+        sortRows: sortRows,
         flatten: flatten,
         edit: edit,
         open: function () { ed.openModal('data-table', { title: 'dataTableTitle' }); }

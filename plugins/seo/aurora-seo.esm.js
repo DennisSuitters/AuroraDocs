@@ -21,11 +21,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   - images have alt text that describes the image (not missing, a file name or repeated keywords)
  *   - links have descriptive text (not empty or "click here")
  *   - content length (minWords) and paragraph length
+ *   - page metadata from the content-meta plugin (cms.meta), when present: title and
+ *     description length, slug shape, canonical and social image URLs and a social image
+ *
+ * The metadata findings have no element in the document, so they appear in the report and in a
+ * search-result preview panel below the editor. The panel is removed when the marks are cleared.
+ * When no cms.meta data is stored, these checks are skipped.
  *
  * Options:
  *   warnH1: false  flag an H1 in the editor (default off)
- *   checks: {}     turn individual checks off, for example {headingOrder: false}
+ *   checks: {}     turn individual checks off, for example {headingOrder: false, metaTitle: false}
  *   minWords: 300  content below this many words gets a notice (0 turns it off)
+ *   metaTitleMin: 15, metaTitleMax: 60
+ *   metaDescriptionMin: 50, metaDescriptionMax: 160
+ *   requireSocialImage: true  warn when metadata has no social image
  *   onReport: fn(report)  called with the report after each check
  *
  * Also exposes api.run() (checks now and returns the report), api.clear(),
@@ -51,7 +60,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       seoLinkEmpty: 'This link has no text. Add text that says where it goes.',
       seoLinkVague: 'This link says "{text}". Use text that describes where it goes.',
       seoShort: 'The content is {n} words. Consider adding more useful detail.',
-      seoLongPara: 'This paragraph has {n} words. Shorter paragraphs are easier to read.'
+      seoLongPara: 'This paragraph has {n} words. Shorter paragraphs are easier to read.',
+      seoMetaTitleMissing: 'The page title is empty. Add a short, descriptive title.',
+      seoMetaTitleLength: 'The page title has {n} characters. Aim for {min} to {max}.',
+      seoMetaDescriptionMissing: 'The meta description is empty. Summarise the page in one or two sentences.',
+      seoMetaDescriptionLength: 'The meta description has {n} characters. Aim for {min} to {max}.',
+      seoSlugMissing: 'The page has no slug yet.',
+      seoSlugInvalid: 'The slug should use lower-case letters and digits with single hyphens, for example about-the-team.',
+      seoCanonicalInvalid: 'The canonical URL must be a full http:// or https:// address.',
+      seoSocialImageInvalid: 'The social image URL must be a full http:// or https:// address.',
+      seoSocialImageMissing: 'No social image is set. Add an image URL for link previews.',
+      seoPreviewTitle: 'Search result preview',
+      seoPreviewNoDescription: 'No description set.',
+      seoPreviewNoUrl: 'No URL set.'
     },
     de: {
       seo: 'SEO-Prüfung',
@@ -69,7 +90,19 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       seoLinkEmpty: 'Dieser Link hat keinen Text. Fügen Sie einen Text hinzu, der das Ziel beschreibt.',
       seoLinkVague: 'Dieser Link sagt „{text}“. Verwenden Sie einen Text, der das Ziel beschreibt.',
       seoShort: 'Der Inhalt hat {n} Wörter. Ergänzen Sie nützliche Details.',
-      seoLongPara: 'Dieser Absatz hat {n} Wörter. Kürzere Absätze sind leichter zu lesen.'
+      seoLongPara: 'Dieser Absatz hat {n} Wörter. Kürzere Absätze sind leichter zu lesen.',
+      seoMetaTitleMissing: 'Der Seitentitel ist leer. Fügen Sie einen kurzen, aussagekräftigen Titel hinzu.',
+      seoMetaTitleLength: 'Der Seitentitel hat {n} Zeichen. Streben Sie {min} bis {max} an.',
+      seoMetaDescriptionMissing: 'Die Meta-Beschreibung ist leer. Fassen Sie die Seite in ein oder zwei Sätzen zusammen.',
+      seoMetaDescriptionLength: 'Die Meta-Beschreibung hat {n} Zeichen. Streben Sie {min} bis {max} an.',
+      seoSlugMissing: 'Die Seite hat noch keinen Slug.',
+      seoSlugInvalid: 'Der Slug sollte Kleinbuchstaben und Ziffern mit einzelnen Bindestrichen verwenden, zum Beispiel about-the-team.',
+      seoCanonicalInvalid: 'Die kanonische URL muss eine vollständige http://- oder https://-Adresse sein.',
+      seoSocialImageInvalid: 'Die Social-Media-Bild-URL muss eine vollständige http://- oder https://-Adresse sein.',
+      seoSocialImageMissing: 'Es ist kein Social-Media-Bild gesetzt. Fügen Sie eine Bild-URL für Linkvorschauen hinzu.',
+      seoPreviewTitle: 'Suchvorschau',
+      seoPreviewNoDescription: 'Keine Beschreibung gesetzt.',
+      seoPreviewNoUrl: 'Keine URL gesetzt.'
     }
   };
 
@@ -88,18 +121,96 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return t ? t.split(/\s+/).length : 0;
   }
 
+  var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+  function httpUrl(value) {
+    if (!value) return false;
+    try {
+      var url = new URL(value);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && !!url.hostname;
+    } catch (e) { return false; }
+  }
+
   AuroraDocs.registerPlugin({
     name: 'seo',
     displayName: 'SEO check',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ warnH1: false, checks: {}, minWords: 300, onReport: null }, opts || {});
+      var cfg = Object.assign({
+        warnH1: false, checks: {}, minWords: 300, onReport: null,
+        metaTitleMin: 15, metaTitleMax: 60, metaDescriptionMin: 50, metaDescriptionMax: 160,
+        requireSocialImage: true
+      }, opts || {});
       var visible = true;     // whether the marks are shown
       var marked = [];        // elements currently carrying a mark
       var checking = false;
       var overlay = null;     // the busy overlay, while a check runs
+      var previewEl = null;
+      var lastPreview = null;
 
       function on(name) { return cfg.checks[name] !== false; }
+
+      /** Metadata stored by content-meta (cms.meta), or null when it is absent or empty. */
+      function metadata() {
+        var raw = null;
+        try {
+          var plugin = typeof ed.getPlugin === 'function' ? ed.getPlugin('content-meta') : null;
+          if (plugin && typeof plugin.get === 'function') raw = plugin.get();
+        } catch (e) { /* content-meta may not be loaded */ }
+        if (!raw || typeof raw !== 'object') raw = ed.getData ? ed.getData('cms.meta') : null;
+        if (!raw || typeof raw !== 'object') return null;
+        var out = { slug: '', excerpt: '', canonical: '', socialImage: '', title: '', tags: [] };
+        ['slug', 'excerpt', 'canonical', 'socialImage', 'title'].forEach(function (key) {
+          if (typeof raw[key] === 'string') out[key] = raw[key].trim();
+        });
+        if (Array.isArray(raw.tags)) out.tags = raw.tags.slice();
+        if (!out.slug && !out.excerpt && !out.canonical && !out.socialImage && !out.title && !out.tags.length) return null;
+        return out;
+      }
+
+      function previewMeta(meta) {
+        var title = (meta && meta.title) || (ed.options && ed.options.title) ||
+          (typeof document !== 'undefined' && document.title ? document.title.trim() : '');
+        var url = meta && meta.canonical ? meta.canonical : (meta && meta.slug ? '/' + meta.slug : '');
+        return { title: title || '', url: url, description: meta && meta.excerpt ? meta.excerpt : '' };
+      }
+
+      function clearPreview() {
+        if (previewEl && previewEl.parentNode) previewEl.parentNode.removeChild(previewEl);
+        previewEl = null;
+      }
+
+      function renderPreview(preview) {
+        clearPreview();
+        lastPreview = preview;
+        if (!preview || !visible) return;
+        var box = AuroraDocs.make('div', {
+          class: 'aurora-seo-preview', 'data-aurora-seo-preview': '', 'aria-label': ed.t('seoPreviewTitle'),
+          style: {
+            margin: '8px 0 0', padding: '10px 12px', border: '1px solid var(--aurora-border, #d1d5db)',
+            borderRadius: '8px', background: 'var(--aurora-surface, #fff)', color: 'var(--aurora-text, inherit)',
+            font: '13px/1.45 system-ui, sans-serif'
+          }
+        });
+        box.appendChild(AuroraDocs.make('div', {
+          text: ed.t('seoPreviewTitle'),
+          style: { fontSize: '11px', textTransform: 'uppercase', letterSpacing: '.04em', color: 'var(--aurora-muted, #6b7280)', marginBottom: '4px' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-title', text: preview.title || '—',
+          style: { fontSize: '16px', lineHeight: '1.3', color: 'var(--aurora-accent, #1a0dab)' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-url', text: preview.url || ed.t('seoPreviewNoUrl'),
+          style: { color: '#006621', fontSize: '12px', wordBreak: 'break-all' }
+        }));
+        box.appendChild(AuroraDocs.make('div', {
+          class: 'aurora-seo-preview-desc', text: preview.description || ed.t('seoPreviewNoDescription'),
+          style: { color: 'var(--aurora-muted, #4d5156)', marginTop: '3px' }
+        }));
+        ed.root.appendChild(box);
+        previewEl = box;
+      }
 
       // Collect the problems in the editor's current content. Returns findings with
       // {level, message, el}; the content itself is not changed here.
@@ -159,6 +270,36 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           }
         }
 
+        // Page metadata from content-meta, when the editor has any stored.
+        var meta = metadata();
+        var preview = meta ? previewMeta(meta) : null;
+        if (meta) {
+          var title = preview.title.trim();
+          if (on('metaTitle')) {
+            if (!title) add('warning', ed.t('seoMetaTitleMissing'), null);
+            else if (title.length < cfg.metaTitleMin || title.length > cfg.metaTitleMax) {
+              add('warning', ed.t('seoMetaTitleLength', { n: title.length, min: cfg.metaTitleMin, max: cfg.metaTitleMax }), null);
+            }
+          }
+          var desc = meta.excerpt.trim();
+          if (on('metaDescription')) {
+            if (!desc) add('warning', ed.t('seoMetaDescriptionMissing'), null);
+            else if (desc.length < cfg.metaDescriptionMin || desc.length > cfg.metaDescriptionMax) {
+              add('warning', ed.t('seoMetaDescriptionLength', { n: desc.length, min: cfg.metaDescriptionMin, max: cfg.metaDescriptionMax }), null);
+            }
+          }
+          if (on('metaSlug')) {
+            if (!meta.slug) add('warning', ed.t('seoSlugMissing'), null);
+            else if (!SLUG.test(meta.slug)) add('warning', ed.t('seoSlugInvalid'), null);
+          }
+          if (on('metaCanonical') && meta.canonical && !httpUrl(meta.canonical)) add('warning', ed.t('seoCanonicalInvalid'), null);
+          if (on('metaSocialImage')) {
+            if (!meta.socialImage) {
+              if (cfg.requireSocialImage) add('warning', ed.t('seoSocialImageMissing'), null);
+            } else if (!httpUrl(meta.socialImage)) add('warning', ed.t('seoSocialImageInvalid'), null);
+          }
+        }
+
         // Length. A very short page is a weak signal; very long paragraphs are hard to read.
         var total = words(root.textContent);
         if (on('length') && cfg.minWords > 0 && total > 0 && total < cfg.minWords) add('warning', ed.t('seoShort', { n: total }), null);
@@ -174,7 +315,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           errors: findings.filter(function (f) { return f.level === 'error'; }),
           warnings: findings.filter(function (f) { return f.level === 'warning'; }),
           words: total,
-          h1Count: h1s.length
+          h1Count: h1s.length,
+          metadata: meta || null,
+          preview: preview
         };
         return report;
       }
@@ -183,6 +326,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       // element (for example, a short-content notice) are not marked in place.
       function mark(report) {
         clear();
+        renderPreview(report.preview || null);
         report.errors.concat(report.warnings).forEach(function (f) {
           if (!f.el || !f.el.setAttribute) return;
           // A severity is kept at its highest level: an error wins over a warning on the same element.
@@ -198,6 +342,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       // Remove every mark. Called before a new check and when the marks are cleared.
       function clear() {
         hideTip();
+        clearPreview();
+        lastPreview = null;
         marked.forEach(function (el) {
           el.removeAttribute(ATTR_SEVERITY);
           el.removeAttribute(ATTR_MESSAGE);
@@ -333,8 +479,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         setVisible: function (on) {
           visible = !!on;
           ed.editable.classList.toggle('aurora-seo-on', visible);
+          if (visible && lastPreview && !previewEl) renderPreview(lastPreview);
+          else if (previewEl) previewEl.hidden = !visible;
           return this;
         },
+        preview: function () { return lastPreview ? Object.assign({}, lastPreview) : null; },
         setOption: function (name, value) { cfg[name] = value; return this; }
       };
     },

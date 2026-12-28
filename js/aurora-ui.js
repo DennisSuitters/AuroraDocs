@@ -237,7 +237,7 @@
     });
     var extra = [];
     this.commands.forEach(function (cmd) {
-      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || inTab[cmd.name]) return;
+      if (self.features[cmd.name] === false || cmd.hidden || cmd.contextual || cmd.noRibbon || inTab[cmd.name]) return;
       // A custom layout is exact: only its members and commands that explicitly name one of its tabs appear.
       var target = cmd.ribbonTab && byId[cmd.ribbonTab] ? cmd.ribbonTab
         : custom ? null
@@ -2352,7 +2352,7 @@
   // Commands that collapse into a menu when toolbarMenus is on, beyond the menu's own member list.
   // They stay in their group on the ribbon, so this only changes the grouped toolbar.
   var EXTRA_MENU_MEMBERS = {
-    insertMenu: ['pageBreak', 'code-lang', 'cell-style'],
+    insertMenu: ['pageBreak', 'dateTime', 'code-lang', 'cell-style'],
     moreMenu: ['save']
   };
 
@@ -2739,6 +2739,9 @@
       { sep: true },
       { label: (st.hasThead && st.inThead ? '✓ ' : '') + this.t('toggleHead'), run: run(this.tableToggleSection, 'thead') },
       { label: (st.hasTfoot && st.inTfoot ? '✓ ' : '') + this.t('toggleFoot'), run: run(this.tableToggleSection, 'tfoot') },
+      { sep: true },
+      { label: this.t('sortAscending'), run: run(this.tableSort, 'asc') },
+      { label: this.t('sortDescending'), run: run(this.tableSort, 'desc') },
       { label: this.t('deleteTable'), run: run(this.tableDelete) },
       { sep: true }
     ];

@@ -526,6 +526,7 @@
 .aurora-editable pre code { background: none; color: inherit; }
 /* Comment anchors (set by the comments plugin). */
 .aurora-editable .aurora-comment { background: var(--aurora-highlight); border-bottom: 2px solid var(--aurora-accent); border-radius: 2px; }
+.aurora-comments .aurora-comment-reply { margin: 4px 0 4px 12px; padding-inline-start: 8px; border-inline-start: 2px solid var(--aurora-border); }
 
 /* Code-block language label (set by the code-language plugin). */
 .aurora-editable pre[data-lang-label] { position: relative; padding-top: 1.6em; }
@@ -1068,7 +1069,7 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
      dialogs too instead of losing to the plugin's class selectors. */
   .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { box-sizing: border-box; padding: 5px 7px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
   .ad-form-builder .ad-form-input, .ad-form-element-modal .ad-form-input { min-width: 0; max-width: 100%; }
-  .ad-form-add .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
+  .ad-form-add .ad-form-input, .ad-form-step-row .ad-form-input { flex: 1 1 auto; min-width: 0; width: auto; }
   .ad-form-template .ad-form-input { flex: 1 1 140px; min-width: 0; }
   .ad-form-grid2 .ad-form-input, .ad-form-grid3 .ad-form-input { width: 100%; min-width: 0; max-width: 100%; }
   .osm-map-find-box input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
@@ -1083,8 +1084,11 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
   .aurora-tpl-form .aurora-tpl-preview[hidden] { display: none; }
   .aurora-tpl-form .aurora-tpl-clear { font: inherit; line-height: 1; padding: 6px 8px; color: inherit; background: none; border: 1px solid var(--aurora-border); border-radius: 4px; cursor: pointer; }
   .aurora-tpl-form .aurora-tpl-clear[hidden] { display: none; }
-  .aurora-tpl-form .aurora-tpl-clear:focus-visible, .aurora-tpl-search:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 2px; }
-  .aurora-tpl-search { box-sizing: border-box; width: 100%; min-height: 34px; padding: 6px 9px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+  .aurora-tpl-form .aurora-tpl-clear:focus-visible, .aurora-tpl-search:focus-visible, .aurora-tpl-save-name:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 2px; }
+  .aurora-tpl-search, .aurora-tpl-save-name { box-sizing: border-box; min-height: 34px; padding: 6px 9px; font: inherit; color: var(--aurora-fg); background: var(--aurora-bg); border: 1px solid var(--aurora-border); border-radius: 4px; }
+  .aurora-tpl-search { width: 100%; }
+  .aurora-tpl-save-name { flex: 1 1 auto; min-width: 0; }
+  .aurora-tpl-form [aria-invalid="true"] { border-color: #b91c1c; }
   .aurora-img-source input { flex: 1 1 0; min-width: 0; }
   .aurora-link-suggest-box input[type="search"] { width: 100%; box-sizing: border-box; min-height: 30px; padding: 4px 8px; border: 1px solid var(--aurora-border); border-radius: 4px; background: inherit; color: inherit; font: inherit; }
   .aurora-tpl-mode-opt input, .aurora-snippets-mode-opt input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
@@ -1209,9 +1213,9 @@ code { overflow-wrap: anywhere; }
 .aurora-wide[hidden] { display: none; }
 .aurora-search-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .aurora-search-bar input:not([type="checkbox"]) { font: inherit; padding: 1px 4px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); width: 130px; min-width: 96px; flex: 0 1 130px; }
-/* Desktop and tablet: the controls stay on one row. The two fields shrink (to 96px) before anything wraps,
-   so the close button does not drop onto its own line. Phones keep the wrapping layout below. */
-@media (min-width: 641px) {
+/* Wide desktop: the controls stay on one row. Narrower screens wrap so the extra match options do not
+   push the close button off the page. */
+@media (min-width: 1024px) {
   .aurora-search-bar { flex-wrap: nowrap; }
   .aurora-search-bar input:not([type="checkbox"]) { flex: 1 1 96px; width: auto; min-width: 96px; max-width: 130px; }
   .aurora-search-bar button { flex: 0 0 auto; }
@@ -1299,8 +1303,16 @@ code { overflow-wrap: anywhere; }
 .aurora.aurora-fullscreen.aurora-fs-compact .aurora-toolbar.aurora-tb-autohide .aurora-fs-exit:hover { background: var(--aurora-btn-hover); }
 .aurora-fs-exit:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 
-.aurora-tpl-grid[hidden], .aurora-tpl-form[hidden], .aurora-tpl-search[hidden], .aurora-tpl-tile[hidden] { display: none; }
+.aurora-tpl-grid[hidden], .aurora-tpl-form[hidden], .aurora-tpl-search[hidden], .aurora-tpl-tile[hidden],
+.aurora-tpl-save[hidden], .aurora-tpl-custom[hidden] { display: none; }
 .aurora-tpl-search { margin-bottom: 8px; }
+.aurora-tpl-save { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.aurora-tpl-custom { position: relative; display: flex; }
+.aurora-tpl-custom > .aurora-tpl-tile { flex: 1 1 auto; min-width: 0; }
+.aurora-tpl-remove { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: 1px solid var(--aurora-border); border-radius: 4px; background: var(--aurora-bg); color: inherit; font: inherit; line-height: 1; cursor: pointer; }
+.aurora-tpl-remove:hover, .aurora-tpl-remove:focus-visible { border-color: var(--aurora-accent); outline: none; }
+.aurora-tpl-remove:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 2px; }
+.aurora-tpl-required > span::after { content: ' *'; color: #b91c1c; }
 .aurora-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
 .aurora-tpl-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .aurora-tpl-tile:hover, .aurora-tpl-tile:focus-visible { border-color: var(--aurora-accent); outline: none; background: var(--aurora-btn-hover); }
@@ -1978,6 +1990,8 @@ code { overflow-wrap: anywhere; }
 .ad-form-row-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .ad-form-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-width: 30px; height: 30px; padding: 0; }
 .ad-form-add { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.ad-form-steps { margin-bottom: 6px; }
+.ad-form-step-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .ad-form-add .aurora-btn { flex: 0 0 auto; }
 .ad-form-modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .ad-form-template { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
@@ -2101,8 +2115,9 @@ code { overflow-wrap: anywhere; }
   line-height: 1.5;
 }
 
-/* Tabs and gallery content inside the editor. Published pages outside the editor load
-   plugins/tabs/aurora-tabs.css and plugins/gallery/aurora-gallery.css. */
+/* Tabs, gallery and timeline content inside the editor. Published pages outside the editor load
+   plugins/tabs/aurora-tabs.css, plugins/gallery/aurora-gallery.css and
+   plugins/timeline/aurora-timeline.css. */
 .aurora-editable .ad-tabs {
   position: relative; display: flex; flex-wrap: wrap; align-items: flex-start;
   border: 1px solid var(--aurora-border); border-radius: 6px; margin: 10px 0; padding: 8px;
@@ -2129,12 +2144,100 @@ code { overflow-wrap: anywhere; }
 .aurora-editable .ad-tab > input[type="radio"]:checked ~ .ad-tab-panel { display: block; }
 .aurora-editable .ad-gallery { margin: 10px 0; }
 .aurora-editable .ad-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.aurora-editable .ad-gallery-cols-2 .ad-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.aurora-editable .ad-gallery-cols-3 .ad-gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.aurora-editable .ad-gallery-cols-4 .ad-gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.aurora-editable .ad-gallery-masonry .ad-gallery-grid { display: block; columns: 3 160px; column-gap: 10px; }
+.aurora-editable .ad-gallery-masonry .ad-gallery-item { break-inside: avoid; margin: 0 0 10px; }
 .aurora-editable .ad-gallery-item { margin: 0; }
 .aurora-editable .ad-gallery-item img { display: block; max-width: 100%; height: auto; }
 .aurora-editable .ad-gallery-item figcaption, .aurora-editable .ad-gallery > .ad-gallery-caption {
   margin-top: 4px; font-size: .875em; color: var(--aurora-muted); text-align: start;
 }
 .aurora-editable .ad-gallery > .ad-gallery-caption { margin-top: 8px; }
+@media (max-width: 600px) {
+  .aurora-editable .ad-gallery-cols-2 .ad-gallery-grid, .aurora-editable .ad-gallery-cols-3 .ad-gallery-grid,
+  .aurora-editable .ad-gallery-cols-4 .ad-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aurora-editable .ad-gallery.ad-gallery-masonry .ad-gallery-grid { columns: 2 140px; }
+}
+.aurora-editable .ad-timeline {
+  list-style: none;
+  margin: 16px 0;
+  padding: 8px;
+  border: 1px solid var(--aurora-border);
+  border-radius: var(--aurora-radius);
+  background-color: var(--aurora-bg);
+  color: var(--aurora-fg);
+}
+.aurora-editable .ad-timeline-heading { list-style: none; margin: 0; padding: 0; display: block; }
+.aurora-editable .ad-timeline-title { margin: 0 0 8px; padding: 0 6px; font-size: 18px; }
+.aurora-editable .ad-timeline-item {
+  list-style: none;
+  display: block;
+  margin: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--aurora-border);
+  border-radius: 4px;
+  background-color: var(--aurora-bg);
+  box-sizing: border-box;
+  break-inside: avoid;
+}
+.aurora-editable .ad-timeline-date {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--aurora-accent);
+}
+.aurora-editable .ad-timeline-event-title { margin: 0 0 3px; font-weight: 700; }
+.aurora-editable .ad-timeline-link {
+  display: block;
+  color: var(--aurora-accent);
+  text-decoration: underline;
+}
+.aurora-editable .ad-timeline-text { margin: 0 0 3px; }
+.aurora-editable .ad-timeline-marker {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--aurora-accent);
+}
+.aurora-editable .ad-timeline-milestone .ad-timeline-item {
+  position: relative;
+  padding-left: 30px;
+  border-left: 3px solid var(--aurora-accent);
+}
+.aurora-editable .ad-timeline-milestone .ad-timeline-marker {
+  position: absolute;
+  left: 12px;
+  top: 15px;
+  margin: 0;
+}
+.aurora-editable .ad-timeline-horizontal { display: block; }
+.aurora-editable .ad-timeline-horizontal .ad-timeline-heading { display: block; }
+.aurora-editable .ad-timeline-horizontal .ad-timeline-item {
+  display: inline-block;
+  width: calc(33.333% - 18px);
+  vertical-align: top;
+}
+@media (max-width: 600px) {
+  .aurora-editable .ad-timeline.ad-timeline-horizontal .ad-timeline-item { display: block; width: auto; }
+}
+@media print {
+  .aurora-editable .ad-timeline .ad-timeline-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-color: #9ca3af;
+    background-color: #ffffff;
+    color: #111111;
+  }
+  .aurora-editable .ad-timeline .ad-timeline-date, .aurora-editable .ad-timeline .ad-timeline-link { color: #3730a3; }
+}
+
+/* Tracked formatting change mark: dashed outline while tracking is on, gone in print. */
+.aurora-editable .ad-fmt-mark { outline: 1px dashed #b45309; outline-offset: 1px; }
+@media print { .aurora-editable .ad-fmt-mark { outline: none; } }
 
 /* Text-to-speech highlight in the editor (CSS Custom Highlight API). */
 ::highlight(ad-tts-current) { background-color: #fff3a3; color: #111111; }
@@ -2222,6 +2325,8 @@ code { overflow-wrap: anywhere; }
 }
 .aurora-dialog .ad-gallery-pick { display: flex; align-items: center; gap: 6px; }
 .aurora-dialog .ad-gallery-pick img { width: 48px; height: 36px; object-fit: cover; }
+.aurora-dialog .ad-gallery-edit-list { display: grid; gap: 8px; margin: 8px 0; }
+.aurora-dialog .ad-gallery-edit-row { padding: 8px; border: 1px solid var(--aurora-border); border-radius: 6px; }
 .aurora-dialog .ad-special-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
   gap: 4px; margin: 6px 0 12px;
@@ -2232,4 +2337,25 @@ code { overflow-wrap: anywhere; }
   .aurora-dialog .aurora-dialog-foot > button { padding-inline: 10px; }
   .aurora-dialog .ad-anchor-list li > span { flex-basis: 100%; }
   .aurora-dialog .ad-anchor-list li > .aurora-secondary { padding-inline: 8px; }
+}
+
+/* Core command popovers: text case, list style, spacing and date/time. */
+.aurora-popover .aurora-command-form {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px; min-width: 220px;
+}
+.aurora-popover .aurora-command-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--aurora-fg);
+}
+.aurora-popover .aurora-command-row[hidden] { display: none; }
+.aurora-popover .aurora-command-row input,
+.aurora-popover .aurora-command-row select {
+  font: inherit; padding: 2px 4px; border: 1px solid var(--aurora-border); border-radius: 3px;
+  background: var(--aurora-bg); color: var(--aurora-fg); width: 128px; min-width: 0;
+}
+.aurora-popover .aurora-command-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.aurora-popover .aurora-command-note { padding: 6px; max-width: 240px; color: var(--aurora-muted); }
+.aurora-popover .aurora-command-actions button {
+  font: inherit; padding: 2px 8px; border: 1px solid var(--aurora-border); border-radius: 3px;
+  background: var(--aurora-bg); color: inherit; cursor: pointer;
 }

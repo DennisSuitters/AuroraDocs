@@ -283,3 +283,36 @@ editor.restoreDraft();
 editor.discardDraft();
 AuroraDocs.create('#editor', { drafts: { storage: 'session', interval: 1200, restore: 'auto' } });
 AuroraDocs.create('#editor', { drafts: true });
+
+// The remaining manifest plugins are typed per plugin, including their runtime helpers.
+editor.getPlugin('callouts').types().join(',');
+editor.getPlugin('chart').fromTable(document.createElement('table'))[0]?.value.toFixed(0);
+editor.getPlugin('chart').draw({ labels: ['Q1'], series: [{ name: 'Sales', values: [1] }] }, 'bar', 'T', { format: 'svg' })?.dataUrl.length;
+editor.getPlugin('checklist').items()[0]?.checked;
+editor.getPlugin('class-menu').classes[0]?.value;
+editor.getPlugin('code-highlight').languages().join(',');
+editor.getPlugin('collapsible').wrap('Details');
+editor.getPlugin('cross-references').targets()[0]?.label;
+editor.getPlugin('document-properties').values()?.title;
+editor.getPlugin('ebook-export').qa().map((item) => item.kind + item.message);
+editor.getPlugin('example').version.length;
+editor.getPlugin('glossary').terms()[0]?.term;
+editor.getPlugin('lorem-ipsum').paragraphs(2);
+editor.getPlugin('math').render('\\frac{1}{2}');
+editor.getPlugin('merge-fields').rows('[{"name":"Ada"}]')[0]?.name;
+editor.getPlugin('style-check').issues()[0]?.message;
+editor.getPlugin('version-compare').versions()[0]?.label;
+editor.getPlugin('templates').customTemplates()[0]?.required;
+editor.getPlugin('templates').emailReport('<p>x</p>').bytes;
+editor.getPlugin('track-changes').authors()[0]?.count;
+editor.getPlugin('seo').preview()?.title;
+editor.getPlugin('qr-code').parsePreset('WIFI:T:WPA;S:x;;').type;
+const parsedTable = editor.getPlugin('data-table').parseCSV('a\n1');
+editor.getPlugin('data-table').sortRows(parsedTable, 0, 'desc').rows?.length;
+editor.getPlugin('offline').conflict();
+editor.getPlugin('collab').status() === 'connected';
+editor.getPlugin('docx').exportReport().issues.length;
+editor.getPlugin('footnotes').edit(1);
+editor.getPlugin('comments').reply('c1', 'Hi')?.text;
+// @ts-expect-error an unknown chart format is refused
+editor.getPlugin('chart').draw([], 'bar', 'T', { format: 'gif' });

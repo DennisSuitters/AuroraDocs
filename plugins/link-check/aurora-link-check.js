@@ -23,15 +23,17 @@
  *
  * With an index, each site link is compared with the pages in the CMS index. A link to a page
  * whose status is not in indexStatuses is reported as a draft link, and a site path with no page
- * in the index is reported as missing. A published match counts in report.ok. File links, external
- * addresses and in-page anchors are not compared with the index.
+ * in the index is reported as missing, unless the slug-history data (cms.slugHistory) says the old
+ * path redirects to a newer one. Redirects are reported in report.redirects. A published match
+ * counts in report.ok. File links, external addresses and in-page anchors are not compared with
+ * the index.
  *
  * Options:
  *   checkRemote: false   also request http(s) links (off by default)
  *   maxRemote: 25        most links requested in one run
  *   timeoutMs: 6000      how long each request may take
  *   checkPolicy: true    report links the current markup profile cannot carry
- *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, ok }
+ *   onReport: fn(report) called with { broken, unsafe, unknown, policy, draft, missing, redirects, ok }
  *   index: null          a page-index URL, or an array of { title, slug, url, path, status }
  *   indexStatuses: ['published']  statuses a linked page may have
  *
@@ -57,7 +59,8 @@
       linkCheckNone: 'No problems found',
       linkCheckPolicy: 'This {type} link is not available in {markup} markup',
       linkCheckDraft: 'This page links to a {status} page',
-      linkCheckMissingPage: 'No page in the index has this address'
+      linkCheckMissingPage: 'No page in the index has this address',
+      linkCheckRedirect: 'This old address redirects to {to}'
     },
     de: {
       linkCheckButton: 'Links prüfen',
@@ -73,7 +76,8 @@
       linkCheckNone: 'Keine Probleme gefunden',
       linkCheckPolicy: 'Dieser Linktyp ({type}) ist in {markup}-Markup nicht verfügbar',
       linkCheckDraft: 'Diese Seite verlinkt auf eine Seite mit Status {status}',
-      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse'
+      linkCheckMissingPage: 'Keine Seite im Index hat diese Adresse',
+      linkCheckRedirect: 'Diese alte Adresse leitet auf {to} weiter'
     }
   };
 
@@ -170,6 +174,37 @@
     return map;
   }
 
+  /** Old slug path -> newer path from slug-history, or an empty map. */
+  function redirectMap(ed) {
+    var rows = [];
+    try {
+      var plugin = typeof ed.getPlugin === 'function' ? ed.getPlugin('slug-history') : null;
+      if (plugin && typeof plugin.redirects === 'function') rows = plugin.redirects() || [];
+    } catch (e) { /* slug-history may not be loaded */ }
+    if (!rows.length) {
+      var saved = ed.getData ? ed.getData('cms.slugHistory') : null;
+      if (saved && Array.isArray(saved.entries)) rows = saved.entries;
+    }
+    var map = Object.create(null);
+    rows.forEach(function (row) {
+      if (!row) return;
+      var from = pagePath(row.from), to = pagePath(row.to);
+      if (from && to && from !== to) map[from] = to;
+    });
+    return map;
+  }
+
+  function redirectTarget(path, redirects) {
+    var target = path, seen = Object.create(null), steps = 0, changed = false;
+    while (redirects[target] && !seen[target] && steps < 10) {
+      seen[target] = true;
+      target = redirects[target];
+      changed = true;
+      steps += 1;
+    }
+    return changed && target !== path ? target : null;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'link-check',
     displayName: 'Link checker',
@@ -197,6 +232,7 @@
       /** Compares every site link with the index and marks drafts and missing pages. */
       function checkIndex(pages, all, ids, report) {
         var map = pageMap(pages);
+        var redirects = redirectMap(ed);
         var allowed = (Array.isArray(cfg.indexStatuses) ? cfg.indexStatuses : ['published'])
           .map(function (value) { return String(value).toLowerCase(); });
         all.forEach(function (a) {
@@ -206,6 +242,12 @@
           if (!path) return;
           var page = map[path];
           if (!page) {
+            var redirect = redirectTarget(path, redirects);
+            if (redirect) {
+              mark(a, 'redirect', t('linkCheckRedirect', { to: redirect }));
+              report.redirects.push({ text: a.textContent.trim().slice(0, 80), href: href, to: redirect });
+              return;
+            }
             mark(a, 'missing', t('linkCheckMissingPage'));
             report.missing.push({ text: a.textContent.trim().slice(0, 80), href: href });
             return;
@@ -271,7 +313,7 @@
         running = true;
         clear();
         var remote = options && typeof options.remote === 'boolean' ? options.remote : cfg.checkRemote;
-        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], ok: 0 };
+        var report = { broken: [], unsafe: [], unknown: [], policy: [], draft: [], missing: [], redirects: [], ok: 0 };
         var ids = idList();
         var all = links();
 

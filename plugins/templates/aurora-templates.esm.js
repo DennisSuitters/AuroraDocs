@@ -17,9 +17,14 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   index:   URL of the template index (default 'plugins/templates/content/index.json')
  *   base:    folder the index's relative paths are resolved against (default: the index's folder)
  *   templates: an inline array in the same shape, used instead of fetching the index
+ *   requiredFields: extra required placeholder names, or template metadata `required`
+ *   storageKey: localStorage key suffix for custom templates saved from a selection
+ *   safePreview: render the live preview in a sandboxed iframe
  *
  * Placeholders are written {{name}}. Each unique name gets one field. Values are
- * HTML-escaped when filled, and the result is sanitised by insertHTML.
+ * HTML-escaped when filled, and the result is sanitised by insertHTML. A user can save the
+ * current selection as a custom template, mark some of its placeholders as required, and
+ * export or import custom templates as JSON; they stay in localStorage for that editor id.
  */
 (function (AuroraDocs) {
   'use strict';
@@ -45,6 +50,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesEmailPhone: 'Phone', templatesEmailDesktop: 'Desktop',
       templatesEmailData: '{n} inline images (data:) that Gmail blocks',
       templatesGroupEmail: 'Email layouts', templatesGroupDocs: 'Documents',
+      templatesGroupCustom: 'My templates', templatesSaveSelection: 'Save selection as template',
+      templatesSaveName: 'Template name', templatesSaved: 'Selection saved as a template.',
+      templatesNoSelection: 'Select some content in the editor first.', templatesUntitled: 'My template',
+      templatesRemoveCustom: 'Remove custom template',
+      templatesFieldRequired: '{field} is required.',
+      templatesSaveError: 'The template could not be saved in this browser.',
+      templatesExportCustom: 'Export my templates', templatesImportCustom: 'Import templates',
+      templatesExportEmpty: 'There are no custom templates to export.',
+      templatesExported: '{n} templates exported.', templatesImported: '{n} templates imported.',
+      templatesSkipped: '{n} skipped', templatesImportNone: 'No new templates were imported.',
+      templatesImportError: 'The template file could not be read. Choose a JSON file exported from this plugin.',
+      templatesRequiredLabel: 'Required fields', templatesSaveConfirm: 'Save template',
       templatesEnglishNote: 'Template text is in English; the field labels follow your language.',
       templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} merge tags left for your email tool',
       templatesEmailImages: '{n} images without a source or description',
@@ -127,6 +144,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       templatesEmailPhone: 'Telefon', templatesEmailDesktop: 'Desktop',
       templatesEmailData: '{n} eingebettete Bilder (data:), die Gmail blockiert',
       templatesGroupEmail: 'E-Mail-Layouts', templatesGroupDocs: 'Dokumente',
+      templatesGroupCustom: 'Meine Vorlagen', templatesSaveSelection: 'Auswahl als Vorlage speichern',
+      templatesSaveName: 'Vorlagenname', templatesSaved: 'Auswahl als Vorlage gespeichert.',
+      templatesNoSelection: 'Markieren Sie zuerst Inhalt im Editor.', templatesUntitled: 'Meine Vorlage',
+      templatesRemoveCustom: 'Eigene Vorlage entfernen',
+      templatesFieldRequired: '{field} ist erforderlich.',
+      templatesSaveError: 'Die Vorlage konnte in diesem Browser nicht gespeichert werden.',
+      templatesExportCustom: 'Meine Vorlagen exportieren', templatesImportCustom: 'Vorlagen importieren',
+      templatesExportEmpty: 'Es gibt keine eigenen Vorlagen zum Exportieren.',
+      templatesExported: '{n} Vorlagen exportiert.', templatesImported: '{n} Vorlagen importiert.',
+      templatesSkipped: '{n} übersprungen', templatesImportNone: 'Es wurden keine neuen Vorlagen importiert.',
+      templatesImportError: 'Die Vorlagendatei konnte nicht gelesen werden. Wählen Sie eine JSON-Datei, die dieses Plugin exportiert hat.',
+      templatesRequiredLabel: 'Erforderliche Felder', templatesSaveConfirm: 'Vorlage speichern',
       templatesEnglishNote: 'Der Vorlagentext ist englisch; die Feldnamen folgen Ihrer Sprache.',
       templatesEmailSize: '{kb} KB', templatesEmailMerge: '{n} Platzhalter bleiben für Ihr E-Mail-Werkzeug',
       templatesEmailImages: '{n} Bilder ohne Quelle oder Beschreibung',
@@ -851,13 +880,137 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     init: function (ed, opts) {
       var t = function (k, v) { return ed.t(k, v); };
       var cfg = Object.assign({ index: 'plugins/templates/content/index.json', base: null, templates: null, mode: 'insert',
-        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '' }, opts || {});
+        safePreview: false, brandColor: '', emailFrom: '', emailTo: '', emailUrl: '',
+        requiredFields: null, storageKey: null }, opts || {});
       if (cfg.mode !== 'insert' && cfg.mode !== 'replace') {
         throw new Error('templates.mode must be "insert" or "replace"');
       }
       var indexUrl = cfg.index;
       var templates = null;   // loaded list
       var loading = null;     // the in-flight load, so the list is fetched once
+      var customKey = 'aurora-templates:' + String(cfg.storageKey || (ed.options && ed.options.id) || (ed.root && ed.root.id) || 'default');
+
+      function newCustomId() {
+        return 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      /** Custom templates saved from a selection, kept locally in this browser. */
+      function readCustom() {
+        try {
+          var raw = window.localStorage && window.localStorage.getItem(customKey);
+          var list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list.filter(function (x) {
+            return x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.html === 'string'
+              && x.id.length <= 80 && x.name.length <= 80 && x.html.length <= 2 * 1024 * 1024;
+          }).map(function (x) {
+            return { id: x.id, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
+              html: x.html, required: nameList(x.required), custom: true };
+          }) : [];
+        } catch (e) { return []; }
+      }
+      function writeCustom(list) {
+        try { window.localStorage.setItem(customKey, JSON.stringify(list.slice(0, 40))); return true; }
+        catch (e) { return false; }
+      }
+      function customList() {
+        return readCustom().map(function (x) {
+          var tpl = normalise(x, '', x.thumb || '');
+          tpl.custom = true;
+          tpl.html = x.html;
+          tpl.required = nameList(x.required);
+          return tpl;
+        });
+      }
+      function customTemplates() {
+        return readCustom().map(function (x) { return { id: x.id, name: x.name, required: nameList(x.required) }; });
+      }
+      function selectionHtml() {
+        var range = ed._currentRange && ed._currentRange();
+        if (!range || range.collapsed) return '';
+        var holder = document.createElement('div');
+        holder.appendChild(range.cloneContents());
+        return holder.innerHTML;
+      }
+      function saveSelection(name, required, htmlOverride) {
+        var html = typeof htmlOverride === 'string' ? htmlOverride : selectionHtml();
+        if (!html) { ed.notify(t('templatesNoSelection'), 'error'); return null; }
+        var holder = document.createElement('div');
+        holder.innerHTML = html;
+        var label = String(name || '').trim().slice(0, 80)
+          || holder.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) || t('templatesUntitled');
+        var names = placeholdersOf(html);
+        var req = nameList(required).filter(function (n) { return names.indexOf(n) >= 0; });
+        var item = { id: newCustomId(), name: label, kind: 'document', html: html, required: req, custom: true };
+        var list = readCustom();
+        list.unshift(item);
+        if (!writeCustom(list)) { ed.notify(t('templatesSaveError'), 'error'); return null; }
+        templates = null;
+        return { id: item.id, name: item.name, required: req };
+      }
+      function removeCustom(id) {
+        var before = readCustom(), list = before.filter(function (x) { return x.id !== id; });
+        if (list.length === before.length) return false;
+        if (!writeCustom(list)) return false;
+        templates = null;
+        return true;
+      }
+      /** The portable export object for every custom template in this browser. */
+      function exportCustom() {
+        var list = readCustom().map(function (x) {
+          return { id: x.id, name: x.name, html: x.html, required: nameList(x.required) };
+        });
+        return { version: 1, exportedAt: new Date().toISOString(), templates: list };
+      }
+      /**
+       * Imports custom templates from an exported object or JSON text. Every entry is checked;
+       * active markup is rejected, accepted HTML goes through the editor sanitiser, duplicate
+       * content is skipped, a colliding id gets a new one, and the store never holds over 40.
+       */
+      function importCustom(data) {
+        var payload = data;
+        if (typeof data === 'string') {
+          try { payload = JSON.parse(data); }
+          catch (e) { return { imported: 0, skipped: 0, error: 'templatesImportError' }; }
+        }
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !Array.isArray(payload.templates)) {
+          return { imported: 0, skipped: 0, error: 'templatesImportError' };
+        }
+        var existing = readCustom();
+        var pairs = Object.create(null), ids = Object.create(null);
+        existing.forEach(function (x) { pairs[x.name + '\u0000' + x.html] = true; ids[x.id] = true; });
+        var imported = 0, skipped = 0;
+        payload.templates.forEach(function (raw) {
+          if (existing.length >= 40) { skipped++; return; }
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { skipped++; return; }
+          var name = typeof raw.name === 'string' ? raw.name.trim() : '';
+          var html = typeof raw.html === 'string' ? raw.html : '';
+          var id = typeof raw.id === 'string' ? raw.id.trim() : '';
+          if (!id || id.length > 80 || !name || name.length > 80 || !html || html.length > 2 * 1024 * 1024) { skipped++; return; }
+          var reqRaw = raw.required === undefined ? [] : raw.required;
+          if (!Array.isArray(reqRaw) || reqRaw.some(function (n) {
+            return typeof n !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(n.trim()) || n.trim().length > 80;
+          })) { skipped++; return; }
+          // Custom templates come from editor selections, so active content is never valid.
+          if (/<script\b|<iframe\b|<object\b|<embed\b|<style\b|\son[a-z]+\s*=|javascript:/i.test(html)) { skipped++; return; }
+          var clean = ed.sanitize ? ed.sanitize(html) : html;
+          if (!clean || !String(clean).trim()) { skipped++; return; }
+          var names = placeholdersOf(clean);
+          var required = nameList(reqRaw).filter(function (n) { return names.indexOf(n) >= 0; });
+          var pair = name + '\u0000' + clean;
+          if (pairs[pair]) { skipped++; return; }
+          pairs[pair] = true;
+          var newId = id;
+          if (ids[newId]) { do { newId = newCustomId(); } while (ids[newId] || newId === id); }
+          ids[newId] = true;
+          existing.push({ id: newId, name: name, kind: 'document', html: clean, required: required, custom: true });
+          imported++;
+        });
+        if (imported) {
+          if (!writeCustom(existing)) return { imported: 0, skipped: skipped + imported, error: 'templatesSaveError' };
+          templates = null;
+        }
+        return { imported: imported, skipped: skipped, error: imported ? '' : 'templatesImportNone' };
+      }
 
       /**
        * One index entry in the shape the picker uses: the group it belongs to and the subject and
@@ -880,7 +1033,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         // body and thumbnail. A field it leaves out falls back to the English entry, not to a blank.
         var tpl = { id: x.id || x.name, name: x.name, kind: x.kind === 'email' ? 'email' : 'document',
           subject: x.subject || '', preheader: x.preheader || '', lang: {},
-          thumb: thumb || '', file: file };
+          thumb: thumb || '', file: file, required: nameList(x.required), custom: !!x.custom,
+          html: typeof x.html === 'string' ? x.html : '' };
         Object.keys(x.lang || {}).forEach(function (code) {
           var v = x.lang[code];
           if (v && typeof v === 'object') tpl.lang[String(code).toLowerCase()] = langValue(v, base, tpl);
@@ -919,8 +1073,9 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           file: v ? v.file : tpl.file,
           subject: v ? v.subject : tpl.subject,
           preheader: v ? v.preheader : tpl.preheader,
+          required: tpl.required || [], custom: !!tpl.custom, html: tpl.html || '',
           code: hit ? hit.code : 'en',
-          localised: !!v || tag.split('-')[0] === 'en'
+          localised: !!tpl.custom || !!v || tag.split('-')[0] === 'en'
         };
       }
 
@@ -956,7 +1111,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (templates && !force) return Promise.resolve(templates);
         if (loading && !force) return loading;
         if (Array.isArray(cfg.templates)) {
-          templates = cfg.templates.map(function (x) { return normalise(x, '', x.thumb); });
+          templates = cfg.templates.map(function (x) { return normalise(x, '', x.thumb); }).concat(customList());
           return Promise.resolve(templates);
         }
         // Revalidate rather than trust an HTTP cache entry: a template added to the list since
@@ -969,18 +1124,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             templates = list.filter(function (x) { return x && x.file && x.name; }).map(function (x) {
               return normalise(x, base, x.thumb ? resolveUrl(base, x.thumb) : '');
             });
-            return withLanguage(templates);
+            return withLanguage(templates).then(function (ready) {
+              templates = ready.concat(customList());
+              return templates;
+            });
           })
           .catch(function (e) { loading = null; throw e; });
         return loading;
       }
 
-      /** Fetches one template's HTML, in the editor's language when the entry carries one. */
+      /** Fetches one template's HTML, or returns the saved HTML for a custom template. */
       function loadFile(tpl) {
+        if (tpl.custom) return Promise.resolve(tpl.html || '');
         return fetch(forLang(tpl).file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         });
+      }
+
+      /** Required placeholder names from the template and the plugin options. */
+      function requiredFor(tpl) {
+        return nameList((tpl.required || []).concat(Array.isArray(cfg.requiredFields) ? cfg.requiredFields : []));
       }
 
       /** The email block under the caret, or the first one in the document. */
@@ -1051,14 +1215,98 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var emailBtn = kit.button('secondary', t('templatesEmail'));
         emailBtn.hidden = true;
         cancel.addEventListener('click', api.close);
-        back.addEventListener('click', showPicker);
+        back.addEventListener('click', function () { showPicker(); });
         primary.addEventListener('click', insertFilled);
         emailBtn.addEventListener('click', openEmailExport);
         foot.appendChild(back); foot.appendChild(cancel); foot.appendChild(emailBtn); foot.appendChild(primary);
+        var saveName = make('input', { type: 'text', class: 'aurora-tpl-save-name', maxlength: '80',
+          'aria-label': t('templatesSaveName'), placeholder: t('templatesSaveName') });
+        var saveBtn = kit.button('secondary', t('templatesSaveSelection'));
+        var saveRow = make('div', { class: 'aurora-tpl-save' }, [saveName, saveBtn]);
+        var exportBtn = kit.button('secondary', t('templatesExportCustom'));
+        var importBtn = kit.button('secondary', t('templatesImportCustom'));
+        var importFile = make('input', { type: 'file', accept: '.json,application/json', hidden: 'hidden',
+          'aria-label': t('templatesImportCustom') });
+        var portableRow = make('div', { class: 'aurora-tpl-save aurora-tpl-save-portable' }, [exportBtn, importBtn, importFile]);
+        var requiredRow = make('div', { class: 'aurora-tpl-save aurora-tpl-save-required', hidden: 'hidden' });
+        body.insertBefore(saveRow, grid);
+        body.insertBefore(portableRow, grid);
+        body.insertBefore(requiredRow, grid);
+        var reqCount = 0;
+        var pendingSave = null;
+        function finishSave(html, required) {
+          var saved = saveSelection(saveName.value, required, html);
+          if (!saved) return;
+          pendingSave = null; reqCount = 0;
+          requiredRow.hidden = true; requiredRow.textContent = '';
+          saveName.value = '';
+          showPicker(t('templatesSaved'));
+        }
+        saveBtn.addEventListener('click', function () {
+          var html = selectionHtml();
+          if (!html) { ed.notify(t('templatesNoSelection'), 'error'); return; }
+          var names = placeholdersOf(html);
+          if (!names.length) { finishSave(html, []); return; }
+          pendingSave = { html: html };
+          requiredRow.textContent = '';
+          requiredRow.appendChild(make('span', { class: 'aurora-tpl-required-label', text: t('templatesRequiredLabel') }));
+          var boxes = {};
+          names.forEach(function (name, i) {
+            var id = 'aurora-tpl-required-' + (++reqCount) + '-' + i;
+            var box = make('input', { type: 'checkbox', id: id });
+            boxes[name] = box;
+            var fieldKey = 'fieldLabel_' + name;
+            var labelText = ed.t(fieldKey) !== fieldKey ? ed.t(fieldKey) : humanize(name);
+            requiredRow.appendChild(make('label', { 'for': id, class: 'aurora-tpl-required-opt' },
+              [box, document.createTextNode(' ' + labelText)]));
+          });
+          var confirm = kit.button('secondary', t('templatesSaveConfirm'));
+          confirm.classList.add('aurora-tpl-save-confirm');
+          confirm.addEventListener('click', function () {
+            if (pendingSave) finishSave(pendingSave.html, names.filter(function (n) { return boxes[n].checked; }));
+          });
+          requiredRow.appendChild(confirm);
+          requiredRow.hidden = false;
+        });
+        exportBtn.addEventListener('click', function () {
+          var data = exportCustom();
+          if (!data.templates.length) { status.textContent = t('templatesExportEmpty'); return; }
+          try {
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url; a.download = 'aurora-templates.json';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            status.textContent = t('templatesExported', { n: data.templates.length });
+          } catch (e) { status.textContent = t('templatesSaveError'); }
+        });
+        importBtn.addEventListener('click', function () { importFile.click(); });
+        importFile.addEventListener('change', function () {
+          var file = importFile.files && importFile.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            var result = importCustom(String(reader.result || ''));
+            importFile.value = '';
+            if (result.imported) {
+              var msg = t('templatesImported', { n: result.imported });
+              if (result.skipped) msg += ' ' + t('templatesSkipped', { n: result.skipped });
+              showPicker(msg);
+            } else {
+              showPicker(result.error === 'templatesImportNone' ? t('templatesImportNone')
+                : t(result.error === 'templatesSaveError' ? 'templatesSaveError' : 'templatesImportError'));
+            }
+          };
+          reader.onerror = function () { importFile.value = ''; status.textContent = t('templatesImportError'); };
+          reader.readAsText(file);
+        });
 
         var current = null;     // the chosen template
         var currentHTML = '';   // its source, held while the form is open
         var fields = {};        // placeholder name -> input
+        var requiredNames = [];  // placeholder names that must not be empty
+        var requiredLabels = {};
         // The filled layout is drawn under the fields, so a wrong image path or link is visible
         // before Insert rather than after it. With safePreview the layout is isolated in a
         // sandboxed iframe: untrusted template markup cannot run script in the editor's origin.
@@ -1097,6 +1345,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           Array.prototype.forEach.call(grid.querySelectorAll('.aurora-tpl-tile'), function (el) {
             var hit = !q || (el.getAttribute('aria-label') || '').toLowerCase().indexOf(q) !== -1;
             el.hidden = !hit;
+            var custom = el.closest('.aurora-tpl-custom');
+            if (custom) custom.hidden = !hit;
             if (hit) shown++;
           });
           if (q && !shown) status.textContent = t('templatesNoMatches');
@@ -1128,17 +1378,20 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           tiles[Math.max(0, Math.min(tiles.length - 1, next))].focus();
         });
 
-        function showPicker() {
-          current = null; form.hidden = true; form.textContent = ''; fields = {};
-          grid.hidden = false; back.hidden = true; primary.hidden = true; emailBtn.hidden = true;
-          status.textContent = ''; search.value = ''; search.hidden = true;
+        function showPicker(message) {
+          current = null; pendingSave = null; form.hidden = true; form.textContent = ''; fields = {}; requiredNames = [];
+          grid.hidden = false; saveRow.hidden = false; portableRow.hidden = false; requiredRow.hidden = true;
+          back.hidden = true; primary.hidden = true; emailBtn.hidden = true;
+          status.textContent = message || ''; search.value = ''; search.hidden = true;
           // Re-read the index on every open (force), so a template added since the last visit is
           // in the list instead of the copy the plugin loaded earlier in this page.
           loadTemplates(true).then(function (list) {
             grid.textContent = '';
             if (!list.length) { status.textContent = t('templatesEmpty'); return; }
-            var email = list.filter(function (tpl) { return tpl.kind === 'email'; });
-            var docs = list.filter(function (tpl) { return tpl.kind !== 'email'; });
+            var custom = list.filter(function (tpl) { return tpl.custom; });
+            var email = list.filter(function (tpl) { return !tpl.custom && tpl.kind === 'email'; });
+            var docs = list.filter(function (tpl) { return !tpl.custom && tpl.kind !== 'email'; });
+            if (custom.length) grid.appendChild(section(t('templatesGroupCustom'), custom));
             if (docs.length) grid.appendChild(section(t('templatesGroupDocs'), docs));
             if (email.length) grid.appendChild(section(t('templatesGroupEmail'), email));
             search.hidden = list.length < 4;
@@ -1165,11 +1418,27 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           return btn;
         }
 
+        /** A custom tile with its own Remove button, kept beside the tile instead of nested in it. */
+        function customTile(tpl) {
+          var wrap = make('div', { class: 'aurora-tpl-custom' });
+          wrap.appendChild(tile(tpl));
+          var rm = make('button', { type: 'button', class: 'aurora-tpl-remove', text: '×',
+            'aria-label': t('templatesRemoveCustom') + ': ' + tpl.name,
+            title: t('templatesRemoveCustom') });
+          rm.addEventListener('click', function (e) {
+            e.stopPropagation();
+            removeCustom(tpl.id);
+            showPicker();
+          });
+          wrap.appendChild(rm);
+          return wrap;
+        }
+
         /** One heading and its tiles; display:contents keeps the grid columns intact. */
         function section(label, items) {
           var box = make('div', { class: 'aurora-tpl-section' });
           box.appendChild(make('h3', { class: 'aurora-tpl-group', text: label }));
-          items.forEach(function (tpl) { box.appendChild(tile(tpl)); });
+          items.forEach(function (tpl) { box.appendChild(tpl.custom ? customTile(tpl) : tile(tpl)); });
           return box;
         }
 
@@ -1181,16 +1450,18 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             // A template with no body for this language (a custom index entry, or a document
             // layout nobody translated) says so here, where it is about to be inserted.
             langNote.hidden = current.localised;
-            showForm(placeholdersOf(html));
+            showForm(placeholdersOf(html), requiredFor(current));
           }).catch(function () { status.textContent = t('templatesFileError'); });
         }
 
-        function showForm(names) {
+        function showForm(names, required) {
           grid.hidden = true; grid.textContent = ''; form.hidden = false; form.textContent = '';
-          search.hidden = true;
+          search.hidden = true; saveRow.hidden = true; portableRow.hidden = true; requiredRow.hidden = true;
           back.hidden = false; primary.hidden = false;
           emailBtn.hidden = !isEmailLayout(currentHTML);
           fields = {};
+          requiredLabels = {};
+          requiredNames = (required || []).filter(function (n) { return names.indexOf(n) >= 0; });
           if (!names.length) {
             status.textContent = t('templatesNoPlaceholders');
             return;
@@ -1248,6 +1519,15 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
               control.appendChild(clear);
               syncPreview();
             }
+            if (requiredNames.indexOf(name) >= 0) {
+              built.input.required = true;
+              built.input.setAttribute('aria-required', 'true');
+              built.label.classList.add('aurora-tpl-required');
+              requiredLabels[name] = labelText;
+              built.input.addEventListener('input', function () {
+                if (String(built.input.value).trim()) built.input.removeAttribute('aria-invalid');
+              });
+            }
             form.appendChild(built.label);
             fields[name] = built.input;
           });
@@ -1303,9 +1583,28 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
             preheader: current.preheader, values: valuesOf(), source: currentHTML });
         }
 
+        /** Required fields must have a value before the template is inserted. */
+        function validateRequired() {
+          var values = valuesOf();
+          Object.keys(fields).forEach(function (n) { fields[n].removeAttribute('aria-invalid'); });
+          for (var i = 0; i < requiredNames.length; i++) {
+            var name = requiredNames[i];
+            if (!String(values[name] == null ? '' : values[name]).trim()) {
+              status.textContent = t('templatesFieldRequired', { field: requiredLabels[name] || humanize(name) });
+              if (fields[name]) {
+                fields[name].setAttribute('aria-invalid', 'true');
+                fields[name].focus();
+              }
+              return false;
+            }
+          }
+          return true;
+        }
+
         /** Fills the template from the form and inserts it at the caret. */
         function insertFilled() {
           if (!current) return;
+          if (!validateRequired()) return;
           // The layout carries its template's name, subject, preview text and language, so the
           // toolbar export after insertion is as localised as the picker that inserted it.
           var html = stampIdentity(filledHTML(), {
@@ -1381,6 +1680,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         /** Public: opens the picker, or inserts a template directly by its id. */
         open: function () { ed.openModal('templates', { title: 'templatesTitle' }); },
         list: function () { return loadTemplates(); },
+        /** Custom templates saved from a selection in this browser. */
+        customTemplates: customTemplates,
+        /** Saves the current editor selection as a custom template and returns { id, name, required }. */
+        saveSelection: saveSelection,
+        /** Removes a custom template by id; returns true when one was removed. */
+        removeCustom: removeCustom,
+        /** Every custom template as a portable { version, exportedAt, templates } object. */
+        exportCustom: exportCustom,
+        /** Imports custom templates from exported JSON or an object; returns { imported, skipped, error }. */
+        importCustom: importCustom,
         /** Fills a template string from values without opening the dialog. */
         fill: fill,
         placeholders: placeholdersOf,
@@ -1408,6 +1717,16 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       };
     }
   });
+
+  /** Valid placeholder names from a list, without duplicates or unsupported characters. */
+  function nameList(value) {
+    var out = [], seen = Object.create(null);
+    (Array.isArray(value) ? value : []).forEach(function (n) {
+      var name = String(n == null ? '' : n).trim();
+      if (/^[A-Za-z0-9_.-]+$/.test(name) && !seen[name]) { seen[name] = true; out.push(name); }
+    });
+    return out;
+  }
 
   /** "customer_name" -> "Customer name". */
   function humanize(name) {

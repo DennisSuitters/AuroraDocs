@@ -7,6 +7,7 @@
  *   autoSnapshotMs: 0          take a snapshot automatically every N ms when the document changed (0 = off)
  *   storage: null              {load(docId) -> [], save(docId, list)} adapter (synchronous, page-only)
  *   docId: 'default'           key for the storage adapter
+ *   author: ''                 optional author name stored with local and server snapshots
  *   server: null               database-backed revisions. Set when the page loads:
  *                                { url, id, table, column, token?, headers? }
  *                              url: the PHP endpoint (revisions/index.php)
@@ -22,9 +23,10 @@
  * saved before this change has no data and restores the HTML only.
  *
  * Server requests are POSTs with these fields: id (row id), t (table), c (column),
- * da (for save: the revision HTML; for get and remove: the revision's id) and a, the action:
- * list, get, save or remove. A save also sends dd: the CMS data as a JSON object. Get returns
- * dd when the row has it; an old row without dd restores the HTML only.
+ * da (for save: the revision HTML; for get and remove: the revision's id), a (the action: list,
+ * get, save or remove), and on save optional label (plain text, max 200) and author (max 120).
+ * A save also sends dd: the CMS data as a JSON object. Get returns dd when the row has it and
+ * list/get return label and author; an old row without dd restores the HTML only.
  *
  * Also exposes api.snapshot(label), api.list(), api.restore(id), api.remove(id),
  * api.refresh() (server mode: reload the list) and api.ready (a Promise, resolved once the
@@ -111,7 +113,7 @@
     displayName: 'Revisions',
     strings: strings,
     init: function (ed, opts) {
-      var cfg = Object.assign({ max: 20, autoSnapshotMs: 0, storage: null, docId: 'default', server: null }, opts || {});
+      var cfg = Object.assign({ max: 20, autoSnapshotMs: 0, storage: null, docId: 'default', author: '', server: null }, opts || {});
       var srv;
       try {
         srv = serverConfig(cfg.server);
@@ -126,9 +128,36 @@
       var loading = false;
 
       function setList(items) {
-        list = items;
+        list = (Array.isArray(items) ? items : []).map(function (r) {
+          return Object.assign({}, r, { author: r && r.author != null ? String(r.author) : '' });
+        });
         seq = list.reduce(function (m, r) { return Math.max(m, r.id); }, seq);
       }
+
+      /** Cuts a string at a UTF-8 byte limit without splitting a character. */
+      function clipBytes(text, maxBytes) {
+        var out = '', bytes = 0;
+        for (var i = 0; i < text.length; i++) {
+          var code = text.charCodeAt(i);
+          if (code >= 0xD800 && code <= 0xDBFF && i + 1 < text.length) {
+            if (bytes + 4 > maxBytes) break;
+            out += text.slice(i, i + 2); bytes += 4; i++;
+          } else {
+            var size = code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+            if (bytes + size > maxBytes) break;
+            out += text.charAt(i); bytes += size;
+          }
+        }
+        return out;
+      }
+
+      /** One-line text that matches the server's control-character and byte limits. */
+      function cleanText(value, maxBytes) {
+        var text = String(value == null ? '' : value).replace(/[\x00-\x1F\x7F]+/g, ' ').trim();
+        return clipBytes(text, maxBytes).trim();
+      }
+
+      function authorName() { return cleanText(cfg.author, 120); }
 
       /** Deep copy of the editor data keys a snapshot should carry: the CMS keys only. */
       function cmsData() {
@@ -162,15 +191,20 @@
         } catch (e) { /* a host data setter must not break the restore */ }
       }
 
-      // Posts id, t, c, da, dd and the action a to the server. Resolves with the parsed JSON, or rejects.
+      // Posts id, t, c, da, dd, extra fields and the action a to the server. Resolves with the parsed JSON, or rejects.
       // da is the revision HTML for save, the revision id for get and remove, and empty for list.
-      function call(action, da, dd) {
+      function call(action, da, dd, extra) {
         var body = new FormData();
         body.append('id', srv.id);
         body.append('t', srv.table);
         body.append('c', srv.column);
         body.append('da', da === undefined || da === null ? '' : String(da));
         if (dd !== undefined) body.append('dd', dd);
+        if (extra && typeof extra === 'object') {
+          Object.keys(extra).forEach(function (key) {
+            if (extra[key] !== undefined && extra[key] !== null) body.append(key, String(extra[key]));
+          });
+        }
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
@@ -211,23 +245,24 @@
       function snapshot(label) {
         var html = ed.getHTML();
         if (lastSaved === html && !label) return null;
-        var text = label || nowLabel();
+        var text = cleanText(label, 200) || nowLabel();
+        var writer = authorName();
         if (srv) {
-          // The server sets the label from the save time and applies the revision limit.
+          // The server uses the supplied label or the save time and applies the revision limit.
           // Reload the list after saving so the page shows what the database holds.
-          call('save', html, JSON.stringify(cmsData())).then(function (data) {
+          call('save', html, JSON.stringify(cmsData()), { label: text, author: writer }).then(function (data) {
             lastSaved = html;
             setList(data.revisions || list);
-            ed.emit('revision', { id: data.id, label: data.label });
+            ed.emit('revision', { id: data.id, label: data.label || text, author: data.author != null ? data.author : writer });
           }).catch(failed);
-          return { id: null, label: text, pending: true };
+          return { id: null, label: text, author: writer, pending: true };
         }
-        var rev = { id: ++seq, label: text, at: Date.now(), html: html, data: cmsData() };
+        var rev = { id: ++seq, label: text, author: writer, at: Date.now(), html: html, data: cmsData() };
         list.unshift(rev);
         if (list.length > cfg.max) list.length = cfg.max;
         lastSaved = html;
         persist();
-        ed.emit('revision', { id: rev.id, label: rev.label });
+        ed.emit('revision', { id: rev.id, label: rev.label, author: rev.author });
         return rev;
       }
 
@@ -599,7 +634,7 @@
         }
         list.forEach(function (r) {
           var row = AuroraDocs.make('div', { class: 'aurora-rev-row' });
-          var when = AuroraDocs.make('span', { class: 'aurora-rev-label', text: r.label });
+          var when = AuroraDocs.make('span', { class: 'aurora-rev-label', text: r.label + (r.author ? ' · ' + r.author : '') });
           var rs = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revRestore') });
           var rm = AuroraDocs.make('button', { type: 'button', class: 'aurora-popover-item', text: ed.t('revRemove') });
           rs.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -633,7 +668,7 @@
 
       return {
         snapshot: snapshot,
-        list: function () { return list.map(function (r) { return { id: r.id, label: r.label, at: r.at }; }); },
+        list: function () { return list.map(function (r) { return { id: r.id, label: r.label, author: r.author || '', at: r.at }; }); },
         restore: restore,
         compare: compare,
         remove: remove,

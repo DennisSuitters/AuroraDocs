@@ -29,6 +29,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
  *   dataUrl(text, opts?)       the SVG as a data:image/svg+xml;base64 URL; opts: { level }
  *   insert(text, opts?)        inserts the code at the caret; opts: { caption, size, level }; returns figure
  *   edit(target?)              opens an existing code for editing; target or the code at the caret
+ *   encodePreset(type, fields) builds a Wi-Fi, vCard, email, SMS or phone payload, or null if invalid
+ *   parsePreset(text)          reads preset fields back from a saved payload
  *   maxBytes                   367 (ASCII bytes at level L)
  *   maxBytesFor(level)         ASCII byte capacity for level L, M, Q or H
  */
@@ -143,7 +145,37 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       qrTooLong: 'This text is too long for a QR code.',
       qrNoQr: 'Put the caret on a QR code.',
       qrAlt: 'QR code for {text}',
-      qrDefaultCaption: 'Scan the code'
+      qrDefaultCaption: 'Scan the code',
+      qrKind: 'Code content',
+      qrLinkText: 'Link or text',
+      qrWifi: 'Wi-Fi network',
+      qrVcard: 'Contact card (vCard)',
+      qrEmail: 'Email message',
+      qrSms: 'Text message (SMS)',
+      qrPhone: 'Phone number',
+      qrWifiSsid: 'Network name (SSID)',
+      qrWifiPassword: 'Password',
+      qrWifiSecurity: 'Security',
+      qrWifiNone: 'Open (no password)',
+      qrWifiWep: 'WEP',
+      qrWifiWpa: 'WPA/WPA2/WPA3',
+      qrWifiHidden: 'Hidden network',
+      qrVcardName: 'Full name',
+      qrVcardOrg: 'Organisation',
+      qrVcardTitle: 'Job title',
+      qrVcardPhone: 'Phone',
+      qrVcardEmail: 'Email',
+      qrVcardUrl: 'Website',
+      qrEmailTo: 'Recipient email',
+      qrEmailSubject: 'Subject',
+      qrEmailBody: 'Message',
+      qrSmsPhone: 'Phone number',
+      qrSmsMessage: 'Message',
+      qrPhoneNumber: 'Phone number',
+      qrMissing: 'Fill in the required fields for this code.',
+      qrBadEmail: 'Enter a valid email address.',
+      qrBadPhone: 'Enter a valid phone number.',
+      qrBadUrl: 'Enter a valid http(s) website address or leave it empty.'
     },
     de: {
       qrCode: 'QR-Code',
@@ -169,7 +201,37 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       qrTooLong: 'Dieser Text ist zu lang für einen QR-Code.',
       qrNoQr: 'Setzen Sie den Cursor auf einen QR-Code.',
       qrAlt: 'QR-Code für {text}',
-      qrDefaultCaption: 'Code scannen'
+      qrDefaultCaption: 'Code scannen',
+      qrKind: 'Codeinhalt',
+      qrLinkText: 'Link oder Text',
+      qrWifi: 'WLAN-Netzwerk',
+      qrVcard: 'Kontaktkarte (vCard)',
+      qrEmail: 'E-Mail-Nachricht',
+      qrSms: 'SMS-Nachricht',
+      qrPhone: 'Telefonnummer',
+      qrWifiSsid: 'Netzwerkname (SSID)',
+      qrWifiPassword: 'Passwort',
+      qrWifiSecurity: 'Sicherheit',
+      qrWifiNone: 'Offen (kein Passwort)',
+      qrWifiWep: 'WEP',
+      qrWifiWpa: 'WPA/WPA2/WPA3',
+      qrWifiHidden: 'Verstecktes Netzwerk',
+      qrVcardName: 'Vollständiger Name',
+      qrVcardOrg: 'Organisation',
+      qrVcardTitle: 'Position',
+      qrVcardPhone: 'Telefon',
+      qrVcardEmail: 'E-Mail',
+      qrVcardUrl: 'Webseite',
+      qrEmailTo: 'E-Mail-Empfänger',
+      qrEmailSubject: 'Betreff',
+      qrEmailBody: 'Nachricht',
+      qrSmsPhone: 'Telefonnummer',
+      qrSmsMessage: 'Nachricht',
+      qrPhoneNumber: 'Telefonnummer',
+      qrMissing: 'Bitte die erforderlichen Felder für diesen Code ausfüllen.',
+      qrBadEmail: 'Bitte eine gültige E-Mail-Adresse eingeben.',
+      qrBadPhone: 'Bitte eine gültige Telefonnummer eingeben.',
+      qrBadUrl: 'Bitte eine gültige http(s)-Webadresse eingeben oder leer lassen.'
     }
   };
 
@@ -601,6 +663,196 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     return 'data:image/svg+xml;base64,' + btoa(svg(text, options));
   }
 
+  /* ---------- QR payload presets ---------- */
+
+  function trimValue(value, max) {
+    return String(value == null ? '' : value).trim().slice(0, max || 300);
+  }
+
+  function validEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
+  function validPhone(value) {
+    return /^[+\d][\d\s().-]{1,40}$/.test(value);
+  }
+
+  function validHttpUrl(value) {
+    if (!value) return true;
+    return /^https?:\/\/[^\s]+$/i.test(value);
+  }
+
+  function wifiEscape(value) {
+    return String(value == null ? '' : value).replace(/([\\;,:"])/g, '\\$1');
+  }
+
+  function wifiUnescape(value) {
+    return String(value == null ? '' : value).replace(/\\([\\;,:"])/g, '$1');
+  }
+
+  function splitUnescaped(text, separator) {
+    var out = [], cur = '', escaped = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (escaped) { cur += '\\' + ch; escaped = false; continue; }
+      if (ch === '\\') { escaped = true; continue; }
+      if (ch === separator) { out.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    if (escaped) cur += '\\';
+    out.push(cur);
+    return out;
+  }
+
+  function splitFirstUnescaped(text, separator) {
+    var parts = splitUnescaped(text, separator);
+    if (parts.length < 2) return null;
+    return [parts[0], parts.slice(1).join(separator)];
+  }
+
+  /** Detects the preset type of a saved payload; plain links and text stay 'text'. */
+  function detectPreset(text) {
+    var value = String(text == null ? '' : text);
+    if (/^WIFI:/i.test(value)) return 'wifi';
+    if (/^BEGIN:VCARD\r?\n/i.test(value)) return 'vcard';
+    if (/^mailto:/i.test(value)) return 'email';
+    if (/^SMSTO:/i.test(value)) return 'sms';
+    if (/^tel:/i.test(value)) return 'phone';
+    return 'text';
+  }
+
+  /** Returns the first problem with a preset's fields as { message, field }, or null when valid. */
+  function presetProblem(type, fields) {
+    var src = fields && typeof fields === 'object' ? fields : {};
+    if (type === 'text') return trimValue(src.text, 4000) ? null : { message: 'qrEmpty', field: 'data' };
+    if (type === 'wifi') {
+      if (!trimValue(src.ssid, 120)) return { message: 'qrMissing', field: 'ssid' };
+      var security = ['WPA', 'WEP', 'nopass'].indexOf(src.security) >= 0 ? src.security : 'WPA';
+      if (security !== 'nopass' && !trimValue(src.password, 120)) return { message: 'qrMissing', field: 'password' };
+      return null;
+    }
+    if (type === 'vcard') {
+      if (!trimValue(src.name, 120)) return { message: 'qrMissing', field: 'name' };
+      var email = trimValue(src.email, 160);
+      if (email && !validEmail(email)) return { message: 'qrBadEmail', field: 'email' };
+      var phone = trimValue(src.phone, 80);
+      if (phone && !validPhone(phone)) return { message: 'qrBadPhone', field: 'phone' };
+      if (!validHttpUrl(trimValue(src.url, 300))) return { message: 'qrBadUrl', field: 'url' };
+      return null;
+    }
+    if (type === 'email') {
+      var to = trimValue(src.to, 160);
+      if (!to) return { message: 'qrMissing', field: 'to' };
+      return validEmail(to) ? null : { message: 'qrBadEmail', field: 'to' };
+    }
+    if (type === 'sms' || type === 'phone') {
+      var number = trimValue(src.phone, 80);
+      if (!number) return { message: 'qrMissing', field: 'phone' };
+      return validPhone(number) ? null : { message: 'qrBadPhone', field: 'phone' };
+    }
+    return { message: 'qrMissing', field: null };
+  }
+
+  /** Builds a valid QR payload for a preset, or returns null when a required field is missing or invalid. */
+  function encodePreset(type, fields) {
+    var src = fields && typeof fields === 'object' ? fields : {};
+    var kind = String(type || 'text').toLowerCase();
+    if (presetProblem(kind, src)) return null;
+    if (kind === 'text') return trimValue(src.text, 4000);
+    if (kind === 'wifi') {
+      var security = ['WPA', 'WEP', 'nopass'].indexOf(src.security) >= 0 ? src.security : 'WPA';
+      return 'WIFI:T:' + security + ';S:' + wifiEscape(trimValue(src.ssid, 120)) + ';'
+        + (security === 'nopass' ? '' : 'P:' + wifiEscape(trimValue(src.password, 120)) + ';')
+        + (src.hidden ? 'H:true;' : '') + ';';
+    }
+    if (kind === 'vcard') {
+      var name = trimValue(src.name, 120);
+      var lines = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + name, 'FN:' + name];
+      var org = trimValue(src.org, 120), title = trimValue(src.title, 120);
+      var phone = trimValue(src.phone, 80), email = trimValue(src.email, 160), url = trimValue(src.url, 300);
+      if (org) lines.push('ORG:' + org);
+      if (title) lines.push('TITLE:' + title);
+      if (phone) lines.push('TEL:' + phone);
+      if (email) lines.push('EMAIL:' + email);
+      if (url) lines.push('URL:' + url);
+      lines.push('END:VCARD');
+      return lines.join('\n');
+    }
+    if (kind === 'email') {
+      var query = [];
+      var subject = trimValue(src.subject, 200), body = trimValue(src.body, 500);
+      if (subject) query.push('subject=' + encodeURIComponent(subject));
+      if (body) query.push('body=' + encodeURIComponent(body));
+      return 'mailto:' + trimValue(src.to, 160) + (query.length ? '?' + query.join('&') : '');
+    }
+    if (kind === 'sms') return 'SMSTO:' + trimValue(src.phone, 80) + ':' + trimValue(src.message, 300);
+    return 'tel:' + trimValue(src.phone, 80);
+  }
+
+  /** Reads preset fields back from a saved payload for editing. */
+  function parsePreset(text) {
+    var value = String(text == null ? '' : text);
+    var type = detectPreset(value);
+    var out = { type: type, text: value };
+    if (type === 'wifi') {
+      var fields = { security: 'WPA', hidden: false };
+      splitUnescaped(value.slice(5), ';').forEach(function (part) {
+        if (!part) return;
+        var pair = splitFirstUnescaped(part, ':');
+        if (!pair) return;
+        var key = pair[0].toUpperCase(), val = wifiUnescape(pair[1]);
+        if (key === 'T') fields.security = val.toLowerCase() === 'nopass' ? 'nopass' : val.toUpperCase() === 'WEP' ? 'WEP' : 'WPA';
+        else if (key === 'S') fields.ssid = val;
+        else if (key === 'P') fields.password = val;
+        else if (key === 'H') fields.hidden = /^(true|1)$/i.test(val);
+      });
+      return Object.assign(out, fields);
+    }
+    if (type === 'vcard') {
+      var v = {};
+      value.split(/\r?\n/).forEach(function (line) {
+        var at = line.indexOf(':');
+        if (at < 1) return;
+        var key = line.slice(0, at).toUpperCase(), val = line.slice(at + 1);
+        if (key === 'FN' || key === 'N') v.name = val;
+        else if (key === 'ORG') v.org = val;
+        else if (key === 'TITLE') v.title = val;
+        else if (key === 'TEL') v.phone = val;
+        else if (key === 'EMAIL') v.email = val;
+        else if (key === 'URL') v.url = val;
+      });
+      return Object.assign(out, v);
+    }
+    if (type === 'email') {
+      var rest = value.slice(7);
+      var q = rest.indexOf('?');
+      var address = q < 0 ? rest : rest.slice(0, q);
+      var decodedAddress = address;
+      try { decodedAddress = decodeURIComponent(address); } catch (e) { decodedAddress = address; }
+      var email = { to: decodedAddress };
+      if (q >= 0) {
+        rest.slice(q + 1).split('&').forEach(function (pair) {
+          var at = pair.indexOf('=');
+          if (at < 0) return;
+          var key = pair.slice(0, at), raw = pair.slice(at + 1);
+          var val = '';
+          try { val = decodeURIComponent(raw); } catch (e) { val = raw; }
+          if (key === 'subject') email.subject = val;
+          else if (key === 'body') email.body = val;
+        });
+      }
+      return Object.assign(out, email);
+    }
+    if (type === 'sms') {
+      var sms = value.slice(6);
+      var split = sms.indexOf(':');
+      return Object.assign(out, split < 0 ? { phone: sms, message: '' }
+        : { phone: sms.slice(0, split), message: sms.slice(split + 1) });
+    }
+    if (type === 'phone') return Object.assign(out, { phone: value.slice(4) });
+    return out;
+  }
+
   AuroraDocs.registerPlugin({
     name: 'qr-code',
     displayName: 'QR code',
@@ -680,8 +932,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (!level && img) level = img.getAttribute('data-ad-qr-level');
         var cap = fig.querySelector('figcaption');
         var width = img ? parseInt(img.getAttribute('width'), 10) : 220;
+        var raw = D.text(text);
         return {
-          text: D.text(text),
+          text: raw,
+          type: detectPreset(raw),
           level: normaliseLevel(level),
           caption: cap ? D.text(cap.textContent) : '',
           size: isFinite(width) && width > 0 ? width : 220
@@ -717,6 +971,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var data = kit.input('text', initial ? initial.text : picked,
           { 'aria-label': t('qrData'), placeholder: 'https://…' });
         var caption = kit.input('text', initial ? initial.caption : '', { 'aria-label': t('qrCaption') });
+        var preset = initial ? parsePreset(initial.text) : { type: detectPreset(picked), text: picked };
+        var kind = kit.select([
+          ['text', t('qrLinkText')], ['wifi', t('qrWifi')], ['vcard', t('qrVcard')],
+          ['email', t('qrEmail')], ['sms', t('qrSms')], ['phone', t('qrPhone')]
+        ], { 'aria-label': t('qrKind') }, preset.type || 'text');
         var level = kit.select([
           ['L', t('qrLevelLow')], ['M', t('qrLevelMedium')],
           ['Q', t('qrLevelQuartile')], ['H', t('qrLevelHigh')]
@@ -733,21 +992,110 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           hint.textContent = t('qrDataHint', { bytes: maxBytesFor(level.value) });
         }
         level.addEventListener('change', updateHint);
-        api.body.appendChild(kit.field(t('qrData'), data));
-        api.body.appendChild(hint);
+
+        var groups = {};
+        function group(name) {
+          var el = document.createElement('div');
+          el.className = 'ad-qr-fields ad-qr-fields-' + name;
+          groups[name] = el;
+          return el;
+        }
+        var textGroup = group('text');
+        textGroup.appendChild(kit.field(t('qrData'), data));
+        textGroup.appendChild(hint);
+        api.body.appendChild(kit.field(t('qrKind'), kind));
+        api.body.appendChild(textGroup);
+
+        var wifiFields = {
+          ssid: kit.input('text', preset.ssid || '', { 'aria-label': t('qrWifiSsid') }),
+          password: kit.input('text', preset.password || '', { 'aria-label': t('qrWifiPassword') }),
+          security: kit.select([['WPA', t('qrWifiWpa')], ['WEP', t('qrWifiWep')], ['nopass', t('qrWifiNone')]],
+            { 'aria-label': t('qrWifiSecurity') }, preset.security || 'WPA')
+        };
+        var wifiHidden = kit.checkbox(t('qrWifiHidden'), !!preset.hidden);
+        var wifiGroup = group('wifi');
+        wifiGroup.appendChild(kit.field(t('qrWifiSsid'), wifiFields.ssid));
+        wifiGroup.appendChild(kit.field(t('qrWifiPassword'), wifiFields.password));
+        wifiGroup.appendChild(kit.field(t('qrWifiSecurity'), wifiFields.security));
+        wifiGroup.appendChild(wifiHidden.el);
+        api.body.appendChild(wifiGroup);
+
+        var vcardFields = {};
+        var vcardGroup = group('vcard');
+        [['name', 'qrVcardName'], ['org', 'qrVcardOrg'], ['title', 'qrVcardTitle'],
+          ['phone', 'qrVcardPhone'], ['email', 'qrVcardEmail'], ['url', 'qrVcardUrl']].forEach(function (def) {
+          vcardFields[def[0]] = kit.input('text', preset[def[0]] || '', { 'aria-label': t(def[1]) });
+          vcardGroup.appendChild(kit.field(t(def[1]), vcardFields[def[0]]));
+        });
+        api.body.appendChild(vcardGroup);
+
+        var emailFields = {
+          to: kit.input('text', preset.to || '', { 'aria-label': t('qrEmailTo') }),
+          subject: kit.input('text', preset.subject || '', { 'aria-label': t('qrEmailSubject') }),
+          body: kit.input('text', preset.body || '', { 'aria-label': t('qrEmailBody') })
+        };
+        var emailGroup = group('email');
+        emailGroup.appendChild(kit.field(t('qrEmailTo'), emailFields.to));
+        emailGroup.appendChild(kit.field(t('qrEmailSubject'), emailFields.subject));
+        emailGroup.appendChild(kit.field(t('qrEmailBody'), emailFields.body));
+        api.body.appendChild(emailGroup);
+
+        var smsFields = {
+          phone: kit.input('text', preset.phone || '', { 'aria-label': t('qrSmsPhone') }),
+          message: kit.input('text', preset.message || '', { 'aria-label': t('qrSmsMessage') })
+        };
+        var smsGroup = group('sms');
+        smsGroup.appendChild(kit.field(t('qrSmsPhone'), smsFields.phone));
+        smsGroup.appendChild(kit.field(t('qrSmsMessage'), smsFields.message));
+        api.body.appendChild(smsGroup);
+
+        var phoneFields = {
+          phone: kit.input('text', preset.phone || '', { 'aria-label': t('qrPhoneNumber') })
+        };
+        var phoneGroup = group('phone');
+        phoneGroup.appendChild(kit.field(t('qrPhoneNumber'), phoneFields.phone));
+        api.body.appendChild(phoneGroup);
+        var fieldMaps = { wifi: wifiFields, vcard: vcardFields, email: emailFields, sms: smsFields, phone: phoneFields };
+
+        function syncGroups() {
+          Object.keys(groups).forEach(function (name) { groups[name].hidden = name !== kind.value; });
+        }
+        kind.addEventListener('change', syncGroups);
+        syncGroups();
+
+        function focusField() {
+          if (kind.value === 'text') { kit.focus(data); return; }
+          var first = groups[kind.value].querySelector('input, select, textarea');
+          if (first) first.focus();
+        }
+
         api.body.appendChild(kit.field(t('qrLevel'), level));
         api.body.appendChild(kit.field(t('qrCaption'), caption));
         api.body.appendChild(kit.field(t('qrSize'), size));
         kit.foot(api, oldFigure ? t('qrUpdate') : t('qrInsert'), function () {
-          var value = data.value.trim();
-          if (!value) { ed.notify(t('qrEmpty'), 'error'); data.focus(); return; }
+          var chosenType = kind.value;
+          var values = {};
+          if (chosenType === 'text') {
+            values.text = data.value;
+          } else {
+            Object.keys(fieldMaps[chosenType]).forEach(function (key) { values[key] = fieldMaps[chosenType][key].value; });
+            if (chosenType === 'wifi') values.hidden = wifiHidden.input.checked;
+          }
+          var problem = presetProblem(chosenType, values);
+          if (problem) {
+            ed.notify(t(problem.message), 'error');
+            var target = problem.field === 'data' ? data : fieldMaps[chosenType] && fieldMaps[chosenType][problem.field];
+            if (target && target.focus) target.focus(); else focusField();
+            return;
+          }
+          var value = encodePreset(chosenType, values);
           var bytes = utf8(value);
           var nonAscii = false;
           for (var i = 0; i < bytes.length; i++) if (bytes[i] > 127) { nonAscii = true; break; }
           var chosen = normaliseLevel(level.value);
           if (bytes.length > maxLengthFor(chosen, nonAscii)) {
             ed.notify(t('qrTooLong'), 'error');
-            data.focus();
+            focusField();
             return;
           }
           api.close();
@@ -757,7 +1105,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           var replaced = oldFigure ? replaceFigure(oldFigure, figure) : null;
           if (!replaced) insert(value, { caption: caption.value, size: Number(size.value), level: chosen });
         });
-        kit.focus(data);
+        focusField();
       });
 
       D.dblclick(ed, '.ad-qr', edit);
@@ -776,6 +1124,8 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         dataUrl: dataUrl,
         insert: insert,
         edit: edit,
+        encodePreset: encodePreset,
+        parsePreset: parsePreset,
         maxBytes: MAX_BYTES,
         maxBytesFor: maxBytesFor
       };

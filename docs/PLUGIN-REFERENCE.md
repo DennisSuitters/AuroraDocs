@@ -478,6 +478,24 @@ The plugin instance also exposes what the dialog uses: `placeholders(html)` retu
   declarations each part of a layout receives for `'light'` or `'dark'`, with the same hex
   overrides. `emailClasses` lists the `ad-` classes it styles.
 
+**Custom templates and required fields.** The picker can save the current selection as a template.
+  Enter an optional name, or leave it empty to use the first words of the selection, tick the
+  placeholders that must be filled, and choose **Save selection**. Custom templates are stored in
+  `localStorage` under `aurora-templates:<storageKey or editor id or root id or default>`, appear in
+  the picker with a remove button, and are kept per editor or page. **Export** downloads all custom
+  templates as `aurora-templates.json` (`{ version: 1, exportedAt, templates: [{ id, name, html,
+  required }] }`), and **Import** merges a file of that shape back into storage: invalid shapes,
+  active HTML (`script`, `iframe`, `object`, `embed`, `style`, inline event handlers or
+  `javascript:` links) and oversized entries are rejected, accepted HTML is sanitised, colliding ids
+  are renamed and the 40-template limit is kept. The API adds `customTemplates()`,
+  `saveSelection(name?, required?, html?)` (returns `{ id, name, required }` or `null`),
+  `removeCustom(id)`, `exportCustom()` and `importCustom(data)` (returns `{ imported, skipped,
+  error }`). Mark required placeholders in a template's index metadata with `required: ['name']`,
+  choose them for a custom template, or list extra names in
+  `pluginOptions.templates.requiredFields`; those fields are marked required, and **Insert** is
+  blocked with a message naming an empty one. Templates without `required` keep the old optional
+  fields.
+
 ### Blocks plugin
 
 The `snippets` plugin adds a **Blocks** button. It opens a picker of reusable blocks for your site,
@@ -592,6 +610,8 @@ The `markdown` plugin converts Markdown to HTML and back. It is loaded after
   to nest it;
 - a fenced code block: type the closing ` ```
   ` line, and the block converts to `<pre>`. Text inside a code block is never converted;
+- a footnote definition line (`[^label]: note`) when it is completed: matching plain-text
+  references are linked and the notes list is built;
 - a raw HTML line, only when `allowHtml` is on: a complete element such as
   `<div class="note">Hi</div>` or a lone `<hr>`. The result still passes through the sanitiser.
 
@@ -622,6 +642,7 @@ Enter in the middle of a line keeps its normal behaviour. Set `liveConvert: fals
 | Indented items (four spaces) | a nested `<ul>` or `<ol>` inside the item |
 | Pipe table with optional alignment | `<table>` with `text-align` on each cell |
 | Fenced code block with a language (` ```js `) | `<pre data-lang="js">` |
+| Fenced math block (` ```math `, ` ```latex ` or ` ```tex `) | `<span class="math" title="…">` rendered by the math plugin when loaded |
 
 Paragraphs are plain `<p>` elements. A pipe inside a table cell is escaped as `\|`. A backslash
   escapes a Markdown character (`\*` shows a literal `*`).
@@ -642,12 +663,22 @@ Paragraphs are plain `<p>` elements. A pipe inside a table cell is escaped as `\
 - Task lists: `- [ ] item` and `- [x] item` in a bullet list become items with a box. The box can be
   ticked in the editor. A task list converts when its list ends on an empty bullet, like other
   lists.
-- Footnotes: `Text[^label]` with `[^label]: note` converts on import or with `fromMarkdown()`.
-  References are numbered by first use and listed at the end with back-links. Footnotes do not
-  convert while you type.
+- Footnotes: `Text[^label]` with `[^label]: note` converts on import or with `fromMarkdown()`,
+  and live when a completed `[^label]: note` definition line is converted. References are numbered
+  by first use and listed at the end with back-links.
 - Bold, italic, strikethrough (`~~text~~` or `--text--`) and code convert as soon as the closing
   marker is typed.
 - A blockquote's consecutive lines form one paragraph, as in standard Markdown.
+
+**Front matter and math blocks.** A leading YAML block between `---` lines supplies Content
+  metadata when the `content-meta` plugin is loaded. Keys map as `slug`, `excerpt` (also
+  `description` or `summary`), `canonical` (also `canonicalUrl` or `url`), `socialImage` (also
+  `social_image`, `image` or `og_image`) and `tags` (also `categories`, a list or comma-separated
+  text). Import applies the metadata and removes the block from the imported body. Export prepends
+  a front-matter block from the current Content metadata when that plugin is loaded. Without the
+  plugin, the Markdown is imported unchanged. A fenced `math`, `latex` or `tex` block becomes the
+  math plugin's equation markup (`<span class="math" title="…">`); without the math plugin the
+  formula stays as readable text, and Markdown export writes that span back as a `math` fence.
 
 **Raw HTML.** Off by default: HTML typed as Markdown is shown as text. Set `allowHtml: true` to let
   inline and block HTML through. Every converted result still goes through the editor's sanitizer,
@@ -727,6 +758,7 @@ pluginOptions: {
     max: 20,                  // snapshots kept; the oldest is dropped first
     autoSnapshotMs: 0,        // take one automatically every N ms when the document changed (0 = off)
     docId: 'article-42',
+    author: '',               // optional author stored with local and server snapshots
     storage: {                // optional: persist snapshots
       load: function (docId) { return savedRevisions[docId] || []; },   // must return the list directly
       save: function (docId, list) { savedRevisions[docId] = list; }    // called after each change
@@ -739,8 +771,9 @@ The adapter is **synchronous**: `load` must return the list itself, not a promis
   on a server, fetch them before you create the editor, keep them in a variable such as
   `savedRevisions`, and send `save` to the server from the callback yourself.
 
-Methods: `snapshot(label)`, `list()` (returns `[{ id, label, at }]`), `restore(id)` and
-  `remove(id)`. A snapshot also stores the editor's `cms.*` data — slug, tags, workflow, language
+Methods: `snapshot(label?)`, `list()` (returns `[{ id, label, author, at }]`), `restore(id)` and
+  `remove(id)`. Set `author` in `pluginOptions.revisions` to record who made a snapshot. A supplied
+  label is limited to 200 characters; without one the current time is used. A snapshot also stores the editor's `cms.*` data — slug, tags, workflow, language
   versions and the other CMS keys — and a restore puts it back, so an old body cannot come back with
   today's slug. Other data keys are left alone, and an older snapshot without data restores the body
   only. In server mode the data travels in a `dd` JSON field, and `revisions/index.php` keeps it in
@@ -784,6 +817,8 @@ Each request is a `POST` (`multipart/form-data`) with these fields:
 | `t` | The content table name. Must be in `tables` in `config.php`. |
 | `c` | The content column name. Must be listed for that table in `config.php`. |
 | `da` | `save`: the revision HTML. `get` and `remove`: the revision's id. `list`: empty. |
+| `label` | `save` only, optional: plain-text snapshot label, at most 200 bytes. When empty the save time is used. |
+| `author` | `save` only, optional: plain-text author, at most 120 bytes. |
 | `a` | The action: `list`, `get`, `save` or `remove`. |
 
 Responses are JSON. Success is `{"ok": true, ...}`. Failure is `{"ok": false, "error": "..."}` with
@@ -791,10 +826,12 @@ Responses are JSON. Success is `{"ok": true, ...}`. Failure is `{"ok": false, "e
   404 (content row or revision not found), 405 (not POST), 413 (content too large) or 500 (database
   or config error).
 
-`list` and `save` return `revisions` (newest first, without the HTML). `save` also returns `id` and
-  `label`. `get` returns `da`, the sanitised HTML to restore. `remove` returns `removed`.
+`list` and `save` return `revisions` (newest first, without the HTML), each with `id`, `label`,
+  `author` and `at`. `save` also returns `id`, `label` and `author`. `get` returns `da`, the
+  sanitised HTML to restore, plus `label` and `author`. `remove` returns `removed`.
 
-The server generates each label from the save time (`YYYY-MM-DD HH:MM`, UTC).
+When no label is sent, the server generates one from the save time (`YYYY-MM-DD HH:MM`, UTC). A
+  supplied label or author with control characters, or over its byte limit, is rejected with 400.
 
 Server-side, the endpoint sanitises the HTML before it stores it (removes scripts, styles, embedded
   objects, forms, event-handler attributes and unsafe `javascript:`, `vbscript:` and non-image
@@ -823,8 +860,9 @@ Server-side, the endpoint sanitises the HTML before it stores it (removes script
   checks with SQLite.
 4. The revisions table (`aurora_revisions`, named by `revisionTable` in `config.php`) is created on
   first use, using the MySQL or SQLite schema for your driver. It stores `id` (the revision's own
-  id), `rid` (the content row's id), `t`, `c`, `label`, `da` and `created_at`. Your content tables
-  must have an `id` column.
+  id), `rid` (the content row's id), `t`, `c`, `label`, `author`, `da` and `created_at`. An older
+  table gets the `author` column added when the endpoint runs. Your content tables must have an
+  `id` column.
 5. Serve the page over HTTP. Opening the file directly from disk does not run PHP.
 
 The endpoint needs PHP 8.0 or later with the PDO extension and a driver for your database
@@ -844,14 +882,16 @@ pluginOptions: {
   comments: {
     author: 'Ana',                       // recorded on new comments
     docId: 'article-42',
+    users: [{ id: 'ana', name: 'Ana' }], // optional @mention suggestions
     storage: null,                       // same synchronous adapter shape as revisions
     onChange: function (list) { console.log(list.length + ' comments'); }
   }
 }
 ```
 
-Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)`, `count()`, `summary()`,
-  `exportMarkdown()`, `exportJSON()` and `download(filename?)`. Removing a
+Methods: `add(text)`, `reply(id, text, author?)`, `removeReply(id, replyId)`, `list()`,
+  `remove(id)`, `resolve(id)`, `count()`, `summary()`, `exportMarkdown()`, `exportJSON()` and
+  `download(filename?)`. Removing a
   comment removes its anchor and keeps the text it marked. `summary()` returns `{ docId, total,
   open, resolved, comments }`, where each comment includes the quoted anchor text as `quote`.
   `exportMarkdown()` returns a Markdown review summary with ISO timestamps (or `''` when there are
@@ -859,7 +899,12 @@ Methods: `add(text)`, `list()`, `remove(id)`, `resolve(id)`, `count()`, `summary
   the Markdown as a file. The comments popover adds **Copy summary** and **Export .md** buttons,
   disabled when there are no comments. Comments loaded from a storage adapter are validated:
   invalid IDs are skipped, text and author are cleaned, and a missing or invalid time becomes the
-  current time.
+  current time, and an older record without replies gets an empty `replies` list. Each comment can
+  have a reply thread: the comment panel lists replies with reply and remove controls, and each
+  reply has its own id, text, author and time. `reply(id, text, author?)` adds one and
+  `removeReply(id, replyId)` removes it; `summary()`, `exportMarkdown()` and `exportJSON()` include
+  the replies. Set `users: [{ id, name }]` in `pluginOptions.comments` to show an `@mention` picker
+  under comment and reply fields; a mention inserts plain `@Name` text.
 
 ### Character limit plugin
 
@@ -1088,6 +1133,16 @@ Methods on the plugin API, from `editor.getPlugin('forms')`: `openBuilder(form?)
   `{ valid, errors }`; `serialize(form)` returns the values a submit would send; `submit(form)`
   validates and emits `formsubmit`; and `applyConditions(form)` re-runs the conditional fields.
 
+**Field groups and steps.** The builder's **Steps and groups** section defines up to 12 steps, each
+  with a title, and assigns fields to a step (`stepIndex` in the form configuration). A form with
+  steps saves each group as an ordinary `<fieldset class="ad-form-step"><legend>…</legend>` inside
+  the form; flat forms are unchanged. With two or more steps, `forms-runtime` and the editor show
+  one step at a time, add **Next** and **Back** controls, validate the current step before advancing,
+  and keep Submit for the last step. Submit validates all fields and opens the first invalid step;
+  Enter advances from an intermediate step, and reset returns to step one. `readForm()` includes
+  `steps: [{ title }]` and each field's `stepIndex`; existing forms without steps round-trip as
+  before.
+
 ### OpenStreetMap plugin
 
 Every tile the saved map contains is an editor-only picture: it carries `data-aurora-no-resize`, so
@@ -1141,6 +1196,13 @@ The checks are: a heading level that is skipped, a vague first heading, image al
   file name, or repeated keywords), link text (empty, or vague such as "click here"), content
   length, and paragraph length. An H1 in the editor is flagged only when `warnH1` is on.
 
+When the Content metadata plugin has stored `cms.meta`, these metadata checks also run: page title
+  length (`metaTitleMin`/`metaTitleMax`), description length
+  (`metaDescriptionMin`/`metaDescriptionMax`), slug presence and shape, canonical URL and social
+  image URL validity, and a missing social image when `requireSocialImage` is on. Metadata findings
+  have no document element, so they appear in the report and in a search-result preview panel below
+  the editor (title, URL and description); the panel is removed by `clear()`.
+
 ```js
 AuroraDocs.create('#editor', {
   plugins: ['seo'],
@@ -1154,15 +1216,21 @@ Options:
   page's H1 itself, so headings in the editor should start at H2. The editor never requires an H1.
 - `minWords` (default `300`): show a notice when the content is shorter. `0` turns it off.
 - `checks`: turn individual checks off, for example `{ headingOrder: false, links: false }`. The
-  names are `h1`, `headingOrder`, `headingText`, `images`, `links`, `length` and `readability`.
+  names are `h1`, `headingOrder`, `headingText`, `images`, `links`, `length`, `readability`,
+  `metaTitle`, `metaDescription`, `metaSlug`, `metaCanonical` and `metaSocialImage`.
+- `metaTitleMin` / `metaTitleMax` (defaults `15` / `60`), `metaDescriptionMin` /
+  `metaDescriptionMax` (defaults `50` / `160`) and `requireSocialImage` (default `true`): metadata
+  limits and the missing social image warning.
 - `onReport(report)`: called after each check with the report. A report has `errors` and `warnings`
-  (each an array of `{ level, message, el }`), plus `words` and `h1Count`.
+  (each an array of `{ level, message, el }`), plus `words`, `h1Count`, `metadata` (the stored
+  metadata or `null`) and `preview` (`{ title, url, description }` or `null`).
 
 Methods on the plugin API, from `editor.getPlugin('seo')`:
 
 - `run()`: runs a check and returns a Promise that resolves to the report.
-- `clear()`: removes all marks and tips.
-- `visible()` and `setVisible(on)`: show or hide the marks without removing them.
+- `clear()`: removes all marks, tips and the search-result preview.
+- `visible()` and `setVisible(on)`: show or hide the marks and preview without removing them.
+- `preview()`: returns a copy of the last search-result preview, or `null`.
 - `setOption(name, value)`: change an option at runtime.
 
 ```js
@@ -1389,8 +1457,8 @@ With `checkRemote: true`, each `http(s)` link is also requested: a 404 or 410, o
   reported as **unknown**, not broken. Opening a document never sends a request.
 
 Methods: `run(options)` and `clear()`. `run()` resolves to a report where `broken`, `unsafe`,
-  `unknown`, `policy`, `draft` and `missing` are arrays of links, and `ok` is a **count** of the
-  links that passed.
+  `unknown`, `policy`, `draft`, `missing` and `redirects` are arrays of links, and `ok` is a
+  **count** of the links that passed.
 
 Set `pluginOptions.linkCheck.index` to a page index (a URL or an array of `{ title, slug, url, path,
   status }` rows) to check site paths against it. A path that matches a page whose status is not in
@@ -1398,6 +1466,12 @@ Set `pluginOptions.linkCheck.index` to a page index (a URL or an array of `{ tit
   that matches no page is reported in `missing`. The index is read once; a failed read skips these
   checks and leaves the other results intact. The plugin declares `content-index` in `requires` and
   reads the index with its loader.
+
+Redirects come from Slug history (`cms.slugHistory`, or the loaded slug-history plugin's
+  `redirects()`). If an internal path matches no current page but is an old slug, the link is marked
+  as a redirect to the chained current path (up to 10 steps) and added to `report.redirects` as
+  `{ text, href, to }`; it is not counted as missing or broken. A current published page still
+  counts in `ok`.
 
 ### Accessibility checker plugin
 
@@ -1409,15 +1483,21 @@ The `a11y-check` plugin adds an **Accessibility check** button. It marks problem
 - an empty heading (error),
 - a link with no text a screen reader can read (error),
 - a skipped heading level, such as H2 straight to H4 (warning),
-- a table with no header cells (warning),
+- a form control with no label, `aria-label`, `aria-labelledby` or wrapping label (error),
+- a radio or checkbox group with no `fieldset` and `legend`, or named group role (warning),
+- a duplicate `id` in the document (warning),
+- a table with no header cells, or a header row made of data cells (warning),
+- a table scope mismatch: scope on a `td`, an invalid scope value, or a column scope outside `thead` (warning),
 - a collapsible block with no summary, or an empty one (error),
 - text below `minFontPx` (default 12) in paragraphs and list items (warning),
 - text with low colour contrast (warning): 4.5:1 for normal text and 3:1 for large text (24px,
   or 18.66px bold), measured from the rendered colours over the effective background.
 
-Each check can be turned off with `checks: { headingOrder: false }`; `checks: { contrast: false }`
-  turns the contrast check off, and `minFontPx: 0` turns the font check off. The checks follow
-  WCAG 2.2. Hidden elements, watermarks and editor UI are skipped.
+Each check can be turned off with `checks: { headingOrder: false }`; the check names are
+  `altMissing`, `headingOrder`, `headingEmpty`, `linkEmpty`, `formLabels`, `formGroups`,
+  `duplicateIds`, `tableHeaders`, `tableScope`, `detailsLabel`, `detailsEmpty` and `contrast`.
+  `minFontPx: 0` turns the font check off. The checks follow WCAG 2.2. Hidden elements, watermarks
+  and editor UI are skipped.
 
 Methods: `run()`, `clear()`, and `setOption(name, value)`. `run()` resolves to a report where
   `errors` and `warnings` are **arrays** of findings (use `.length` for a count).
@@ -1475,10 +1555,21 @@ The `track-changes` plugin records edits so a reviewer can accept or reject them
 The saved HTML keeps `<ins>` and `<del>` while tracking is on, because they are the record of the
   changes. **Accept all** removes the deletions and keeps the insertions as plain text.
 
+Formatting changes are tracked too. While tracking is on, bold, italic and the other inline formats,
+  alignment and block type changes are marked with the `ad-fmt-mark` class and a JSON `title`
+  carrying the author, time and previous state. Accepting keeps the new format and clears the mark;
+  rejecting restores the previous format or block. Format marks appear in `changes()`, `authors()`,
+  accept and reject, next and previous navigation, and survive saving through the sanitiser.
+
 Options: `enabled: false`, `author: ''`, `onChange: fn(on)` (called when tracking is switched on or
-  off). Methods: `enabled()`, `setEnabled(on)`, `toggle()`, `changes()` (the list of marked
-  changes), `accept(el)`, `reject(el)`, `acceptAll()`, `rejectAll()`, `next()`, `prev()` (move to
-  the next or previous change), and `clearEmptyMarks()`.
+  off). Methods: `enabled()`, `setEnabled(on)`, `toggle()`, `changes(filter?)` (the list of marked
+  changes), `authors()` (returns `[{ author, count }]` in first-seen order), `accept(el)`,
+  `reject(el)`, `acceptAll(filter?)`, `rejectAll(filter?)`, `next(filter?)`, `prev(filter?)` (move
+  to the next or previous change) and `clearEmptyMarks()`. A filter is `{ author: 'Ada' }` or the
+  author name as a string. Each mark keeps its author and ISO timestamp in the allowed `title`
+  attribute (`author · timestamp`) so the metadata survives saving; `data-author` is also set in the
+  live editor for styling and older markup. `acceptAll`, `rejectAll`, `next` and `prev` act only on
+  changes that match the filter when one is given.
 
 Typing inside a deletion is recorded as an insertion after the deletion run, whether one character
   or several. Consecutive deletions by the same author merge into one `<del>`. Pasting inside a
@@ -1515,6 +1606,17 @@ The server endpoint is yours to write and secure: check the caller's access, and
   LibreOffice. When you paste such content, a dialog asks what to keep before anything is inserted.
   It keeps headings, lists, tables, inline styles (bold, italic, colour, size, alignment), links and
   images, each of which you can untick. Plain text pastes and other HTML are not affected.
+
+Word review marks are kept too: `<ins>`/`<del>` and Word `mso-element` insertion or deletion runs,
+  including OOXML `w:insText`/`w:delText` elements, become safe `ins.docx-ins`/`del.docx-del` marks
+  with the author in `title`, so the track-changes plugin sees them. Field codes drop the instruction
+  between `field-begin` and `field-separator` and keep the result; a HYPERLINK field becomes a safe
+  link when its target is `http(s)`, `mailto`, `tel`, a fragment or a relative path. Word numbered
+  and bulleted list paragraphs become nested `<ol>`/`<ul>` lists from the pasted `@list` definitions
+  (or the visible marker when no definition exists), with the marker text removed. Word comment
+  references and `mso-element:comment` bodies become `span.docx-comment` anchors with the note text
+  in `title`; when the `comments` plugin is loaded, the inserted anchors are passed to its `add()`
+  API. Without that plugin the safe titled span remains.
 
 **Paste as plain text.** Press Ctrl+Shift+V (Cmd+Shift+V on a Mac) to paste the clipboard as plain
   text. The formatting, links and images are dropped, and the text keeps its line breaks. The
@@ -1574,8 +1676,9 @@ A shared term list lives in `cms.taxonomy` (`{ terms: [...] }`). The dialog list
   `<figure class="ad-media">` with the image's `alt`, optional `width`/`height` and an optional
   `<figcaption>`. An entry with no caption inserts no empty caption. The index is normalised: ids
   must be simple, `src` must be relative and inside the folder, and duplicate or unsafe rows are
-  dropped rather than rendered. The plugin exposes `items()`, `insert(id)` and `refresh()`. Set
-  `pluginOptions.mediaLibrary.index` to use a different folder; the same-origin index is fetched
+  dropped rather than rendered. The picker lets the writer edit the alt text (required) and caption
+  before insertion. The plugin exposes `items()`, `insert(id, { alt, caption }?)` and `refresh()`.
+  Set `pluginOptions.mediaLibrary.index` to use a different folder; the same-origin index is fetched
   when the dialog opens, so a new image appears without a code change.
 
 ### Workflow plugin
@@ -1797,8 +1900,8 @@ const file = await editor.getPlugin('docx').exportFile('letter');
 | --- | --- |
 | `importBuffer(arrayBuffer)` | Replaces the document with the package's content. |
 | `importFile(file)` | Reads a `File` and imports it; resolves when finished. |
-| `exportBuffer({ gate })` | Resolves with a `Uint8Array` DOCX package. `gate` is `'off'` (default), `'warn'` or `'block'`; a blocking gate rejects when the accessibility report has an error. |
-| `exportFile(name, { gate })` | Downloads the current document as `<name>.docx`. |
+| `exportBuffer({ gate, pageSetup })` | Resolves with a `Uint8Array` DOCX package. `gate` is `'off'` (default), `'warn'` or `'block'`; a blocking gate rejects when the accessibility report has an error. `pageSetup` overrides print page settings for this export. |
+| `exportFile(name, { gate, pageSetup })` | Downloads the current document as `<name>.docx`. |
 | `exportReport()` | The accessibility report for the current document: `{ issues, lang }`, each issue with `level`, `message` and the element it concerns. |
 | `importReport()` | Counts and dropped parts from the last import. |
 
@@ -1832,6 +1935,15 @@ const report = docx.exportReport();          // { issues, lang }
 await docx.exportFile('letter', { gate: 'warn' }); // warns, still exports
 await docx.exportFile('letter', { gate: 'block' }); // rejects if an image has no alt text
 ```
+
+**Page setup on export.** `exportBuffer` (and `exportFile`) reads page setup from the `printLayout`
+  editor data written by the print-layout plugin, then the core `print` option, then `pageSetup`
+  passed to the export call. Page sizes A4, Letter, Legal, A5, A3, B4 and B5, an optional
+  landscape/portrait suffix, and CSS width/height pairs map to Word page size; margin strings with
+  one to four values or `{ top, right, bottom, left }` map to Word margins. `pageSetup` can also set
+  `mirrorMargins: true`, a `gutter` length and running `header`/`footer` text or slot objects;
+  first-page and even-page overrides and the title header apply when no imported header or footer
+  block is present. Without any settings the export keeps A4 with 1134-twip margins.
 
 `editor.printPreview()` opens the same paged document in a clean window with a **Print** button;
   `editor.print({ preview: true })` does the same. Both hide the preview bar when the browser
@@ -1882,8 +1994,8 @@ Peers must share a markup profile. Every message carries the sender's `markup`; 
   reported through the `collab-markup` event with `{ client, local, remote }` and a notification.
 
 `plugins/collab/aurora-collab.js` is an optional adapter for two or more editors in one room. It
-  sends revision patches, presence names and caret offsets, and falls back to a snapshot when a
-  client cannot apply a patch. With no `url` it uses `BroadcastChannel`, which synchronises tabs of
+  sends revision patches, presence names, caret offsets and full selection ranges, and falls back
+  to a snapshot when a client cannot apply a patch. With no `url` it uses `BroadcastChannel`, which synchronises tabs of
   the same origin without a server. With a `url` it uses a WebSocket relay.
 
 ```js
@@ -1900,7 +2012,13 @@ The relay is deliberately small: every client sends JSON and the server broadcas
   server should attach the authenticated user and ignore a client-supplied one. The plugin validates
   every incoming message before use: known type, valid client id and markup profile, finite
   non-negative integer revisions and splice offsets, splice bounds against the current HTML, a 2 MB
-  HTML cap, and presence name, hex colour and offset checks. Invalid messages are ignored. The
+  HTML cap, and presence name, hex colour, offset and selection-range checks (`from` and `to` are
+  non-negative integers with `from <= to`). Invalid messages are ignored. Presence sends `offset`
+  plus `from` and `to` for a selection; peers see a remote caret and a translucent highlight over
+  the full range, and older peers that send only `offset` still work. Set `observer: true` for a
+  read-only viewer: the plugin sets the editor read-only where supported, receives snapshots,
+  patches and presence, and sends hello, presence and request messages but never patches, snapshots
+  or markup. `observer()` reports whether the mode is on. The
   adapter is not a CRDT: simultaneous edits are reconciled by asking for the newest snapshot, and the
   editor reports "Document changed elsewhere; synced to the latest version" rather than losing a
   change silently. Store the authoritative document on the server as well; a snapshot is not
@@ -1913,6 +2031,7 @@ The relay is deliberately small: every client sends JSON and the server broadcas
 | `name` | `'Guest'` | Presence label. |
 | `client` | random | Stable client id for this editor. |
 | `color` | `'#4f46e5'` | Caret and chip colour. |
+| `observer` | `false` | Read-only viewer mode: receive changes and presence, send no edits or markup. |
 | `debounce` | `180` | Milliseconds between patch sends. |
 | `endpoint` | `null` | Optional REST snapshot URL. A GET with `?room=` loads `{ rev, html }`; a debounced POST stores the same shape. |
 | `token` | `null` | A bearer token or a function returning one. REST calls send `Authorization: Bearer …`; the WebSocket sends `aurora-token.<base64url>` as a subprotocol (not in the URL). |
@@ -1928,7 +2047,8 @@ The relay is deliberately small: every client sends JSON and the server broadcas
 With an `endpoint`, a reconnect also reloads the newest durable snapshot, so a client that was away
   does not depend on another tab still being open. The endpoint must authenticate the request and
   derive the room and user from the session; never trust the client-supplied `client` field.
-  `editor.getPlugin('collab')` returns `connected()`, `peers()`, `snapshot()` and `close()`.
+  `editor.getPlugin('collab')` returns `connected()`, `peers()`, `observer()`, `snapshot()` and
+  `close()`.
 
 A snapshot POST that comes back `409 Conflict` is not resolved by discarding the writer's text. The
   plugin keeps a journal of local splices, replays them onto the server copy, keeps the merged
@@ -2163,6 +2283,11 @@ Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('mer
 | `lang` | `'en'` | The book language. |
 | `styles` | `''` | Extra CSS for the EPUB. |
 | `cover` | `null` | A web address or `data:` URL for the book cover; it becomes `cover.xhtml` and a `cover-image` manifest item. A cover that cannot be read is left out, and the export says so. |
+| `description` | `null` | Book description; the Content metadata excerpt is the fallback. |
+| `identifier` | `null` | EPUB identifier; the Content metadata canonical URL is the fallback, else a UUID. |
+| `subjects` | `null` | Subject tags; the Content metadata tags are the fallback. |
+| `chapterLevel` | `1` | Heading level 1–6 that starts a new EPUB chapter. |
+| `tocDepth` | `1` | Heading depth 1–6 included in the EPUB navigation document. |
 
 Commands: **Export EPUB**, **Export ODT** and **Check before export**. The third lists the pictures
   without alt text, pictures without a source, skipped heading levels and links that are not
@@ -2172,6 +2297,11 @@ Commands: **Export EPUB**, **Export ODT** and **Check before export**. The third
   `author` option is filled from the document properties table when that plugin is loaded, and the
   table's date and version become `dc:date` and the version field of the package. Table header
   cells keep their `scope` in the export.
+
+With the Content metadata plugin, export reads `cms.meta`: `excerpt` becomes the description,
+  `canonical` the identifier, `tags` the subjects, and `socialImage` the cover fallback when no cover
+  is set. These metadata fields also go into the ODT meta document. `chapterLevel` splits EPUB
+  chapters and `tocDepth` adds heading entries to the EPUB navigation document.
 
 ## Callouts plugin
 
@@ -2195,27 +2325,39 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
 
 ## Chart plugin
 
-`plugins/chart/aurora-chart.js` draws a bar or line chart from a table or typed rows. The chart is a
-  PNG picture, because the sanitiser drops inline SVG; it looks the same in the editor, a saved page
-  and an export. The data and type are kept in the picture's `title`, and its alt text names every
-  value. The dialog can also insert the rows as a table beside the picture, which keeps the numbers
-  readable when the image is not shown; the picture is capped to the width of its column.
+`plugins/chart/aurora-chart.js` draws a bar, stacked bar, line, pie, doughnut or scatter chart from a
+  table or typed rows. The chart is a PNG or SVG picture stored as an image data URL, so the sanitiser
+  keeps it and it looks the same in the editor, a saved page and an export; SVG stays sharp when
+  printed or zoomed. The data, type and format are kept in the picture's `title`, and its alt text
+  names every value. Charts may have several series, optional X/Y axis titles or units, and data
+  labels. Old single-series `rows` charts stay editable. Pie and doughnut charts draw one chart per
+  series side by side; scatter with three or more series uses the first series as X and every other
+  series as Y. Each new chart gets its numbers in a data table beside the picture by default, which
+  keeps the values readable when the image is not shown; the picture is capped to the width of its
+  column.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `type` | `'bar'` | The default chart type, `bar` or `line`. |
+| `type` | `'bar'` | The default chart type: `bar`, `stacked`, `line`, `pie`, `doughnut` or `scatter`. |
+| `format` | `'png'` | Picture format: `'png'` or `'svg'`. |
+| `dataTable` | `true` | Add the data table beside each new chart; `false` inserts the picture alone. |
 | `width` / `height` | `640` / `360` | The size of the inserted picture. |
 | `maxRows` | `20` | The rows the dialog accepts. |
-| `colors` | five colours with 4.5:1 contrast | The bars and their labels. |
+| `colors` | five colours with 4.5:1 contrast | Series colours; the default set keeps 4.5:1 against white. |
 | `alt` | `''` | Alt text; empty writes the generated description. |
 
-Command: **Chart**. Enter one label and one number per line, for example `Q1, 120`; the separator
-  can be a comma, semicolon or tab. The data box also reads a header row and quoted labels, and a
-  **CSV file** button loads a `.csv` file. The dialog has a colour set and an alt text field. With
-  the caret on a chart picture the same command opens that chart filled from its saved data, and the
-  primary button becomes **Update chart**: the picture, its alt text and its data table are replaced
-  in place, in one undo step. `getPlugin('chart')` exposes `fromTable(table)`,
-  `draw(rows, type, title)`, `insert()` and `edit(img)`.
+Command: **Chart**. Enter a label and numbers per line, for example `Q1, 120`; the separator can be
+  a comma, semicolon or tab. Add more number columns for more series, and a header row names them.
+  The data box also reads quoted labels, and a **CSV file** button loads a `.csv` file. The dialog has
+  a chart type selector, an Image format selector (PNG or SVG), a colour set or single colour, X/Y
+  axis title or unit fields, a **Show values on the chart** checkbox, the data-table checkbox (on by
+  default) and an alt text field. With the caret on a chart picture the same command opens that
+  chart filled from its saved data, and the primary button becomes **Update chart**: the picture,
+  its alt text and its data table are replaced in place, in one undo step. `getPlugin('chart')`
+  exposes `fromTable(table)` (first two columns), `fromTableSeries(table)` (labels and every numeric
+  column), `draw(rows, type, title, colorsOrOptions?, format?)` (rows or `{ labels, series }` chart
+  data; the fourth argument is a colours array or `{ colors, format }`; returns the data URL, format,
+  alt text and saved chart data), `insert()` and `edit(img)`.
 
 ## Glossary plugin
 
@@ -2272,17 +2414,22 @@ Commands: **Document properties** and **Refresh properties**. `getPlugin('docume
 
 `plugins/style-check/aurora-style-check.js` finds long sentences, likely passive voice, wordy
   phrases, weasel words and double spaces. With `endpoint` set it also asks a LanguageTool-compatible
-  server and merges the answer; a server failure keeps the local report. The local rules and word
-  lists are English, so on text in another language the check finds little; that is not a pass.
+  server and merges the answer; a server failure keeps the local report. Local word lists ship for
+  English (`en`) and German (`de`); another language can use a custom pack or falls back to English,
+  so a small local yield is not a pass.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `endpoint` | `null` | A LanguageTool URL; the plugin POSTs `{ text, language }`. |
-| `language` | `'en'` | The language sent to the server. |
+| `language` | `'en'` | The language sent to the server and the local rule pack (`en` or `de`). |
 | `maxSentence` | `25` | The longest sentence in words before it is reported. |
 | `passive` / `wordy` / `weasel` | `true` | Which local checks run. |
 | `profile` | `'default'` | `'ste'` applies the ASD-STE100 limits: 20 words a sentence, active voice, no wordy phrases. It does not apply the STE dictionary, so it is not a full STE check. |
 | `also` | `['a11y-check', 'link-check']` | Plugins whose checks join the report; `[]` turns the merge off. |
+| `persistIgnores` | `true` | Save ignored wordings in `localStorage` for this editor and page. `false` keeps them only for the open page. |
+| `ignoreStorageKey` | `null` | Override the `localStorage` key for ignored wordings. |
+| `rules` | `null` | Custom additions: `{ maxSentence, wordy: [[phrase, better]], passive: [patterns], weasel: [words] }`. |
+| `languagePacks` | `null` | Extra language packs keyed by language code, with `label`, `wordy`, `weasel` and `passive` lists. |
 
 Command: **Style check**. The report lists each finding with a **Go to** button that selects its
   text, and a source label when the finding comes from another check. **Check all** also runs the
@@ -2291,8 +2438,10 @@ Command: **Style check**. The report lists each finding with a **Go to** button 
   `ignore(index)` and `clearIgnores()`.
 
 Each finding also has an **Ignore** button. An ignored wording leaves the report and later runs,
-  including **Check all**, until the page reloads; it is keyed by the rule and the wording, so the
-  same words elsewhere are skipped too. **Restore ignored** puts them back.
+  including **Check all**; it is keyed by the rule and the wording, so the same words elsewhere are
+  skipped too. By default ignores are saved in `localStorage` for this editor and page, so they
+  survive a reload; set `persistIgnores: false` to keep them only for the open page, or set
+  `ignoreStorageKey` to use another key. **Restore ignored** and `clearIgnores()` put them back.
 
 ## Special chars plugin
 
@@ -2344,10 +2493,14 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   `ad-gallery-grid` and `ad-gallery-item`; load `plugins/gallery/aurora-gallery.css` wherever the
   saved page is shown without the editor. The plugin needs `content-index`, so load that module
   before it or let `loadPlugins('gallery')` resolve the order. Options under `pluginOptions`:
-  `index` (defaults to the media library index) and `items` for an inline entry list.
-  `getPlugin('gallery')` exposes `items()`, `insert(ids, caption)` and `refresh()`. If the index
-  cannot be loaded, the dialog shows an error and a **Try again** button that reads the index
-  again. An insert emits `gallery:insert` with `{ ids }`.
+  `index` (defaults to the media library index), `items` for an inline entry list and `layout`
+  (`'grid'` by default, or `'cols-2'`, `'cols-3'`, `'cols-4'` or `'masonry'`). The picker edits alt
+  text and captions per selected item and has a layout selector. Column layouts add
+  `ad-gallery-cols-2`, `ad-gallery-cols-3` or `ad-gallery-cols-4`; masonry adds
+  `ad-gallery-masonry`. `getPlugin('gallery')` exposes `items()`, `insert(ids, caption?, opts?)`
+  and `refresh()`; an entry in `ids` may be an id or `{ id, alt, caption }`, and `opts` accepts
+  `{ layout }`. If the index cannot be loaded, the dialog shows an error and a **Try again** button
+  that reads the index again. An insert emits `gallery:insert` with `{ ids, layout }`.
 
 ## Anchors plugin
 
@@ -2405,21 +2558,35 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   `dataUrl(text, opts)`, `insert(text, opts)`, `edit(target?)`, `maxBytes` and `maxBytesFor(level)`.
   `opts` accepts `{ level }` for the encoder functions and `{ caption, size, level }` for `insert`;
   `svg` also accepts `margin`. `insert` returns the inserted figure or `null` when the text is
-  empty or too long. The dialog has an error-correction selector.
+  empty or too long. The API also exposes `encodePreset(type, fields)` and `parsePreset(text)` for
+  structured payloads. In the dialog, the payload type selector offers **Link or text**, **Wi-Fi**
+  (`WIFI:` with SSID, password, security and hidden fields), **vCard** (name, organisation, title,
+  phone, email and URL in a `BEGIN:VCARD` v3.0 payload), **Email** (`mailto:` with optional subject
+  and body), **SMS** (`SMSTO:` with phone and message) and **Phone** (`tel:`). Required fields are
+  validated, values are escaped for their payload format, the saved source remains in `data-ad-qr`,
+  and editing detects the preset type from the saved payload. The dialog still has an
+  error-correction selector.
 
 ## Timeline plugin
 
-`plugins/timeline/aurora-timeline.js` adds **Timeline**, which inserts a vertical ordered list of
-  dated events. The dialog takes one event per line as `Date | Title | Description`, and the
-  description is optional. The saved block uses `ol.ad-timeline`, `ad-timeline-heading`,
-  `ad-timeline-item`, `ad-timeline-date` and `ad-timeline-event-title` with inline sanitised styles
-  and no list markers. The plugin has no options under `pluginOptions`. `getPlugin('timeline')`
-  exposes `parse(text)`, `insert(events, opts)` and `edit(target?)`; `events` is an array of
-  `{ date, title, body }` objects or strings in the line format, and `opts` accepts
-  `{ heading, sort }`. With `sort: true`, or the dialog's **Sort by date** checkbox, events sort
-  ascending by date and blank dates stay last. A double-click, the Timeline command at the caret
-  or `edit()` opens an existing timeline for in-place editing in one undo step. Up to 50 events
-  are kept.
+`plugins/timeline/aurora-timeline.js` adds **Timeline**, which inserts an ordered list of dated
+  events in a vertical, horizontal or milestone style. The dialog takes one event per line as
+  `Date | Title | Description | Link`; description and link are optional, and a variant selector
+  chooses the style. Links must be `http(s)`, `mailto`, `tel` or a relative path; the event title
+  becomes the link. The saved block uses `ol.ad-timeline` (plus `ad-timeline-horizontal` or
+  `ad-timeline-milestone` for those variants), `ad-timeline-heading`, `ad-timeline-title`,
+  `ad-timeline-item`, `ad-timeline-marker`, `ad-timeline-date`, `ad-timeline-event-title`,
+  `ad-timeline-link` and `ad-timeline-text` with no inline styles and no list markers. The editor
+  styles it through `css/auroradocs.css`; a published page outside the editor loads
+  `plugins/timeline/aurora-timeline.css`, which carries the same rules with theme variable fallbacks
+  and print rules that keep items from splitting across pages. The plugin has no options under
+  `pluginOptions`. `getPlugin('timeline')` exposes `parse(text)`,
+  `insert(events, opts)` and `edit(target?)`; `events` is an array of `{ date, title, body, link }`
+  objects or strings in the line format, and `opts` accepts `{ heading, sort, variant }`
+  (`'vertical'`, `'horizontal'` or `'milestone'`). With `sort: true`, or the dialog's **Sort by
+  date** checkbox, events sort ascending by date and blank dates stay last. A double-click, the
+  Timeline command at the caret or `edit()` opens an existing timeline for in-place editing in one
+  undo step. Up to 50 events are kept.
 
 ## Reading time plugin
 
@@ -2513,6 +2680,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   and `<tbody>` cells; all cell text is escaped. Options under `pluginOptions['data-table']`:
   `header` (`true`), `delimiter` (`'auto'`, `','`, `';'` or `'\t'`), `maxRows` (`200`),
   `maxColumns` (`20`) and `maxCellLength` (`1000`).
+  The dialog has a row filter, a sort-column selector and ascending/descending order, so the imported
+  rows can be filtered and sorted before insertion. When the caret is inside a table, it also offers
+  to replace that table in place in one undo step instead of inserting a new one.
   Inserted tables have the `ad-data-table` class; a double-click, the command at the caret or
   `edit(target?)` opens the dialog prefilled for in-place editing in one undo step. A table with
   merged cells, rich cell content, a footer, multiple header or body rows, multiple or rich
@@ -2525,9 +2695,9 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   reading uses the shared `AuroraDocs.dialog.readTextFile` helper (backed by `FileReader`).
   `getPlugin('data-table')` exposes
   `parseCSV(text, opts)`, `parseJSON(text, opts)`, `parse(text, opts)`, `build(data, opts)`,
-  `insert(data, opts)`, `importText(text, opts)`, `toCSV(target?)`, `flatten(target?)`,
-  `edit(target?)` and `open()`. Parse results are
-  `{ columns, rows, header }` or `{ error: true, code }`.
+  `insert(data, opts)`, `importText(text, opts)`, `filterRows(data, query)`,
+  `sortRows(data, column, direction)`, `toCSV(target?)`, `flatten(target?)`, `edit(target?)` and
+  `open()`. Parse results are `{ columns, rows, header }` or `{ error: true, code }`.
 
 ## Image annotation plugin
 
@@ -2546,9 +2716,10 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
   PNG with a canvas at up to 800 pixels wide, so the saved `<figure class="ad-annotate">` keeps its
   pins in saved pages, print and email without position styles. Its figure, image and caption
   carry inline styles, and the demo sample uses the same layout. The figure also has an accessible
-  `<figcaption>` with the caption and a linked list of labels, plus hidden spans with the original
+  `<figcaption>` with the caption and a linked callout legend, plus hidden spans with the original
   image address and geometry so the command, a double-click or `edit(target?)` can edit the figure
-  in place in one undo step. Data URLs must be raster images (`png`, `jpeg`, `gif`, `webp` or
+  in place in one undo step. The figure, image, caption and legend get stable unique ids; the image's
+  `aria-describedby` points at its caption and legend, and each legend link jumps back to the image. Data URLs must be raster images (`png`, `jpeg`, `gif`, `webp` or
   `bmp`); `data:image/svg+xml` is refused, and relative or `http(s)` URLs still work. Cross-origin
   http(s) images are loaded with CORS enabled, so their server must send CORS headers; pictures
   that cannot load are refused with a notice. The plugin has no options under `pluginOptions`. `getPlugin('image-annotate')` exposes `parseLabels(text)`,

@@ -2,9 +2,19 @@
    in dist/auroradocs.css; load this file where the saved HTML is shown outside the editor. */
 .ad-gallery { margin: 10px 0; }
 .ad-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.ad-gallery-cols-2 .ad-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-gallery-cols-3 .ad-gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ad-gallery-cols-4 .ad-gallery-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ad-gallery-masonry .ad-gallery-grid { display: block; columns: 3 160px; column-gap: 10px; }
+.ad-gallery-masonry .ad-gallery-item { break-inside: avoid; margin: 0 0 10px; }
 .ad-gallery-item { margin: 0; }
 .ad-gallery-item img { display: block; max-width: 100%; height: auto; }
 .ad-gallery-item figcaption, .ad-gallery > .ad-gallery-caption {
   margin-top: 4px; font-size: .875em; color: var(--aurora-muted, #555); text-align: start;
 }
 .ad-gallery > .ad-gallery-caption { margin-top: 8px; }
+@media (max-width: 600px) {
+  .ad-gallery-cols-2 .ad-gallery-grid, .ad-gallery-cols-3 .ad-gallery-grid,
+  .ad-gallery-cols-4 .ad-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ad-gallery.ad-gallery-masonry .ad-gallery-grid { columns: 2 140px; }
+}

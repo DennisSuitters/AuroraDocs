@@ -106,6 +106,7 @@ const publishedCopy = (css) => readRules(styleRules(css), (selectors) => selecto
 const CONTENT_STYLESHEETS = [
   'plugins/tabs/aurora-tabs.css',
   'plugins/gallery/aurora-gallery.css',
+  'plugins/timeline/aurora-timeline.css',
   'plugins/watermark/aurora-watermark.css'
 ];
 const plugins = CONTENT_STYLESHEETS.map((file) => {

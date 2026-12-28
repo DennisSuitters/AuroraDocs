@@ -18,6 +18,15 @@
  *                           OEBPS/cover.xhtml, a manifest item with properties="cover-image"
  *                           and the first spine entry. A cover that cannot be read is left out
  *                           and the export says so; it never stops the file.
+ *   description: null       book description; Content metadata excerpt is the fallback
+ *   identifier: null        EPUB identifier; Content metadata canonical URL or a UUID is the fallback
+ *   subjects: null          list of subject tags; Content metadata tags are the fallback
+ *   chapterLevel: 1         heading level 1-6 that starts a new EPUB chapter
+ *   tocDepth: 1             heading depth 1-6 listed in the EPUB navigation document
+ *
+ * The Content metadata plugin (`cms.meta`) supplies the description, identifier, subjects and a
+ * cover fallback from the social image when no cover is set. The chapter and navigation options
+ * apply to EPUB; the Content metadata fields also go into the ODT meta document.
  *
  * Public API (editor.getPlugin('ebook-export')):
  *   buildEpub()             resolves with the EPUB bytes (Uint8Array)
@@ -433,7 +442,17 @@
     return heading ? textOf(heading) : '';
   }
 
-  function chaptersOf(root, fallbackTitle) {
+  function headingLevel(node) {
+    return node && node.nodeType === 1 && /^H[1-6]$/.test(node.nodeName) ? Number(node.nodeName.charAt(1)) : 0;
+  }
+
+  function clampLevel(value, fallback) {
+    var n = parseInt(value, 10);
+    return isFinite(n) ? Math.max(1, Math.min(6, n)) : fallback;
+  }
+
+  function chaptersOf(root, fallbackTitle, chapterLevel) {
+    var limit = clampLevel(chapterLevel, 1);
     var chapters = [], current = null, child;
     function start(title) {
       current = { title: title || fallbackTitle, nodes: [], hasBody: false };
@@ -441,13 +460,41 @@
     }
     start(fallbackTitle);
     for (child = root.firstChild; child; child = child.nextSibling) {
-      var isH1 = child.nodeType === 1 && child.nodeName === 'H1';
-      if (isH1 && current.hasBody) start(textOf(child));
-      if (isH1 && !current.nodes.length && !current.hasBody) current.title = textOf(child) || current.title;
-      if (!isH1 && child.nodeType === 1) current.hasBody = true;
+      var level = headingLevel(child);
+      var isChapter = level > 0 && level <= limit;
+      if (isChapter && current.hasBody) start(textOf(child));
+      if (isChapter && !current.nodes.length && !current.hasBody) current.title = textOf(child) || current.title;
+      if (!isChapter && child.nodeType === 1) current.hasBody = true;
       current.nodes.push(child);
     }
     return chapters.filter(function (chapter) { return chapter.nodes.length > 0; });
+  }
+
+  /** Heading entries below the chapter level, with stable ids added to the chapter headings. */
+  function tocEntriesOf(chapter, chapterLevel, tocDepth, usedIds, prefix) {
+    var entries = [];
+    if (tocDepth <= chapterLevel) return entries;
+    function walk(node) {
+      if (!node || node.nodeType !== 1) return;
+      var level = headingLevel(node);
+      if (level > chapterLevel && level <= tocDepth) {
+        var title = textOf(node);
+        if (title) {
+          var id = node.getAttribute('id');
+          if (!id) {
+            var n = entries.length + 1;
+            id = 'ad-toc-' + prefix + '-' + n;
+            while (usedIds[id]) { n++; id = 'ad-toc-' + prefix + '-' + n; }
+            node.setAttribute('id', id);
+            usedIds[id] = true;
+          }
+          entries.push({ level: level, title: title, id: id });
+        }
+      }
+      Array.prototype.forEach.call(node.childNodes, walk);
+    }
+    chapter.nodes.forEach(walk);
+    return entries;
   }
 
   var EPUB_STYLE = 'body{font-family:serif;line-height:1.5;margin:5%}h1,h2,h3,h4,h5,h6{font-family:sans-serif;line-height:1.25}' +
@@ -463,6 +510,10 @@
 
   function buildEpub(meta, root, t) {
     var images = [], state = { skipped: 0 };
+    var chapterLevel = clampLevel(meta.chapterLevel, 1);
+    var tocDepth = clampLevel(meta.tocDepth, 1);
+    var usedIds = {};
+    Array.prototype.forEach.call(root.querySelectorAll('[id]'), function (el) { usedIds[el.getAttribute('id')] = true; });
     // The cover is fetched alongside the document pictures, so a slow address delays neither.
     var coverJob = meta.cover ? readImage(meta.cover) : Promise.resolve(null);
     return prepareImages(root, 'images/', images, state).then(function () {
@@ -473,7 +524,7 @@
         cover = { name: 'cover.' + extFor(found.mime, meta.cover), mime: found.mime, bytes: found.bytes };
       }
       lastCoverSkipped = !!(meta.cover && !found);
-      var chapters = chaptersOf(root, meta.title);
+      var chapters = chaptersOf(root, meta.title, chapterLevel);
       if (!chapters.length) chapters = [{ title: meta.title, nodes: [root] }];
       var files = [], manifest = [], spine = [], nav = '', i;
       files.push({ name: 'mimetype', data: utf8('application/epub+zip') });
@@ -503,8 +554,9 @@
         var href = 'chapter-' + (i + 1) + '.xhtml';
         var body = '';
         var at;
-        var hasTitle = chapter.nodes[0] && chapter.nodes[0].nodeType === 1 &&
-          chapter.nodes[0].nodeName === 'H1';
+        var firstLevel = headingLevel(chapter.nodes[0]);
+        var hasTitle = firstLevel > 0 && firstLevel <= chapterLevel;
+        var subEntries = tocEntriesOf(chapter, chapterLevel, tocDepth, usedIds, i + 1);
         for (at = 0; at < chapter.nodes.length; at++) body += xhtmlNode(chapter.nodes[at]);
         files.push({
           name: 'OEBPS/' + href,
@@ -516,7 +568,13 @@
         });
         manifest.push('<item id="ch' + (i + 1) + '" href="' + href + '" media-type="application/xhtml+xml"/>');
         spine.push('<itemref idref="ch' + (i + 1) + '"/>');
-        nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a></li>';
+        nav += '<li><a href="' + href + '">' + esc(chapter.title) + '</a>';
+        if (subEntries.length) {
+          nav += '<ol>' + subEntries.map(function (entry) {
+            return '<li><a href="' + href + '#' + esc(entry.id) + '">' + esc(entry.title) + '</a></li>';
+          }).join('') + '</ol>';
+        }
+        nav += '</li>';
       }
       // The cover page opens the book, so it is first in the reading order and the contents.
       if (cover) {
@@ -536,10 +594,13 @@
           esc(meta.lang) + '"><head><title>' + esc(meta.title) + '</title></head><body>' +
           '<nav epub:type="toc" id="toc"><h1>' + esc(meta.title) + '</h1><ol>' + nav + '</ol></nav></body></html>')
       });
-      var metadata = '<dc:identifier id="pub-id">urn:uuid:' + uuid() + '</dc:identifier>' +
+      var identifier = meta.identifier ? meta.identifier : ('urn:uuid:' + uuid());
+      var metadata = '<dc:identifier id="pub-id">' + esc(identifier) + '</dc:identifier>' +
         '<dc:title>' + esc(meta.title) + '</dc:title>' +
         (meta.author ? '<dc:creator>' + esc(meta.author) + '</dc:creator>' : '') +
         '<dc:language>' + esc(meta.lang) + '</dc:language>' +
+        (meta.description ? '<dc:description>' + esc(meta.description) + '</dc:description>' : '') +
+        (meta.subjects || []).map(function (subject) { return '<dc:subject>' + esc(subject) + '</dc:subject>'; }).join('') +
         (meta.date ? '<dc:date>' + esc(meta.date) + '</dc:date>' : '') +
         (meta.version ? '<meta property="schema:version" content="' + esc(meta.version) + '"/>' : '') +
         (cover ? '<meta name="cover" content="cover-image"/>' : '') +
@@ -614,6 +675,11 @@
       'xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta>' +
       '<dc:title>' + esc(meta.title) + '</dc:title>' +
       (meta.author ? '<meta:initial-creator>' + esc(meta.author) + '</meta:initial-creator>' : '') +
+      (meta.description ? '<dc:description>' + esc(meta.description) + '</dc:description>' : '') +
+      (meta.subjects || []).map(function (subject) { return '<dc:subject>' + esc(subject) + '</dc:subject>'; }).join('') +
+      (meta.subjects || []).map(function (subject) { return '<meta:keyword>' + esc(subject) + '</meta:keyword>'; }).join('') +
+      (meta.identifier ? '<meta:user-defined meta:name="Identifier">' + esc(meta.identifier) +
+        '</meta:user-defined>' : '') +
       '<dc:date>' + esc(meta.date || new Date().toISOString()) + '</dc:date>' +
       (meta.version ? '<meta:user-defined meta:name="Version">' + esc(meta.version) +
         '</meta:user-defined>' : '') +
@@ -645,7 +711,10 @@
     strings: strings,
 
     init: function (ed, options) {
-      var opts = Object.assign({ title: null, author: '', lang: 'en', styles: '', cover: null }, options || {});
+      var opts = Object.assign({
+        title: null, author: '', lang: 'en', styles: '', cover: null,
+        description: null, identifier: null, subjects: null, chapterLevel: 1, tocDepth: 1
+      }, options || {});
       var t = function (key, vars) { return ed.t(key, vars); };
 
       /** The stored properties table, or an empty object when that plugin is absent or empty. */
@@ -655,12 +724,49 @@
         return values && typeof values === 'object' ? values : {};
       }
 
+      function contentMeta() {
+        var raw = ed.getData ? ed.getData('cms.meta') : null;
+        if (!raw || typeof raw !== 'object') return {};
+        function text(value, max) { return String(value == null ? '' : value).trim().slice(0, max); }
+        function httpUrl(value) {
+          var url = text(value, 500);
+          if (!url) return '';
+          try {
+            var parsed = new URL(url);
+            return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : '';
+          } catch (err) { return ''; }
+        }
+        function imageUrl(value) {
+          var url = text(value, 500);
+          if (!url) return '';
+          if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url)) return url;
+          return httpUrl(url);
+        }
+        return {
+          slug: text(raw.slug, 200).toLowerCase(), excerpt: text(raw.excerpt, 500),
+          canonical: httpUrl(raw.canonical), socialImage: imageUrl(raw.socialImage), tags: subjectList(raw.tags)
+        };
+      }
+
+      function subjectList(value) {
+        var list = Array.isArray(value) ? value : String(value == null ? '' : value).split(',');
+        var out = [], seen = {};
+        list.forEach(function (item) {
+          var text = String(item == null ? '' : item).trim().slice(0, 64);
+          var key = text.toLowerCase();
+          if (text && !seen[key] && out.length < 50) { seen[key] = true; out.push(text); }
+        });
+        return out;
+      }
+
       function metadata() {
         var root = parseRoot(ed.getHTML());
         var props = properties();
+        var cms = contentMeta();
         var title = String(opts.title || '').trim() || String(props.title || '').trim() ||
-          firstHeading(root) || String(document.title || '').trim() || 'Document';
+          firstHeading(root) || String(document.title || '').trim() || cms.slug || 'Document';
         var lang = langTag(opts.lang || ed.options.lang || document.documentElement.getAttribute('lang'));
+        var subjects = opts.subjects != null ? subjectList(opts.subjects) : subjectList(cms.tags);
         return {
           title: title,
           author: String(opts.author || '').trim() || String(props.author || '').trim(),
@@ -668,7 +774,12 @@
           version: String(props.version || '').trim(),
           lang: lang,
           styles: String(opts.styles || ''),
-          cover: String(props.cover || '').trim() || String(opts.cover || '').trim()
+          cover: String(props.cover || '').trim() || String(opts.cover || '').trim() || cms.socialImage,
+          description: String(opts.description == null ? '' : opts.description).trim().slice(0, 1000) || cms.excerpt,
+          identifier: String(opts.identifier == null ? '' : opts.identifier).trim().slice(0, 500) || cms.canonical,
+          subjects: subjects,
+          chapterLevel: clampLevel(opts.chapterLevel, 1),
+          tocDepth: clampLevel(opts.tocDepth, 1)
         };
       }
 

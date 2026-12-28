@@ -257,7 +257,8 @@ try {
         && text(qrFigure.querySelector('figcaption')) === 'Round trip QR'
         && !!qrFigure.querySelector('img[alt="QR code for https://example.com/roundtrip"]'),
       timeline: !!timeline && timeline.querySelectorAll('li.ad-timeline-item').length === 2
-        && /list-style:\s*none/.test(timeline.getAttribute('style') || '')
+        && !timeline.hasAttribute('style') && !timeline.querySelector('[style]')
+        && qa('.ad-timeline-text').length >= 2
         && qa('.ad-timeline-date').map(text).join(',') === '2024,2025'
         && /Before/.test(text(timeline)) && /After/.test(text(timeline)),
       signoff: text(q('.ad-signoff .ad-signoff-name')) === 'Ada Lovelace'

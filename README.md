@@ -13,6 +13,13 @@ local Apache vhost. Nothing is published online.
 This file is the guide: install, options, build, dialogs. The method, event, command and plugin
 reference is in [docs/API.md](docs/API.md).
 
+## Built with AI
+
+AuroraDocs was built with AI assistance. Freebuff, an AI coding agent, wrote the code, tests and
+documentation under human direction and review. The human maintainer sets the requirements,
+reviews the changes and makes the final decisions. The project does not use an AI service at run
+time.
+
 ## Features
 
 **Editing**
@@ -22,17 +29,20 @@ reference is in [docs/API.md](docs/API.md).
 - Paragraph styles and headings, font family and size, bold, italic, underline, strike, colours,
   alignment and justification, lists, indentation, quotes, code blocks, horizontal rules,
   sub/superscript, clear formatting and per-block or per-document text direction.
-- Find and replace, spell-check toggle, word and character count, document outline, block outlines,
-  read-only mode and a full view-only lock.
-- Tables with row and column edits, merged cells, header row, caption, scope, column resizing saved in
-  `<colgroup>`, and table cell styling.
+- Find and replace with match case, Unicode whole-word search, regular expressions with capture-group
+  replacements, selection-only search and a 10,000-match cap notice; spell-check toggle, word and
+  character count, document outline, block outlines, read-only mode and a full view-only lock.
+- Text case changes (locale-aware, continuous across inline formatting), list start and numbering
+  styles, line/letter/word spacing and paragraph indent (letter/word spacing follows an exact
+  selection), opt-in locale-aware smart typography with grouped undo, and date/time insertion.
+- Tables with row and column edits, merged cells, header row, caption, scope, column sorting, column
+  resizing saved in `<colgroup>`, and table cell styling.
 - Pictures with resize, rotation, alt-text prompts, responsive `<picture>`/`srcset`, image slots and
   link suggestions; web, email, phone and SMS links; video, audio, maps, footnotes, math and emoji.
 - Mentions, slash commands, reusable blocks, templates with fields and image slots, and Markdown
   import/export with live conversion.
 - Word `.docx` import and export, print and page-aware print preview/PDF.
-- Tracked changes, comments, revisions, real-time collaboration with presence and carets, draft
-  recovery and an offline queue.
+- Tracked changes (text and formatting changes, with accept and reject), comments, revisions, real-time collaboration with presence and carets, draft recovery and an offline queue.
 
 **Toolbar and interface**
 
@@ -148,10 +158,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1078.0 KB, 318.3 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1192.4 KB, 354.1 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (366.3 KB, 107.9 KB gzip, against 112.5 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (388.3 KB, 114.6 KB gzip, against 120.0 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -447,7 +457,8 @@ Every option has a default. Pass only what you change.
 | `plugins` | `[]` | Plugin names or plugin objects for this editor. Load the plugin files first, or use `AuroraDocs.loadPlugins()`. |
 | `lazyPlugins` | `[]` | Plugin names whose scripts should load after the editor is running. `editor.loadPlugins()` does the same on demand. |
 | `pluginOptions` | `{}` | Per-plugin options keyed by plugin name, for example `{ mention: { users: [...] } }`. |
-| `search` | `{ enabled: true }` | Built-in find and replace. `enabled: false` hides the Find button and disables Ctrl+F and Ctrl+H. |
+| `search` | `{ enabled: true }` | Built-in find and replace with whole-word, regular-expression and selection-only options. `enabled: false` hides the Find button and disables Ctrl+F and Ctrl+H. |
+| `smartTypography` | `false` | Convert straight quotes, `--`/`---` dashes and `...` to typographic characters while typing, outside code. `true`, or `{ quotes, dashes, ellipsis }` to choose rules. |
 | `wordcount` | `{ enabled: true, chars: true, selection: true, onCount: null }` | Built-in word and character counter in the status bar. |
 | `imageResize` | `{ enabled: true, minSize: 24, step: 15 }` | Built-in resize-and-rotate overlay, shown when an image is clicked. |
 | `imageSlots` | `{ enabled: true, onPick: null }` | Built-in replaceable image slots (`data-aurora-slot`). |
