@@ -82,6 +82,7 @@ The optional endpoints are demos with no authentication, authorisation or CSRF p
 | `dist/auroradocs.esm.js` | ES module (`module`, `import`) | Bundlers and modern `<script type="module">`. |
 | `dist/auroradocs.lite.js`, `dist/auroradocs.full.js` | Classic scripts | Lite leaves out table editing and column resizing; full is the core plus every shipped plugin except the `example` API demo. |
 | `dist/*.min.js` and `dist/*.min.css` | Minified, with source maps | Production pages. |
+| `dist/plugins/<name>/` | Mirrored minified plugins, including lazy chunks | Optional plugin scripts when serving `dist/` as a complete build. |
 | `css/auroradocs.css` | Readable stylesheet | Editing and debugging; pairs with any bundle. |
 | `server/render.mjs` | ES module | DOM-free `sanitize`, `toText` and `render` for Node, Workers, Deno and Bun. |
 | `adapters/react.js`, `adapters/element.js` | React wrapper, `<aurora-docs>` custom element | Framework use; see [framework integration](FRAMEWORKS.md). |

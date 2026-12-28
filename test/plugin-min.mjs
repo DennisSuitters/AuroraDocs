@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { chromium } from 'playwright-core';
+import { pluginFiles, pluginChunkFiles } from '../scripts/plugin-files.mjs';
 
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,7 +15,7 @@ const check = (name, pass, detail) => { total++; if (pass) ok++; console.log((pa
 
 // Every source plugin has a twin, and the twins are smaller.
 // Only shipped plugins have minified twins; plugins/_template/plugin.js is authoring documentation.
-const sources = fs.readdirSync(PLUGINS).filter(f => /^aurora-[\w-]+\.js$/.test(f));
+const sources = pluginFiles(ROOT);
 const missing = sources.filter(f => !fs.existsSync(path.join(PLUGINS, f.replace(/\.js$/, '.min.js'))));
 const bigger = sources.filter(f => {
   const min = path.join(PLUGINS, f.replace(/\.js$/, '.min.js'));
@@ -22,6 +23,10 @@ const bigger = sources.filter(f => {
 });
 check('every plugin has a minified twin', missing.length === 0, missing.join(', '));
 check('every minified twin is smaller than its source', bigger.length === 0, bigger.join(', '));
+const mirrored = pluginFiles(ROOT).concat(pluginChunkFiles(ROOT))
+  .map(f => f.replace(/\.js$/, '.min.js'));
+const missingMirror = mirrored.filter(f => !fs.existsSync(path.join(ROOT, 'dist', 'plugins', f)));
+check('every minified plugin is mirrored in dist/plugins', missingMirror.length === 0, missingMirror.join(', '));
 
 // The demo page, with each plugin tag pointed at the .min.js file.
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')

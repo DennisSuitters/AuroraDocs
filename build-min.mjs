@@ -3,9 +3,12 @@
 //   dist/auroradocs.js              -> dist/auroradocs.min.js  (+ .map)
 //   css/auroradocs.css              -> dist/auroradocs.min.css (+ .map)
 //   plugins/x/aurora-x.js           -> plugins/x/aurora-x.min.js
+//                                  -> dist/plugins/x/aurora-x.min.js (mirror)
 //
 // The core ships readable, minified, and as a bundle-free ES module (dist/auroradocs.esm.js,
-// written by build-core.js); plugins stay separate add-ons, each with a minified twin.
+// written by build-core.js); plugins stay separate add-ons, each with a minified twin, and the
+// same minified plugin files (including lazy chunks) are mirrored under dist/plugins/ so dist/
+// is a complete built distribution.
 //
 // Usage:
 //   node build-core.js && node build-min.mjs           build
@@ -155,6 +158,14 @@ if (CHECK) {
         console.error((existsSync(real) ? 'stale' : 'missing') + ': ' + t.out);
         stale++;
       }
+      if (t.out.startsWith('plugins/')) {
+        const mirrorRel = 'dist/' + t.out;
+        const mirror = join(ROOT, mirrorRel);
+        if (!existsSync(mirror) || !readFileSync(mirror).equals(expected)) {
+          console.error((existsSync(mirror) ? 'stale' : 'missing') + ': ' + mirrorRel);
+          stale++;
+        }
+      }
       if (t.map) {
         const map = join(ROOT, t.out + '.map');
         const expectedMap = join(scratch, t.out + '.map');
@@ -178,12 +189,18 @@ if (CHECK) {
 // Normal build.
 mkdirSync(DIST, { recursive: true });
 cpSync(toastCss, TOASTS_CSS);
+if (!CSS_ONLY) rmSync(join(DIST, 'plugins'), { recursive: true, force: true });
 let jsBytes = 0, cssBytes = 0, pluginCount = 0, pluginBytes = 0;
 for (const t of targets()) {
   const out = await build(t);
   if (t.input === 'dist/auroradocs.js') jsBytes = out.length;
   else if (t.input === 'css/auroradocs.css') cssBytes = out.length;
-  else if (t.input.startsWith('plugins/')) { pluginCount++; pluginBytes += out.length; }
+  else if (t.input.startsWith('plugins/')) {
+    pluginCount++; pluginBytes += out.length;
+    const mirror = join(ROOT, 'dist', t.out);
+    mkdirSync(dirname(mirror), { recursive: true });
+    writeFileSync(mirror, out);
+  }
 }
 
 if (!CSS_ONLY) {
