@@ -50,24 +50,24 @@ or in the CHANGELOG is stale. Minified, before compression:
 
 | File | Size |
 | --- | --- |
-| `dist/auroradocs.min.js` | 407.9 KB (120.0 KB gzip, 99.0 KB brotli) |
-| `dist/auroradocs.lite.min.js` | 388.3 KB (114.6 KB gzip, 94.8 KB brotli) |
-| `dist/auroradocs.full.min.js` | 1192.4 KB (354.1 KB gzip, 279.3 KB brotli) |
-| `dist/auroradocs.min.css` | 131.4 KB (21.0 KB gzip, 17.8 KB brotli) |
+| `dist/auroradocs.min.js` | 406.4 KB (119.9 KB gzip, 98.9 KB brotli) |
+| `dist/auroradocs.lite.min.js` | 386.9 KB (114.5 KB gzip, 94.6 KB brotli) |
+| `dist/auroradocs.full.min.js` | 1187.7 KB (353.5 KB gzip, 278.9 KB brotli) |
+| `dist/auroradocs.min.css` | 131.4 KB (20.9 KB gzip, 17.8 KB brotli) |
 | `dist/auroradocs.js` | 765.0 KB (207.0 KB gzip, 166.9 KB brotli) |
 | `dist/auroradocs.esm.js` | 765.0 KB (207.0 KB gzip, 166.9 KB brotli) |
 | `dist/auroradocs.lite.js` | 727.7 KB (198.0 KB gzip, 159.8 KB brotli) |
 | `dist/auroradocs.full.js` | 2321.2 KB (598.3 KB gzip, 452.6 KB brotli) |
-| all 80 plugin files | 1511.4 KB (761.9 KB minified) |
+| all 80 plugin files | 1511.4 KB (758.9 KB minified) |
 
 **Lower-effort encodings.** Quality 11 is the like-for-like baseline; a host that does not spend
 maximum effort serves more. `gzip -6` and brotli quality 9 are what those users download:
 
 | File | gzip 6 | brotli q9 |
 | --- | --- | --- |
-| `dist/auroradocs.min.js` | 120.4 KB | 107.2 KB |
-| `dist/auroradocs.lite.min.js` | 115.0 KB | 102.6 KB |
-| `dist/auroradocs.full.min.js` | 355.2 KB | 303.5 KB |
+| `dist/auroradocs.min.js` | 120.3 KB | 107.2 KB |
+| `dist/auroradocs.lite.min.js` | 114.8 KB | 102.5 KB |
+| `dist/auroradocs.full.min.js` | 354.6 KB | 304.5 KB |
 | `dist/auroradocs.min.css` | 21.2 KB | 19.0 KB |
 | `dist/auroradocs.js` | 207.7 KB | 182.8 KB |
 | `dist/auroradocs.esm.js` | 207.7 KB | 182.8 KB |
@@ -86,19 +86,19 @@ the same file.
 
 | File | Metric | Ceiling | Floor | Headroom | Since |
 | --- | --- | --- | --- | --- | --- |
-| `dist/auroradocs.min.js` | gzip | 121.8 KB | 1.5 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.min.js` | brotli | 99.5 KB | 0.2 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.min.js` | raw | 410.9 KB | 2 KB | 1.0 KB | 2026-12-27 |
+| `dist/auroradocs.min.js` | gzip | 121.8 KB | 1.5 KB | 0.4 KB | 2026-12-27 |
+| `dist/auroradocs.min.js` | brotli | 99.5 KB | 0.2 KB | 0.4 KB | 2026-12-27 |
+| `dist/auroradocs.min.js` | raw | 410.9 KB | 2 KB | 2.5 KB | 2026-12-27 |
 | `dist/auroradocs.min.js` | brotli9 | 108.5 KB | 1 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.lite.min.js` | gzip | 115.9 KB | 1 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.lite.min.js` | brotli | 95.6 KB | 0.5 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.lite.min.js` | raw | 390.8 KB | 1.5 KB | 1.0 KB | 2026-12-27 |
-| `dist/auroradocs.lite.min.js` | brotli9 | 103.7 KB | 0.75 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.full.min.js` | gzip | 356.5 KB | 2 KB | 0.4 KB | 2026-12-27 |
-| `dist/auroradocs.full.min.js` | brotli | 281.6 KB | 2 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.full.min.js` | raw | 1197.4 KB | 4 KB | 1.0 KB | 2026-12-27 |
-| `dist/auroradocs.full.min.js` | brotli9 | 305.8 KB | 2 KB | 0.3 KB | 2026-12-27 |
-| `dist/auroradocs.min.css` | gzip | 21.8 KB | 0.5 KB | 0.3 KB | 2026-12-27 |
+| `dist/auroradocs.lite.min.js` | gzip | 115.9 KB | 1 KB | 0.4 KB | 2026-12-27 |
+| `dist/auroradocs.lite.min.js` | brotli | 95.6 KB | 0.5 KB | 0.5 KB | 2026-12-27 |
+| `dist/auroradocs.lite.min.js` | raw | 390.8 KB | 1.5 KB | 2.4 KB | 2026-12-27 |
+| `dist/auroradocs.lite.min.js` | brotli9 | 103.7 KB | 0.75 KB | 0.4 KB | 2026-12-27 |
+| `dist/auroradocs.full.min.js` | gzip | 356.5 KB | 2 KB | 1.0 KB | 2026-12-27 |
+| `dist/auroradocs.full.min.js` | brotli | 281.6 KB | 2 KB | 0.7 KB | 2026-12-27 |
+| `dist/auroradocs.full.min.js` | raw | 1197.4 KB | 4 KB | 5.7 KB | 2026-12-27 |
+| `dist/auroradocs.full.min.js` | brotli9 | 306.6 KB | 2 KB | 0.1 KB | 2026-12-28 |
+| `dist/auroradocs.min.css` | gzip | 21.8 KB | 0.5 KB | 0.4 KB | 2026-12-27 |
 | `dist/auroradocs.min.css` | brotli | 18.9 KB | 0.5 KB | 0.6 KB | 2026-12-26 |
 | `dist/auroradocs.min.css` | raw | 133.4 KB | 1 KB | 1.0 KB | 2026-12-27 |
 | `dist/auroradocs.min.css` | brotli9 | 19.9 KB | 0.4 KB | 0.5 KB | 2026-12-26 |
@@ -118,12 +118,12 @@ the same file.
 | `dist/auroradocs.full.js` | brotli | 454.9 KB | 2 KB | 0.3 KB | 2026-12-27 |
 | `dist/auroradocs.full.js` | raw | 2326.2 KB | 4 KB | 1.0 KB | 2026-12-27 |
 | `dist/auroradocs.full.js` | brotli9 | 502.9 KB | 2 KB | 0.3 KB | 2026-12-27 |
-| `playground.html` | gzip | 253.1 KB | 2 KB | 0.3 KB | 2026-12-27 |
-| `playground.html` | brotli | 216.5 KB | 2 KB | 0.3 KB | 2026-12-27 |
-| `core` | gzip | 142.8 KB | 1.5 KB | 0.3 KB | 2026-12-27 |
-| `core` | brotli | 118.6 KB | 1.5 KB | 0.3 KB | 2026-12-27 |
-| `common` | gzip | 193.7 KB | 2 KB | 0.4 KB | 2026-12-27 |
-| `common` | brotli | 164.0 KB | 2 KB | 0.3 KB | 2026-12-27 |
+| `playground.html` | gzip | 253.1 KB | 2 KB | 0.7 KB | 2026-12-27 |
+| `playground.html` | brotli | 216.5 KB | 2 KB | 0.7 KB | 2026-12-27 |
+| `core` | gzip | 142.8 KB | 1.5 KB | 0.5 KB | 2026-12-27 |
+| `core` | brotli | 118.6 KB | 1.5 KB | 0.4 KB | 2026-12-27 |
+| `common` | gzip | 193.7 KB | 2 KB | 0.7 KB | 2026-12-27 |
+| `common` | brotli | 164.0 KB | 2 KB | 0.6 KB | 2026-12-27 |
 
 Ceilings and caps raised since the budgets were introduced:
 
@@ -1250,8 +1250,8 @@ full bundle. These named sets are budgeted so the common choice cannot drift unn
 
 | Configuration | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `core` | 2 | 141.0 KB (0.3 KB free) | 116.8 KB (0.3 KB free) |
-| `common` | 9 | 191.3 KB (0.4 KB free) | 161.7 KB (0.3 KB free) |
+| `core` | 2 | 140.8 KB (0.5 KB free) | 116.7 KB (0.4 KB free) |
+| `common` | 9 | 191.0 KB (0.7 KB free) | 161.4 KB (0.6 KB free) |
 
 ### Page payloads
 
@@ -1261,7 +1261,7 @@ loads the core, the stylesheet, every plugin and AuroraBox.
 
 | Page | Files | gzip | brotli |
 | --- | --- | --- | --- |
-| `playground.html` | 35 | 250.8 KB (253.1 KB ceiling) | 214.2 KB (216.5 KB ceiling) |
+| `playground.html` | 35 | 250.4 KB (253.1 KB ceiling) | 213.8 KB (216.5 KB ceiling) |
 
 ### Asset payloads
 
@@ -1285,10 +1285,10 @@ add up exactly, but it ranks them honestly:
 
 | Source file | Compressed cost | Share of the core |
 | --- | --- | --- |
-| `js/auroradocs.js` | 23.7 KB | 24% |
-| `js/aurora-extras.js` | 23.1 KB | 23% |
-| `js/aurora-ui.js` | 18.7 KB | 19% |
-| `js/aurora-modals.js` | 7.8 KB | 8% |
+| `js/auroradocs.js` | 23.6 KB | 24% |
+| `js/aurora-extras.js` | 23.0 KB | 23% |
+| `js/aurora-ui.js` | 18.5 KB | 19% |
+| `js/aurora-modals.js` | 7.6 KB | 8% |
 | `js/aurora-format.js` | 4.8 KB | 5% |
 | `js/aurora-tables.js` | 3.8 KB | 4% |
 
@@ -1300,10 +1300,10 @@ stylesheet already marks with comments:
 | Section | Compressed cost | Share of the CSS |
 | --- | --- | --- |
 | page breaks, imported Word parts and equations | 3.1 KB | 19% |
-| CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 3.0 KB | 18% |
+| CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.9 KB | 18% |
 | Dialogs (native <dialog>, created and removed on demand) | 1.5 KB | 9% |
 | Revision diff | 1.3 KB | 8% |
-| Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 7% |
+| Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 8% |
 | Editing area | 1.0 KB | 6% |
 
 ### Plugins
@@ -1316,82 +1316,82 @@ does the set over 765 KB minified or 244 KB brotli.
 | --- | --- | --- | --- | --- |
 | `a11y-check/aurora-a11y-check.js` | 18.3 KB | 10.0 KB | 3.8 KB | 3.4 KB |
 | `anchors/aurora-anchors.js` | 8.7 KB | 4.9 KB | 1.8 KB | 1.6 KB |
-| `audio-note/aurora-audio-note.js` | 31.5 KB | 14.7 KB | 5.2 KB | 4.7 KB |
+| `audio-note/aurora-audio-note.js` | 31.5 KB | 14.6 KB | 5.2 KB | 4.6 KB |
 | `blocks/aurora-blocks.js` | 3.9 KB | 1.7 KB | 0.8 KB | 0.7 KB |
 | `callouts/aurora-callouts.js` | 6.2 KB | 3.2 KB | 1.4 KB | 1.2 KB |
-| `cell-style/aurora-cell-style.js` | 6.3 KB | 3.6 KB | 1.3 KB | 1.1 KB |
-| `chart/aurora-chart.js` | 52.7 KB | 24.8 KB | 8.7 KB | 7.9 KB |
+| `cell-style/aurora-cell-style.js` | 6.3 KB | 3.5 KB | 1.3 KB | 1.1 KB |
+| `chart/aurora-chart.js` | 52.7 KB | 24.7 KB | 8.7 KB | 7.8 KB |
 | `checklist/aurora-checklist.js` | 7.6 KB | 3.3 KB | 1.3 KB | 1.1 KB |
 | `citations/aurora-citations.js` | 62.8 KB | 26.4 KB | 8.7 KB | 7.9 KB |
-| `class-menu/aurora-class-menu.js` | 2.3 KB | 1.2 KB | 0.6 KB | 0.5 KB |
+| `class-menu/aurora-class-menu.js` | 2.3 KB | 1.1 KB | 0.6 KB | 0.5 KB |
 | `code-highlight/aurora-code-highlight.js` | 10.4 KB | 5.8 KB | 2.5 KB | 2.1 KB |
 | `code-lang/aurora-code-lang.js` | 5.2 KB | 2.7 KB | 1.1 KB | 1.0 KB |
 | `collab/aurora-collab.js` | 32.7 KB | 14.3 KB | 5.0 KB | 4.5 KB |
 | `collapsible/aurora-collapsible.js` | 5.8 KB | 2.5 KB | 1.1 KB | 1.0 KB |
-| `comments/aurora-comments.js` | 24.4 KB | 12.9 KB | 4.1 KB | 3.7 KB |
+| `comments/aurora-comments.js` | 24.4 KB | 12.8 KB | 4.1 KB | 3.7 KB |
 | `content-index/aurora-content-index.js` | 13.1 KB | 4.7 KB | 1.9 KB | 1.7 KB |
-| `content-links/aurora-content-links.js` | 7.5 KB | 4.1 KB | 1.5 KB | 1.4 KB |
-| `content-meta/aurora-content-meta.js` | 21.8 KB | 10.8 KB | 3.6 KB | 3.2 KB |
+| `content-links/aurora-content-links.js` | 7.5 KB | 4.1 KB | 1.5 KB | 1.3 KB |
+| `content-meta/aurora-content-meta.js` | 21.8 KB | 10.8 KB | 3.6 KB | 3.1 KB |
 | `cross-references/aurora-cross-references.js` | 13.2 KB | 6.3 KB | 2.0 KB | 1.8 KB |
-| `data-table/aurora-data-table.js` | 34.2 KB | 17.7 KB | 5.8 KB | 5.2 KB |
+| `data-table/aurora-data-table.js` | 34.2 KB | 17.5 KB | 5.7 KB | 5.2 KB |
 | `dictation/aurora-dictation.js` | 12.9 KB | 5.8 KB | 2.1 KB | 1.8 KB |
 | `direction/aurora-direction.js` | 4.7 KB | 1.7 KB | 0.8 KB | 0.7 KB |
-| `document-index/aurora-document-index.js` | 13.4 KB | 7.4 KB | 2.7 KB | 2.4 KB |
+| `document-index/aurora-document-index.js` | 13.4 KB | 7.3 KB | 2.6 KB | 2.4 KB |
 | `document-properties/aurora-document-properties.js` | 7.4 KB | 3.7 KB | 1.4 KB | 1.3 KB |
-| `docx/aurora-docx.js` | 64.0 KB | 38.2 KB | 12.4 KB | 11.1 KB |
+| `docx/aurora-docx.js` | 64.0 KB | 38.0 KB | 12.4 KB | 11.1 KB |
 | `ebook-export/aurora-ebook-export.js` | 44.0 KB | 25.2 KB | 8.1 KB | 7.2 KB |
-| `example/aurora-example-full.js` | 7.8 KB | 3.7 KB | 1.6 KB | 1.4 KB |
+| `example/aurora-example-full.js` | 7.8 KB | 3.7 KB | 1.6 KB | 1.3 KB |
 | `footnotes/aurora-footnotes.js` | 26.3 KB | 12.4 KB | 4.2 KB | 3.8 KB |
-| `forms-runtime/aurora-forms-runtime.js` | 22.4 KB | 12.2 KB | 4.3 KB | 3.8 KB |
-| `forms/aurora-forms.js` | 57.6 KB | 32.8 KB | 10.7 KB | 9.5 KB |
+| `forms-runtime/aurora-forms-runtime.js` | 22.4 KB | 12.1 KB | 4.2 KB | 3.8 KB |
+| `forms/aurora-forms.js` | 57.6 KB | 32.7 KB | 10.7 KB | 9.5 KB |
 | `gallery/aurora-gallery.js` | 15.1 KB | 8.2 KB | 2.9 KB | 2.6 KB |
-| `glossary/aurora-glossary.js` | 17.2 KB | 8.0 KB | 2.7 KB | 2.4 KB |
+| `glossary/aurora-glossary.js` | 17.2 KB | 7.9 KB | 2.7 KB | 2.4 KB |
 | `google-fonts/aurora-google-fonts.js` | 11.0 KB | 5.5 KB | 2.3 KB | 2.0 KB |
 | `image-annotate/aurora-image-annotate.js` | 29.3 KB | 15.8 KB | 5.5 KB | 4.9 KB |
 | `limit/aurora-limit.js` | 4.9 KB | 2.1 KB | 1.0 KB | 0.9 KB |
-| `link-check/aurora-link-check.js` | 18.4 KB | 8.1 KB | 3.1 KB | 2.8 KB |
+| `link-check/aurora-link-check.js` | 18.4 KB | 8.0 KB | 3.0 KB | 2.8 KB |
 | `link-suggest/aurora-link-suggest.js` | 6.7 KB | 3.2 KB | 1.4 KB | 1.2 KB |
 | `lorem-ipsum/aurora-lorem-ipsum.js` | 5.0 KB | 2.4 KB | 1.2 KB | 1.1 KB |
-| `map/aurora-map.js` | 20.4 KB | 10.2 KB | 3.9 KB | 3.5 KB |
+| `map/aurora-map.js` | 20.4 KB | 10.2 KB | 3.9 KB | 3.4 KB |
 | `markdown-core/aurora-markdown-core.js` | 21.2 KB | 9.8 KB | 3.8 KB | 3.5 KB |
-| `markdown/aurora-markdown.js` | 30.6 KB | 15.7 KB | 5.7 KB | 5.1 KB |
+| `markdown/aurora-markdown.js` | 30.6 KB | 15.6 KB | 5.7 KB | 5.1 KB |
 | `math/aurora-math.js` | 13.5 KB | 7.1 KB | 2.9 KB | 2.5 KB |
 | `media-files/aurora-media-files.js` | 8.6 KB | 4.6 KB | 1.7 KB | 1.5 KB |
-| `media-library/aurora-media-library.js` | 13.6 KB | 7.0 KB | 2.7 KB | 2.3 KB |
-| `mention/aurora-mention.js` | 7.3 KB | 3.6 KB | 1.6 KB | 1.3 KB |
-| `merge-fields/aurora-merge-fields.js` | 16.8 KB | 7.6 KB | 2.9 KB | 2.5 KB |
-| `office-paste/aurora-office-paste.js` | 31.7 KB | 17.5 KB | 5.9 KB | 5.4 KB |
+| `media-library/aurora-media-library.js` | 13.6 KB | 6.9 KB | 2.6 KB | 2.3 KB |
+| `mention/aurora-mention.js` | 7.3 KB | 3.6 KB | 1.5 KB | 1.3 KB |
+| `merge-fields/aurora-merge-fields.js` | 16.8 KB | 7.6 KB | 2.8 KB | 2.5 KB |
+| `office-paste/aurora-office-paste.js` | 31.7 KB | 17.4 KB | 5.9 KB | 5.4 KB |
 | `offline/aurora-offline.js` | 11.9 KB | 6.4 KB | 2.4 KB | 2.2 KB |
 | `outline/aurora-outline.js` | 3.8 KB | 2.3 KB | 1.0 KB | 0.9 KB |
 | `preview/aurora-preview.js` | 5.3 KB | 3.1 KB | 1.5 KB | 1.2 KB |
 | `print-layout/aurora-print-layout.js` | 17.3 KB | 8.7 KB | 2.9 KB | 2.6 KB |
-| `publish-queue/aurora-publish-queue.js` | 47.7 KB | 23.7 KB | 7.7 KB | 6.8 KB |
-| `qr-code/aurora-qr-code.js` | 41.7 KB | 20.6 KB | 8.1 KB | 7.2 KB |
+| `publish-queue/aurora-publish-queue.js` | 47.7 KB | 23.6 KB | 7.6 KB | 6.8 KB |
+| `qr-code/aurora-qr-code.js` | 41.7 KB | 20.6 KB | 8.0 KB | 7.2 KB |
 | `reading-time/aurora-reading-time.js` | 5.9 KB | 2.8 KB | 1.4 KB | 1.2 KB |
 | `relations/aurora-relations.js` | 11.2 KB | 5.8 KB | 2.1 KB | 1.8 KB |
-| `revisions/aurora-revisions.js` | 30.7 KB | 13.9 KB | 5.1 KB | 4.6 KB |
+| `revisions/aurora-revisions.js` | 30.7 KB | 13.8 KB | 5.1 KB | 4.6 KB |
 | `section-numbers/aurora-section-numbers.js` | 15.4 KB | 6.4 KB | 2.3 KB | 2.1 KB |
 | `seo/aurora-seo.js` | 24.5 KB | 12.3 KB | 4.8 KB | 4.3 KB |
 | `sign-off/aurora-sign-off.js` | 22.8 KB | 11.6 KB | 4.2 KB | 3.8 KB |
-| `sitemap/aurora-sitemap.js` | 10.5 KB | 6.4 KB | 2.5 KB | 2.2 KB |
+| `sitemap/aurora-sitemap.js` | 10.5 KB | 6.3 KB | 2.5 KB | 2.2 KB |
 | `slash/aurora-slash.js` | 11.9 KB | 6.3 KB | 2.5 KB | 2.2 KB |
 | `slug-history/aurora-slug-history.js` | 10.6 KB | 5.4 KB | 2.1 KB | 1.9 KB |
-| `snippets/aurora-snippets.js` | 16.6 KB | 7.9 KB | 3.0 KB | 2.7 KB |
+| `snippets/aurora-snippets.js` | 16.6 KB | 7.8 KB | 3.0 KB | 2.7 KB |
 | `special-chars/aurora-special-chars.js` | 10.3 KB | 6.8 KB | 2.6 KB | 2.3 KB |
 | `spellcheck/aurora-spellcheck.js` | 2.4 KB | 1.1 KB | 0.5 KB | 0.5 KB |
 | `spreadsheet-paste/aurora-spreadsheet-paste.js` | 7.3 KB | 3.5 KB | 1.6 KB | 1.4 KB |
 | `style-check/aurora-style-check.js` | 30.2 KB | 14.9 KB | 5.6 KB | 5.0 KB |
-| `table-of-authorities/aurora-table-of-authorities.js` | 14.5 KB | 7.7 KB | 3.0 KB | 2.7 KB |
-| `table-of-figures/aurora-table-of-figures.js` | 7.8 KB | 3.7 KB | 1.4 KB | 1.2 KB |
+| `table-of-authorities/aurora-table-of-authorities.js` | 14.5 KB | 7.7 KB | 3.0 KB | 2.6 KB |
+| `table-of-figures/aurora-table-of-figures.js` | 7.8 KB | 3.7 KB | 1.4 KB | 1.3 KB |
 | `tabs/aurora-tabs.js` | 4.0 KB | 1.9 KB | 0.9 KB | 0.8 KB |
-| `templates/aurora-templates.js` | 96.8 KB | 51.2 KB | 16.1 KB | 14.1 KB |
-| `text-to-speech/aurora-text-to-speech.js` | 23.2 KB | 9.8 KB | 3.8 KB | 3.4 KB |
+| `templates/aurora-templates.js` | 96.8 KB | 51.1 KB | 16.1 KB | 14.1 KB |
+| `text-to-speech/aurora-text-to-speech.js` | 23.2 KB | 9.7 KB | 3.8 KB | 3.4 KB |
 | `theme-select/aurora-theme-select.js` | 4.7 KB | 2.2 KB | 1.0 KB | 0.9 KB |
-| `timeline/aurora-timeline.js` | 15.8 KB | 8.5 KB | 3.3 KB | 2.9 KB |
+| `timeline/aurora-timeline.js` | 15.8 KB | 8.4 KB | 3.3 KB | 2.9 KB |
 | `toc/aurora-toc.js` | 11.6 KB | 5.7 KB | 2.2 KB | 1.9 KB |
 | `track-changes/aurora-track-changes.js` | 33.8 KB | 14.0 KB | 4.7 KB | 4.2 KB |
-| `translations/aurora-translations.js` | 17.7 KB | 10.0 KB | 3.3 KB | 3.0 KB |
-| `version-compare/aurora-version-compare.js` | 13.9 KB | 6.8 KB | 2.3 KB | 2.1 KB |
+| `translations/aurora-translations.js` | 17.7 KB | 9.9 KB | 3.3 KB | 3.0 KB |
+| `version-compare/aurora-version-compare.js` | 13.9 KB | 6.7 KB | 2.3 KB | 2.1 KB |
 | `watermark/aurora-watermark.js` | 15.3 KB | 8.0 KB | 3.0 KB | 2.7 KB |
 | `workflow/aurora-workflow.js` | 13.8 KB | 7.0 KB | 2.5 KB | 2.2 KB |
 
@@ -1405,8 +1405,8 @@ The plugin set sorted by what it costs to fetch, rather than by source:
 | `docx/aurora-docx.js` | 11.1 KB | 12.4 KB |
 | `forms/aurora-forms.js` | 9.5 KB | 10.7 KB |
 | `citations/aurora-citations.js` | 7.9 KB | 8.7 KB |
-| `chart/aurora-chart.js` | 7.9 KB | 8.7 KB |
-| `ebook-export/aurora-ebook-export.js` | 7.2 KB | 8.1 KB |
+| `chart/aurora-chart.js` | 7.8 KB | 8.7 KB |
+| `qr-code/aurora-qr-code.js` | 7.2 KB | 8.0 KB |
 
 Inside the full bundle a plugin costs something different: `npm run cost -- --plugins` drops one
 already-minified plugin at a time from the full bundle and recompresses (about twenty seconds),
@@ -1420,7 +1420,6 @@ version and commit that produced it, and the tarball it packed.
 
 | Date | Version | Node | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-26 | 1.0.0 | 22.23.5 | 92.9 KB | 89.3 KB | 251.6 KB | 17.2 KB | 194.3 KB | — |
 | 2026-12-26 | 1.0.0 | 22.23.5 | 93.0 KB | 89.3 KB | 252.2 KB | 17.2 KB | 194.6 KB | — |
 | 2026-12-26 | 1.0.0 | 22.23.5 | 93.0 KB | 89.3 KB | 252.4 KB | 17.2 KB | 194.6 KB | — |
 | 2026-12-26 | 1.0.0 | 22.23.5 | 97.7 KB | 93.4 KB | 273.5 KB | 17.4 KB | 207.7 KB | — |
@@ -1428,9 +1427,10 @@ version and commit that produced it, and the tarball it packed.
 | 2026-12-27 | 1.0.0 | 22.23.5 | 97.7 KB | 93.4 KB | 273.4 KB | 17.5 KB | 207.9 KB | — |
 | 2026-12-27 | 1.0.0 | 22.23.5 | 99.0 KB | 94.8 KB | 279.5 KB | 17.8 KB | 214.2 KB | — |
 | 2026-12-27 | 1.0.0 | 22.23.5 | 99.0 KB | 94.8 KB | 279.3 KB | 17.8 KB | 214.2 KB | — |
+| 2026-12-28 | 1.0.0 | 22.23.5 | 98.9 KB | 94.6 KB | 278.9 KB | 17.8 KB | 213.8 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
-taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.25.0 --minify), so a different zlib build
+taken in the recorded environment (Node 22.23.5, zlib 1.3.1-e00f703, linux-x64, esbuild 0.28.2 --minify), so a different zlib build
 asks for a deliberate re-measurement instead of reporting a phantom regression. `build-stamp.json`
 records which sources the distribution was built from, so sizes cannot describe a stale `dist/`.
 <!-- size-report:end -->

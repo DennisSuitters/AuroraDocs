@@ -38,7 +38,6 @@ fs.writeFileSync(config, JSON.stringify({
     noEmit: true,
     skipLibCheck: true,
     types: [],
-    baseUrl: '.',
     paths: {
       'aurora-toasts': [relativeToTest(toastPath('index.d.ts'))],
       'aurora-toasts/toastr': [relativeToTest(toastPath('toastr.d.ts'))]

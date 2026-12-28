@@ -4523,7 +4523,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 305.8,
+        "ceiling": 306.6,
         "floor": 2,
         "history": [
           {
@@ -4968,6 +4968,12 @@
             "ceiling": 305.8,
             "measured": 303.5,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-28",
+            "ceiling": 306.6,
+            "measured": 304.52,
+            "reason": "Terser 5.51.4 changes the full bundle brotli9 output"
           }
         ]
       }

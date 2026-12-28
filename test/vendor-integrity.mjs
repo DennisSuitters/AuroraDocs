@@ -5,10 +5,18 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API as TypeScriptAPI } from 'typescript/sync';
 import { TOASTS_ROOT, toastPath } from '../scripts/toasts-project.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let typeScriptApi = null;
+const typeScriptServer = () => (typeScriptApi ??= new TypeScriptAPI({ cwd: ROOT }));
+const closeTypeScript = () => {
+  if (!typeScriptApi) return;
+  typeScriptApi.close();
+  typeScriptApi = null;
+};
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -19,6 +27,7 @@ const manifest = path.join(ROOT, 'vendor-integrity.json');
 check('the vendor manifest exists', fs.existsSync(manifest), manifest);
 if (!fs.existsSync(manifest)) {
   console.log(ok + '/' + total + ' vendor checks pass');
+  closeTypeScript();
   process.exit(1);
 }
 
@@ -138,8 +147,9 @@ function typeKinds(node, aliases, seen = new Set()) {
   return null;
 }
 
-function parseDeclarations(text) {
-  const source = ts.createSourceFile('decls.d.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+function parseDeclarations(text, fileName) {
+  const retained = typeScriptServer().createSourceFile(fileName, text, { scriptKind: ts.ScriptKind.TS });
+  const source = retained.sourceFile;
   const interfaces = new Map();
   const aliases = new Map();
   const unresolved = [];
@@ -154,13 +164,13 @@ function parseDeclarations(text) {
       if (!member.name || !(ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))) continue;
       const name = member.name.text;
       const label = node.name.text + '.' + name;
-      if (ts.isMethodSignature(member)) {
+      if (ts.isMethodSignatureDeclaration(member)) {
         const params = member.parameters;
         const min = params.filter((p) => !p.questionToken && !p.initializer && !p.dotDotDotToken).length;
         const max = params.some((p) => p.dotDotDotToken) ? Infinity : params.length;
         if (!member.type || params.some((p) => !p.type)) unresolved.push(label + ' has a missing type');
         members.set(name, { kind: 'method', min, max });
-      } else if (ts.isPropertySignature(member)) {
+      } else if (ts.isPropertySignatureDeclaration(member)) {
         const kinds = typeKinds(member.type, aliases);
         if (!kinds) unresolved.push(label + ' has an unresolved or any type');
         members.set(name, { kind: 'property', optional: !!member.questionToken, kinds });
@@ -168,10 +178,11 @@ function parseDeclarations(text) {
     }
     interfaces.set(node.name.text, members);
   });
+  retained.dispose();
   return { interfaces, unresolved };
 }
-const toastDeclsParsed = parseDeclarations(toastDts);
-const toastrDeclsParsed = parseDeclarations(toastrDts);
+const toastDeclsParsed = parseDeclarations(toastDts, 'toast-index.d.ts');
+const toastrDeclsParsed = parseDeclarations(toastrDts, 'toastr.d.ts');
 const declarationKindGaps = [...toastDeclsParsed.unresolved, ...toastrDeclsParsed.unresolved];
 const toastDeclarations = {
   static: toastDeclsParsed.interfaces.get('AuroraToastsStatic') || null,
@@ -218,7 +229,7 @@ const isWindowToastr = (node) => !!node && ts.isPropertyAccessExpression(node) &
   ts.isIdentifier(node.expression) && node.expression.text === 'window' && node.name.text === 'toastr';
 const literalKind = (node) => {
   if (!node) return null;
-  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) {
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertion(node)) {
     return literalKind(node.expression);
   }
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) return 'string';
@@ -257,8 +268,10 @@ const addToastAction = (node, file, uses = toastUses) => {
   }
 };
 const scanToastApis = (file, text, uses = toastUses) => {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true,
-    file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS);
+  const retained = typeScriptServer().createSourceFile(file, text, {
+    scriptKind: file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS
+  });
+  const source = retained.sourceFile;
   const scopes = [new Map()];
   const declare = (name, kind) => scopes[scopes.length - 1].set(name, kind);
   const lookup = (name) => {
@@ -353,10 +366,11 @@ const scanToastApis = (file, text, uses = toastUses) => {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
     if (opensScope) scopes.pop();
   };
   visit(source);
+  retained.dispose();
 };
 for (const { file, text } of scanFiles) scanToastApis(file, text);
 
@@ -503,4 +517,5 @@ check('the toast package declarations cover every toast API AuroraDocs types use
   declarationGaps.length === 0, summarize(declarationGaps));
 
 console.log(ok + '/' + total + ' vendor checks pass');
+closeTypeScript();
 process.exit(ok === total ? 0 : 1);
