@@ -21,16 +21,16 @@ await p.goto(BASE + '/builder.html', { waitUntil: 'load' });
 await p.addScriptTag({ url: BASE + '/dist/auroradocs.min.js' });
 
 for (const mod of manifest.modules) {
-  await p.addScriptTag({ url: BASE + '/plugins/' + mod.file.replace(/\.js$/, '.min.js') });
+  await p.addScriptTag({ url: BASE + '/dist/plugins/' + mod.file.replace(/\.js$/, '.min.js') });
 }
 for (const plugin of manifest.plugins) {
-  await p.addScriptTag({ url: BASE + '/plugins/' + plugin.file.replace(/\.js$/, '.min.js') });
+  await p.addScriptTag({ url: BASE + '/dist/plugins/' + plugin.file.replace(/\.js$/, '.min.js') });
 }
 
 const registered = await p.evaluate((plugins) => plugins.filter((name) => !window.AuroraDocs.getPlugin(name)).map((p) => p), manifest.plugins.map((x) => x.name));
 check('every manifest plugin registers under its name', registered.length === 0, registered.join(', '));
 const missingFiles = manifest.plugins.filter((plugin) =>
-  !fs.existsSync(path.join(ROOT, 'plugins', plugin.file.replace(/\.js$/, '.min.js'))));
+  !fs.existsSync(path.join(ROOT, 'dist', 'plugins', plugin.file.replace(/\.js$/, '.min.js'))));
 check('every manifest plugin has a minified file', missingFiles.length === 0, missingFiles.map((p) => p.file).join(', '));
 
 for (const mod of manifest.modules) {

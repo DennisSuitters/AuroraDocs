@@ -118,7 +118,7 @@ try {
   check('the bundles read only files from the installed package', inputs.size > 0 && outside.length === 0,
     outside.slice(0, 3).join(', '));
   check('a plugin bundle is the installed minified file', [...inputs].some((file) =>
-    file === path.join(installed, 'plugins/footnotes/aurora-footnotes.min.js')), [...inputs].join(', '));
+    file === path.join(installed, 'dist/plugins/footnotes/aurora-footnotes.min.js')), [...inputs].join(', '));
 
   // 5. Every manifest entry must resolve through `exports`, not only the two bundled above.
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));

@@ -19,7 +19,7 @@ const pageFile = path.join(ROOT, '_a11y-live-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>a11y live</title>
 <link rel="stylesheet" href="/css/auroradocs.css"></head><body><div id="host"><p></p></div>
 <script src="/dist/auroradocs.min.js"></script>
-<script src="/plugins/limit/aurora-limit.min.js"></script>
+<script src="/dist/plugins/limit/aurora-limit.min.js"></script>
 <script>
 window.ready = AuroraDocs.create('#host', {
   plugins: ['limit'], iconPath: '/icons/', langPath: '/lang/',

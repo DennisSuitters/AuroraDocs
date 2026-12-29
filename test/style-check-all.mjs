@@ -30,10 +30,10 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>style check all</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host-ste"></div><div id="host-def"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/content-index/aurora-content-index.min.js"></script>' +
-  '<script src="/plugins/style-check/aurora-style-check.min.js"></script>' +
-  '<script src="/plugins/a11y-check/aurora-a11y-check.min.js"></script>' +
-  '<script src="/plugins/link-check/aurora-link-check.min.js"></script>' +
+  '<script src="/dist/plugins/content-index/aurora-content-index.min.js"></script>' +
+  '<script src="/dist/plugins/style-check/aurora-style-check.min.js"></script>' +
+  '<script src="/dist/plugins/a11y-check/aurora-a11y-check.min.js"></script>' +
+  '<script src="/dist/plugins/link-check/aurora-link-check.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host-ste"), { plugins: ["style-check",' +
   ' "a11y-check", "link-check", "content-index"], pluginOptions: { "style-check": {' +
   ' profile: "ste", also: ["a11y-check", "link-check"] } } })' +

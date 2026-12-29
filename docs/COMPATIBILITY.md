@@ -15,7 +15,7 @@ not a guarantee, and there is no formal certification of any browser version.
 | Mobile browsers | No physical device run | Chromium and WebKit viewport tests approximate phones; physical iOS Safari and Android Chrome are listed as a gap in [accessibility testing](A11Y-TESTING.md). |
 
 The shipped JavaScript targets **ES2017**: `test/syntax-floor.mjs` transforms every `dist/` file and
-every plugin (source and minified twin) at ES2017 and at `esnext`, and fails when the two outputs
+every plugin (source and minified file) at ES2017 and at `esnext`, and fails when the two outputs
 differ, which is exactly when a file uses newer syntax. That is a language floor, not a browser
 version: the editor still depends on DOM APIs an older engine may not have, and the table above is
 the only support claim. `package.json` has no `browserslist` and no legacy build, and the checks run
@@ -82,11 +82,12 @@ The optional endpoints are demos with no authentication, authorisation or CSRF p
 | `dist/auroradocs.esm.js` | ES module (`module`, `import`) | Bundlers and modern `<script type="module">`. |
 | `dist/auroradocs.lite.js`, `dist/auroradocs.full.js` | Classic scripts | Lite leaves out table editing and column resizing; full is the core plus every shipped plugin except the `example` API demo. |
 | `dist/*.min.js` and `dist/*.min.css` | Minified, with source maps | Production pages. |
-| `dist/plugins/<name>/` | Mirrored minified plugins, including lazy chunks | Optional plugin scripts when serving `dist/` as a complete build. |
+| `dist/plugins/<name>/` | Mirrored readable and minified scripts, lazy chunks, CSS and content | Runtime assets for each plugin when serving `dist/` as a complete site root. |
+| `dist/icons/`, `dist/lang/` | Final icon set and language files | Default artwork and translations for the core when serving `dist/` as a complete site root. |
 | `css/auroradocs.css` | Readable stylesheet | Editing and debugging; pairs with any bundle. |
 | `server/render.mjs` | ES module | DOM-free `sanitize`, `toText` and `render` for Node, Workers, Deno and Bun. |
 | `adapters/react.js`, `adapters/element.js` | React wrapper, `<aurora-docs>` custom element | Framework use; see [framework integration](FRAMEWORKS.md). |
-| `plugins/<name>/` (plugin, minified twin, demo page and its `content/`), `lang/`, `icons/` | Optional assets | Loaded on demand by the manifest and the relevant plugin. |
+| `plugins/<name>/` (readable source, ES module twin, demo page and its `content/`), `dist/plugins/<name>/` (minified script and runtime assets), `lang/`, `icons/` | Optional assets | Loaded on demand by the manifest and the relevant plugin. |
 
 Server-side rendering means rendering **stored, already-sanitised HTML** with `server/render.mjs`
 and mounting the editor over it in the browser. The editor bundle touches `window` and `document` at

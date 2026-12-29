@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://auroradocs.dev/plugins/manifest.schema.json",
+  "title": "AuroraDocs plugin manifest",
+  "description": "Every file under plugins/, in its own folder, in load order. Checked by test/plugin-manifest.mjs and documented in docs/PLUGINS.md.",
+  "type": "object",
+  "required": ["modules", "plugins"],
+  "additionalProperties": false,
+  "properties": {
+    "//": { "type": "string", "description": "A note for readers of the file." },
+    "aliases": {
+      "type": "object",
+      "description": "Pre-1.0 camelCase plugin names, mapped to the kebab-case names they now use. loadPlugins() resolves an alias before reading the manifest.",
+      "additionalProperties": { "$ref": "#/$defs/name" }
+    },
+    "modules": {
+      "type": "array",
+      "description": "Base files a plugin may depend on. They load before the plugins.",
+      "items": { "$ref": "#/$defs/module" }
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Optional plugins, in load order: a dependency appears before the entry that requires it.",
+      "items": { "$ref": "#/$defs/plugin" }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+      "description": "The plugin name: its folder, its loadPlugins() entry and its pluginOptions key."
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+/aurora-[A-Za-z0-9-]+\\.js$",
+      "description": "The readable source, relative to plugins/: <folder>/aurora-<file>.js."
+    },
+    "module": {
+      "type": "object",
+      "required": ["name", "file", "global", "description", "api"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "file": { "$ref": "#/$defs/file" },
+        "global": { "type": "string", "minLength": 1, "description": "The global the module defines." },
+        "description": { "type": "string", "minLength": 1 },
+        "api": { "type": "string", "minLength": 1, "description": "Heading id in docs/API.md." }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "required": ["name", "file", "requires", "description", "api"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "file": { "$ref": "#/$defs/file" },
+        "requires": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/name" },
+          "description": "Names that must load earlier. Empty when the plugin needs only the core."
+        },
+        "description": { "type": "string", "minLength": 1, "description": "One line for the catalog and the plugin page." },
+        "api": { "type": "string", "minLength": 1, "description": "Heading id in docs/API.md." },
+        "content": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$",
+          "description": "A folder under plugins/ with an index.json the plugin fetches."
+        },
+        "note": { "type": "string", "minLength": 1, "description": "A sentence for the plugin page when the name alone misleads." }
+      }
+    }
+  }
+}

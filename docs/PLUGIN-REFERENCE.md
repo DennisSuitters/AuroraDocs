@@ -341,7 +341,8 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   voice. Pasted HTML has those attributes stripped: only an insertion made by this plugin may claim
   a template identity. The attributes are editor bookkeeping and are removed from the exported
   HTML. The dialog itself is loaded on demand from `plugins/templates/templates-email.js` (or its
-  minified twin, with the build version in the query) the first time it opens through the shared
+  minified copy under `dist/plugins/templates/templates-email.min.js`, with the build version in
+  the query) the first time it opens through the shared
   `AuroraDocs.loadChunk()` loader, so a page that never exports does not download it, a failed load
   can retry, a request that never finishes rejects after 15 seconds and can retry, and a cached old
   chunk is never paired with a new plugin; the full bundle inlines it.
@@ -999,7 +1000,7 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
   still needs its own server endpoint for the `action`.
 
 **Lazy builder chunk.** The builder dialogs and their template and draft code are loaded on demand
-  from `plugins/forms/forms-builder.js` (or its minified twin) the first time the builder opens, so
+  from `plugins/forms/forms-builder.js` (or its minified copy under `dist/plugins/forms/forms-builder.min.js`) the first time the builder opens, so
   a page that only uses quick edits does not download them. The shared `AuroraDocs.loadChunk()`
   loader retries a later open after a failed fetch, rejects after 15 seconds when the request never
   finishes, and removes the failed script tag. The full

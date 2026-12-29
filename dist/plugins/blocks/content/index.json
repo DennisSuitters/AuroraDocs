@@ -1,0 +1,58 @@
+[
+  {
+    "id": "card",
+    "name": "Card",
+    "icon": "card.svg",
+    "file": "card.html",
+    "mode": "locked"
+  },
+  {
+    "id": "footer",
+    "name": "Footer",
+    "icon": "footer.svg",
+    "file": "footer.html",
+    "mode": "locked"
+  },
+  {
+    "id": "author",
+    "name": "Author",
+    "icon": "author.svg",
+    "file": "author.html",
+    "mode": "locked"
+  },
+  {
+    "id": "advert",
+    "name": "Advert area",
+    "icon": "advert.svg",
+    "file": "advert.html",
+    "mode": "locked"
+  },
+  {
+    "id": "slider",
+    "name": "Slider",
+    "icon": "slider.svg",
+    "file": "slider.html",
+    "mode": "locked"
+  },
+  {
+    "id": "breadcrumb",
+    "name": "Breadcrumb",
+    "icon": "breadcrumb.svg",
+    "file": "breadcrumb.html",
+    "mode": "inline"
+  },
+  {
+    "id": "byline",
+    "name": "Author byline",
+    "icon": "byline.svg",
+    "file": "byline.html",
+    "mode": "locked"
+  },
+  {
+    "id": "hero-card",
+    "name": "Hero image card",
+    "icon": "card.svg",
+    "file": "hero-card.html",
+    "mode": "locked"
+  }
+]

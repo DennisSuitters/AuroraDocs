@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT } from './compressed-size.mjs';
-import { pluginFiles } from './plugin-files.mjs';
+import { pluginFiles, pluginChunkFiles, pluginAssetFiles } from './plugin-files.mjs';
 import { TOASTS_ROOT, toastPath } from './toasts-project.mjs';
 
 export const STAMP = 'build-stamp.json';
@@ -33,19 +33,34 @@ function list(dir, re) {
   return fs.readdirSync(root).filter((f) => re.test(f)).sort().map((f) => path.join(root, f));
 }
 
-/** Every input build-core, build-min and build-sanitize read for this distribution. */
+function filesUnder(dir) {
+  const root = path.join(ROOT, dir);
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
+    const abs = path.join(root, entry.name);
+    return entry.isDirectory() ? filesUnder(path.join(dir, entry.name)) : [abs];
+  }).sort();
+}
+
+/** Every input build-core, build-min, build-icons and build-sanitize read for this distribution. */
 export function sourceFingerprint() {
   const toastsJs = toastPath('dist', 'auroratoasts.min.js');
   const toastsCss = toastPath('dist', 'auroratoasts.min.css');
+  const pluginInputs = pluginFiles(ROOT)
+    .concat(pluginChunkFiles(ROOT), pluginAssetFiles(ROOT))
+    .map((f) => path.join(ROOT, 'plugins', f));
   return {
     core: hash(list('js', /\.js$/).concat([toastsJs])),
-    plugins: hash(pluginFiles(ROOT).map((f) => path.join(ROOT, 'plugins', f))),
+    plugins: hash(pluginInputs),
     css: hash([path.join(ROOT, 'css', 'auroradocs.css'), path.join(ROOT, 'css', 'auroratoasts.min.css'), toastsCss]),
+    icons: hash(filesUnder('icons')),
+    lang: hash(filesUnder('lang')),
   };
 }
 
 export function sameFingerprint(a, b) {
-  return !!a && !!b && a.core === b.core && a.plugins === b.plugins && a.css === b.css;
+  return !!a && !!b && a.core === b.core && a.plugins === b.plugins && a.css === b.css
+    && a.icons === b.icons && a.lang === b.lang;
 }
 
 export function writeStamp() {

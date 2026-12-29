@@ -114,10 +114,17 @@ check('the package ships the manifest schema and the plugin skeleton',
   ['plugins/manifest.schema.json', 'plugins/_template/plugin.js'].filter((f) => !files.includes(f)).join(', '));
 const chunkListing = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'plugin-chunks.json'), 'utf8'));
 const chunkFiles = chunkListing
-  .flatMap((chunk) => ['plugins/' + chunk.file, 'plugins/' + chunk.file.replace(/\.js$/, '.min.js')]);
-check('the package ships both lazy plugin chunks and their minified twins',
+  .flatMap((chunk) => ['plugins/' + chunk.file, 'dist/plugins/' + chunk.file.replace(/\.js$/, '.min.js')]);
+check('the package ships both lazy plugin chunks and their minified copies',
   chunkFiles.length === 4 && chunkFiles.every((f) => files.includes(f)),
   chunkFiles.filter((f) => !files.includes(f)).join(', ') || chunkFiles.join(', '));
+const distRuntime = [
+  'dist/plugins/manifest.json', 'dist/plugins/registry.json',
+  'dist/plugins/templates/content/index.json', 'dist/icons/sprite.svg', 'dist/lang/en.json'
+];
+check('the package includes the complete dist runtime',
+  distRuntime.every((f) => files.includes(f)),
+  distRuntime.filter((f) => !files.includes(f)).join(', '));
 check('the package does not contain size tooling',
   !files.some((f) => /^(size-budget|size-baseline|size-history)/.test(f)),
   files.filter((f) => /^(size-budget|size-baseline|size-history)/.test(f)).join(', '));

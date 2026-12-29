@@ -143,7 +143,7 @@ if (!STATIC_ONLY) {
   fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<title>dialog titles</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
     scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-    PAGES.map((name) => '<script src="/plugins/' + name + '/aurora-' + name + '.min.js"></script>').join('') +
+    PAGES.map((name) => '<script src="/dist/plugins/' + name + '/aurora-' + name + '.min.js"></script>').join('') +
     '<script>window.probes = {};' +
     'window.probe = function (name) {' +
     '  if (window.probes[name]) return Promise.resolve(window.probes[name]);' +

@@ -106,14 +106,14 @@ if (!new RegExp('^## ' + version.replace(/\./g, '\\.') + '\\b', 'm').test(change
 
 console.log('\nrebuilding dist/...');
 execFileSync(process.execPath, [path.join(ROOT, 'build-core.js')], { stdio: 'inherit', cwd: ROOT });
+// Generated files carry the version or the manifest: rewrite them before the dist mirror copies
+// them, so the release ships the current registry and export map.
+execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'plugin-exports.mjs')], { stdio: 'inherit', cwd: ROOT });
+execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'plugin-registry.mjs')], { stdio: 'inherit', cwd: ROOT });
 execFileSync(process.execPath, [path.join(ROOT, 'build-min.mjs')], { stdio: 'inherit', cwd: ROOT });
 // The banner and the version string are part of the shipped bytes, so the documented sizes and the
 // baseline have to be regenerated with the version bump.
 execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'size-report.mjs'), '--write'], { stdio: 'inherit', cwd: ROOT });
-// Generated files carry the version or the manifest: rewrite them from the bumped sources instead
-// of shipping the previous release's registry, export map or builder page.
-execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'plugin-exports.mjs')], { stdio: 'inherit', cwd: ROOT });
-execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'plugin-registry.mjs')], { stdio: 'inherit', cwd: ROOT });
 execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-builder.mjs')], { stdio: 'inherit', cwd: ROOT });
 execFileSync(process.execPath, [path.join(ROOT, 'test', 'version.mjs')], { stdio: 'inherit', cwd: ROOT });
 

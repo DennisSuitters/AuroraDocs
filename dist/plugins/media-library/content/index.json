@@ -1,0 +1,28 @@
+[
+  {
+    "id": "teal-box",
+    "name": "Teal shapes",
+    "src": "shape-teal.svg",
+    "alt": "A slate rectangle behind a teal circle and a pale square",
+    "caption": "An abstract placeholder image",
+    "width": 320,
+    "height": 200
+  },
+  {
+    "id": "orange-rings",
+    "name": "Orange rings",
+    "src": "shape-orange.svg",
+    "alt": "Two overlapping orange and violet rings",
+    "width": 320,
+    "height": 200
+  },
+  {
+    "id": "violet-bands",
+    "name": "Violet bands",
+    "src": "shape-violet.svg",
+    "alt": "Three diagonal violet and lilac bands",
+    "caption": "A second placeholder for a wide image",
+    "width": 320,
+    "height": 200
+  }
+]

@@ -21,8 +21,6 @@ const OUTPUTS = [
   { path: 'dist' },
   { path: 'css/auroratoasts.min.css' },
   { path: 'sanitizer/rules.php' },
-  // Only the twins are generated; the readable plugin sources are hand-written.
-  { path: 'plugins', match: /\.min\.js$/ },
 ];
 
 const walk = (dir, files) => {
@@ -64,7 +62,7 @@ const collect = () => {
 
 const committed = collect();
 if (!committed) {
-  console.error('build-freshness: dist/, sanitizer/rules.php and the minified plugin twins must exist to be compared; run `npm run build`');
+  console.error('build-freshness: dist/ and sanitizer/rules.php must exist to be compared; run `npm run build`');
   process.exit(2);
 }
 

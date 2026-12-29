@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Keeps the package's per-plugin export subpaths in step with the manifest.
 //
-// Every entry in plugins/manifest.json gets `./plugins/<name>` pointing at its minified twin, so
-// adding or removing a plugin needs no hand edit of package.json. The keys stay where they are in
-// the exports map (right after `./plugins/*`), so `--check` is stable when nothing changed.
+// Every entry in plugins/manifest.json gets `./plugins/<name>` pointing at its minified file under
+// dist/plugins/, so adding or removing a plugin needs no hand edit of package.json. The keys stay
+// where they are in the exports map (right after `./plugins/*`), so `--check` is stable when nothing
+// changed.
 //
 //   node scripts/plugin-exports.mjs            writes package.json
 //   node scripts/plugin-exports.mjs --check    exits 1 when package.json is out of date
@@ -20,14 +21,14 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'u
 const entries = (manifest.modules || []).concat(manifest.plugins || []);
 
 /**
- * The subpaths each plugin should be importable by: its minified twin as a classic script, and its
+ * The subpaths each plugin should be importable by: its minified file as a classic script, and its
  * ES module twin under `/esm` for an app that imports the core as a module.
  */
 export function pluginExports() {
   const map = {};
   const modules = new Set((manifest.modules || []).map((entry) => entry.name));
   for (const entry of entries) {
-    map['./plugins/' + entry.name] = './plugins/' + entry.file.replace(/\.js$/, '.min.js');
+    map['./plugins/' + entry.name] = './dist/plugins/' + entry.file.replace(/\.js$/, '.min.js');
     // A module (markdown-core) exports its own API; only a plugin has a core import to make, so
     // only a plugin gets the ES module twin.
     if (!modules.has(entry.name)) {
@@ -45,7 +46,7 @@ export function withPluginExports(exportsMap) {
   for (const [key, value] of Object.entries(exportsMap)) {
     // The manifest owns the exact plugin names; every other `./plugins/...` key is a wildcard or
     // a hand-written path and stays as it is.
-    if (key.startsWith('./plugins/') && key.slice('./plugins/'.length) in wanted) continue;
+    if (key in wanted) continue;
     next[key] = value;
     if (key === './plugins/*') {
       Object.assign(next, wanted);

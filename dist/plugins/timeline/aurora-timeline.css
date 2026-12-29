@@ -1,0 +1,78 @@
+/* Timeline content for a published page. The editor carries the same rules scoped to
+   .aurora-editable in dist/auroradocs.css; load this file where saved HTML is shown outside the
+   editor. Colours follow the editor variables when the host page defines them, with readable
+   fallbacks for a plain page. */
+.ad-timeline {
+  list-style: none;
+  margin: 16px 0;
+  padding: 8px;
+  border: 1px solid var(--aurora-border, #d0d5dd);
+  border-radius: var(--aurora-radius, 6px);
+  background-color: var(--aurora-bg, #ffffff);
+  color: var(--aurora-fg, #1d1f23);
+}
+.ad-timeline-heading { list-style: none; margin: 0; padding: 0; display: block; }
+.ad-timeline-title { margin: 0 0 8px; padding: 0 6px; font-size: 18px; }
+.ad-timeline-item {
+  list-style: none;
+  display: block;
+  margin: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--aurora-border, #d0d5dd);
+  border-radius: 4px;
+  background-color: var(--aurora-bg, #ffffff);
+  box-sizing: border-box;
+  break-inside: avoid;
+}
+.ad-timeline-date {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--aurora-accent, #4f46e5);
+}
+.ad-timeline-event-title { margin: 0 0 3px; font-weight: 700; }
+.ad-timeline-link {
+  display: block;
+  color: var(--aurora-accent, #4f46e5);
+  text-decoration: underline;
+}
+.ad-timeline-text { margin: 0 0 3px; }
+.ad-timeline-marker {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background-color: var(--aurora-accent, #4f46e5);
+}
+.ad-timeline-milestone .ad-timeline-item {
+  position: relative;
+  padding-left: 30px;
+  border-left: 3px solid var(--aurora-accent, #4f46e5);
+}
+.ad-timeline-milestone .ad-timeline-marker {
+  position: absolute;
+  left: 12px;
+  top: 15px;
+  margin: 0;
+}
+.ad-timeline-horizontal { display: block; }
+.ad-timeline-horizontal .ad-timeline-heading { display: block; }
+.ad-timeline-horizontal .ad-timeline-item {
+  display: inline-block;
+  width: calc(33.333% - 18px);
+  vertical-align: top;
+}
+@media (max-width: 600px) {
+  .ad-timeline.ad-timeline-horizontal .ad-timeline-item { display: block; width: auto; }
+}
+@media print {
+  .ad-timeline .ad-timeline-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-color: #9ca3af;
+    background-color: #ffffff;
+    color: #111111;
+  }
+  .ad-timeline .ad-timeline-date, .ad-timeline .ad-timeline-link { color: #3730a3; }
+}

@@ -117,7 +117,7 @@ function lastmodDates() {
   const entries = (manifest.modules || []).concat(manifest.plugins || []);
   const pluginFiles = [];
   for (const entry of entries) {
-    const files = ['plugins/' + entry.file, 'plugins/' + entry.file.replace(/\.js$/, '.min.js')];
+    const files = ['plugins/' + entry.file, 'dist/plugins/' + entry.file.replace(/\.js$/, '.min.js')];
     pluginFiles.push(...files);
     add(pluginPage(entry.name), ['plugins/manifest.json'].concat(files));
   }
@@ -179,7 +179,7 @@ function buildInputs() {
       else if (!/^plugins\/[^/]+\/index\.html$/.test(child)) files.push(child);
     }
   };
-  for (const dir of ['docs', 'examples', 'icons', 'plugins', 'scripts']) walk(dir);
+  for (const dir of ['docs', 'examples', 'icons', 'plugins', 'dist/plugins', 'scripts']) walk(dir);
   return files;
 }
 
@@ -807,7 +807,7 @@ const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
 const loadedBy = (entry) => {
   // Pages load the readable file; accept the minified twin too, so a page that switches does not
   // silently lose its place on the plugin page.
-  const names = ['plugins/' + entry.file, 'plugins/' + entry.file.replace(/\.js$/, '.min.js')];
+  const names = ['plugins/' + entry.file, 'dist/plugins/' + entry.file.replace(/\.js$/, '.min.js')];
   return loaderSources
     .filter((source) => names.some((name) => source.html.indexOf(name) >= 0))
     .map((source) => source.target);
@@ -825,7 +825,7 @@ const loaderList = (targets, base = '') => targets.length
 const pluginSourceCell = (e) => '<td><a href="plugins/' + escapeHtml(e.file) + '"><code>' + escapeHtml(e.file.split('/').pop()) + '</code></a></td>';
 const pluginSizeCells = (e) =>
   '<td>' + kb(statSync(join(ROOT, 'plugins', e.file)).size) + '</td>' +
-  '<td>' + kb(statSync(join(ROOT, 'plugins', e.file.replace(/\.js$/, '.min.js'))).size) + '</td>';
+  '<td>' + kb(statSync(join(ROOT, 'dist', 'plugins', e.file.replace(/\.js$/, '.min.js'))).size) + '</td>';
 
 // Base modules and optional plugins are different things to a reader choosing what to load, so the
 // catalog shows them as two tables instead of one undifferentiated list.
@@ -957,7 +957,7 @@ const pluginHead = '<link rel="stylesheet" href="../../dist/auroradocs.min.css">
 for (const e of pluginEntries) {
   const source = join(ROOT, 'plugins', e.file);
   const min = e.file.replace(/\.js$/, '.min.js');
-  const minName = min.split('/').pop();
+  const minRel = 'dist/plugins/' + min;
   const loaded = loadedBy(e);
   // This page lives two folders down, so every link out of it goes back to the root first.
   const deps = (e.requires || []).map((r) => {
@@ -980,10 +980,10 @@ for (const e of pluginEntries) {
   const snippet = ['<script src="dist/auroradocs.min.js"></script>']
     .concat((e.requires || []).map((r) => {
       const dep = pluginEntries.find((p) => p.name === r);
-      return dep ? '<script src="plugins/' + dep.file.replace(/\.js$/, '.min.js') + '"></script>' : '';
+      return dep ? '<script src="dist/plugins/' + dep.file.replace(/\.js$/, '.min.js') + '"></script>' : '';
     }))
     .filter(Boolean)
-    .concat(['<script src="plugins/' + min + '"></script>'])
+    .concat(['<script src="' + minRel + '"></script>'])
     .join('\n');
   // A live editor is the point of the page: the plugin is loaded exactly as the snippet shows below it.
   const demo = pluginDemo(e);
@@ -1002,10 +1002,10 @@ for (const e of pluginEntries) {
     ['<script src="../../dist/auroradocs.min.js"></script>']
       .concat(demo.loadByName ? [] : (e.requires || []).map((r) => {
         const dep = pluginEntries.find((p) => p.name === r);
-        return dep ? '<script src="../' + escapeHtml(dep.file.replace(/\.js$/, '.min.js')) + '"></script>' : '';
+        return dep ? '<script src="../../dist/plugins/' + escapeHtml(dep.file.replace(/\.js$/, '.min.js')) + '"></script>' : '';
       }))
       .filter(Boolean)
-      .concat(demo.loadByName ? [] : ['<script src="' + escapeHtml(minName) + '"></script>'])
+      .concat(demo.loadByName ? [] : ['<script src="../../' + escapeHtml(minRel) + '"></script>'])
       .concat(['<script>' + demoJs(demo, demoOptions) + '</script>'])
       .join('\n');
   const demoBlock = demo.skip
@@ -1031,7 +1031,7 @@ for (const e of pluginEntries) {
     (e.note ? '<p class="plugin-note">' + escapeHtml(e.note) + '</p>' : '') +
     '<div class="table-wrap"><table><tbody>' +
     '<tr><th scope="row">Source</th><td><a href="../../plugins/' + escapeHtml(e.file) + '"><code>plugins/' + escapeHtml(e.file) + '</code></a> · ' + kb(statSync(source).size) + '</td></tr>' +
-    '<tr><th scope="row">Minified</th><td><a href="../../plugins/' + escapeHtml(min) + '"><code>plugins/' + escapeHtml(min) + '</code></a> · ' + kb(statSync(join(ROOT, 'plugins', min)).size) + '</td></tr>' +
+    '<tr><th scope="row">Minified</th><td><a href="../../' + escapeHtml(minRel) + '"><code>' + escapeHtml(minRel) + '</code></a> · ' + kb(statSync(join(ROOT, 'dist', 'plugins', min)).size) + '</td></tr>' +
     contentRow +
     '<tr><th scope="row">Needs</th><td>' + (deps.length ? deps.join(', ') : 'only the core') + '</td></tr>' +
     '<tr><th scope="row">Options</th><td><a href="../../' + apiPage + '#' + escapeHtml(apiAnchor) + '">' +

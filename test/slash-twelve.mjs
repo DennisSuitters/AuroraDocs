@@ -28,7 +28,7 @@ function page(name, plugins) {
     '<title>slash twelve</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
     '<div id="host"></div>' +
     CORE.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-    plugins.map((p) => '<script src="/plugins/' + p + '/aurora-' + p + '.min.js"></script>').join('') +
+    plugins.map((p) => '<script src="/dist/plugins/' + p + '/aurora-' + p + '.min.js"></script>').join('') +
     '<script>AuroraDocs.create(document.getElementById("host"), { plugins: ' +
     JSON.stringify(plugins) + ' }).then(function (ed) { window.ed = ed; });</script></body></html>');
   return '/' + name;

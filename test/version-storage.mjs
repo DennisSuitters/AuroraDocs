@@ -23,7 +23,7 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>version storage</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/version-compare/aurora-version-compare.min.js"></script>' +
+  '<script src="/dist/plugins/version-compare/aurora-version-compare.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host"), { plugins: ["version-compare"] })' +
   '.then(function (ed) { window.ed = ed; });</script></body></html>');
 

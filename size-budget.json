@@ -15564,13 +15564,13 @@
       "files": [
         "dist/auroradocs.min.js",
         "dist/auroradocs.min.css",
-        "plugins/docx/aurora-docx.min.js",
-        "plugins/markdown/aurora-markdown.min.js",
-        "plugins/markdown-core/aurora-markdown-core.min.js",
-        "plugins/snippets/aurora-snippets.min.js",
-        "plugins/templates/aurora-templates.min.js",
-        "plugins/comments/aurora-comments.min.js",
-        "plugins/revisions/aurora-revisions.min.js"
+        "dist/plugins/docx/aurora-docx.min.js",
+        "dist/plugins/markdown/aurora-markdown.min.js",
+        "dist/plugins/markdown-core/aurora-markdown-core.min.js",
+        "dist/plugins/snippets/aurora-snippets.min.js",
+        "dist/plugins/templates/aurora-templates.min.js",
+        "dist/plugins/comments/aurora-comments.min.js",
+        "dist/plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
         "ceiling": 193.7,
@@ -16619,7 +16619,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 78.5,
+          "ceiling": 79.8,
           "floor": 0.5,
           "history": [
             {
@@ -16771,6 +16771,12 @@
               "ceiling": 78.5,
               "measured": 77.65,
               "reason": "README security documentation section"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 79.8,
+              "measured": 78.4,
+              "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
             }
           ]
         }
@@ -18677,7 +18683,7 @@
       },
       "builder.html": {
         "htmlKB": {
-          "ceiling": 34.4,
+          "ceiling": 35.5,
           "floor": 0.2,
           "history": [
             {
@@ -18781,6 +18787,12 @@
               "ceiling": 34.4,
               "measured": 34.03,
               "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 35.5,
+              "measured": 34.4,
+              "reason": "Move minified plugin scripts to dist/plugins"
             }
           ]
         },
@@ -19110,7 +19122,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 353.3,
+          "ceiling": 354.3,
           "floor": 0.5,
           "history": [
             {
@@ -19952,6 +19964,12 @@
               "ceiling": 353.3,
               "measured": 352.72,
               "reason": "the build and tests entry lists the dependency and CI health follow-ups"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 354.3,
+              "measured": 352.9,
+              "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
             }
           ]
         }
@@ -20020,7 +20038,7 @@
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 49,
+          "ceiling": 49.9,
           "floor": 0.5,
           "history": [
             {
@@ -20160,6 +20178,12 @@
               "ceiling": 49,
               "measured": 48.44,
               "reason": "the dependency upgrade checklist, Dependabot secret note and CI health notes in the developer guide"
+            },
+            {
+              "date": "2026-12-28",
+              "ceiling": 49.9,
+              "measured": 48.5,
+              "reason": "Move minified plugin scripts to dist/plugins"
             }
           ]
         }
@@ -20701,7 +20725,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 57,
+        "ceiling": 58,
         "floor": 1.5,
         "history": [
           {
@@ -20817,6 +20841,12 @@
             "ceiling": 57,
             "measured": 54.52,
             "reason": "documentation for the new core and plugin features"
+          },
+          {
+            "date": "2026-12-28",
+            "ceiling": 58,
+            "measured": 55.6,
+            "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
           }
         ]
       }
@@ -21599,12 +21629,12 @@
     "totalBrotliKB": 244
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch. It moved to 17.2 MB and 610 files for the minified plugin mirror in dist/plugins/, and maxPackedRatio tightened to 0.29 to stay within its slack above the measured ratio.",
-    "maxPackedRatio": 0.29,
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch. It moved to 17.2 MB and 610 files for the minified plugin mirror in dist/plugins/, and maxPackedRatio tightened to 0.29 to stay within its slack above the measured ratio. It moved to 19 MB and 880 files for the complete dist runtime mirror of readable plugin scripts, CSS, content, final icons and language files, and maxPackedRatio tightened to 0.27 for the more compressible source copies.",
+    "maxPackedRatio": 0.27,
     "maxRatioSlack": 0.03,
-    "maxUnpackedMB": 17.2,
+    "maxUnpackedMB": 19,
     "maxMapKB": 2850,
-    "maxFiles": 610,
+    "maxFiles": 880,
     "maxSingleFileMB": 2.4
   },
   "history": {

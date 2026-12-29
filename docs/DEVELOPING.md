@@ -7,8 +7,8 @@ rest of the documentation; it is about the repository, not about using the edito
 
 ```bash
 npm install         # dev tools only: esbuild, jsdom, playwright-core, axe-core
-npm run build       # rebuilds dist/, the minified plugin twins, the sanitiser policy, watermark CSS and icons (see [Build](../README.md#build))
-npm run build:check # rebuilds and fails if any committed build output was stale: dist/, plugins/<name>/*.min.js or sanitizer/rules.php
+npm run build       # rebuilds dist/ including the minified plugin scripts, the sanitiser policy, watermark CSS and icons (see [Build](../README.md#build))
+npm run build:check # rebuilds and fails if any committed build output was stale: dist/ or sanitizer/rules.php
 npm run build:twice # builds twice; a difference fails (the byte baseline assumes a reproducible build)
 npm run build:hashes # records dist-hashes.json; the check catches a rebuild on another toolchain
 node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inline.js from icons/*.svg
@@ -221,8 +221,9 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `search.html` | the search index collected while building the other pages |
 | `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
 
-**Plugin folders.** `plugins/<name>/` holds a plugin's source, its minified twin, its generated demo
-page (`index.html`) and any content it reads. One library does not sit in its plugin's folder: the
+**Plugin folders.** `plugins/<name>/` holds a plugin's readable source, its ES module twin, its
+generated demo page (`index.html`) and any content it reads; `build-min` writes its minified script
+under `dist/plugins/`. One library does not sit in its plugin's folder: the
 Blocks picker's source is `plugins/snippets/aurora-snippets.js`, while its blocks are in
 `plugins/blocks/content/`, beside the unrelated `blocks` plugin (Block outlines). The manifest records
 that as `content` on the entry, the plugin page renders it as a **Content** row and a note, and
