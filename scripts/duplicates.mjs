@@ -26,7 +26,7 @@ const json = args.includes('--json');
 
 function files() {
   const list = ['dist/auroradocs.min.js'];
-  for (const f of pluginFiles(ROOT, { minified: true })) list.push('plugins/' + f);
+  for (const f of pluginFiles(ROOT, { minified: true })) list.push('dist/plugins/' + f);
   return list.sort();
 }
 

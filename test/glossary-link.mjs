@@ -22,7 +22,7 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>glossary link</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/glossary/aurora-glossary.min.js"></script>' +
+  '<script src="/dist/plugins/glossary/aurora-glossary.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host"), { plugins: ["glossary"] })' +
   '.then(function (ed) { window.ed = ed; });</script></body></html>');
 

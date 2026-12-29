@@ -21,7 +21,7 @@ fs.writeFileSync(pageFile, [
   '<link rel="stylesheet" href="/dist/auroradocs.min.css"></head><body>',
   '<div id="host" style="width:1280px"></div>',
   '<script src="/dist/auroradocs.min.js"></script>',
-  '<script src="/plugins/track-changes/aurora-track-changes.min.js"></script>',
+  '<script src="/dist/plugins/track-changes/aurora-track-changes.min.js"></script>',
   '</body></html>',
 ].join(''));
 

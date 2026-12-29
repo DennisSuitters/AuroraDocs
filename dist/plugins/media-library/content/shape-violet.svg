@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Abstract violet bands">
+  <rect width="320" height="200" fill="#1e1b4b"/>
+  <path d="M-40 200 L120 0 H190 L30 200 Z" fill="#8b5cf6"/>
+  <path d="M90 200 L250 0 H292 L132 200 Z" fill="#c4b5fd" opacity=".8"/>
+  <path d="M210 200 L320 58 V200 Z" fill="#4c1d95"/>
+</svg>

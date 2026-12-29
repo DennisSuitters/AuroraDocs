@@ -122,10 +122,11 @@ export function artifactSizes() {
 /** Every shipped plugin, with its readable, minified and compressed sizes. */
 export function pluginSizes() {
   const dir = path.join(ROOT, 'plugins');
+  const minDir = path.join(ROOT, 'dist', 'plugins');
   return pluginFiles(ROOT)
     .map((file) => {
       const min = file.replace(/\.js$/, '.min.js');
-      const minBuf = fs.readFileSync(path.join(dir, min));
+      const minBuf = fs.readFileSync(path.join(minDir, min));
       return {
         file,
         min,

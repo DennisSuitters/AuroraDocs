@@ -31,8 +31,8 @@ const pageFile = path.join(ROOT, '_clipboard-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>clipboard</title>
 <link rel="stylesheet" href="/css/auroradocs.css"></head><body><div id="host"><p>Start</p></div>
 <script src="/dist/auroradocs.min.js"></script>
-<script src="/plugins/spreadsheet-paste/aurora-spreadsheet-paste.min.js"></script>
-<script src="/plugins/office-paste/aurora-office-paste.min.js"></script>
+<script src="/dist/plugins/spreadsheet-paste/aurora-spreadsheet-paste.min.js"></script>
+<script src="/dist/plugins/office-paste/aurora-office-paste.min.js"></script>
 <script>window.ready = AuroraDocs.create('#host', { plugins: ['spreadsheet-paste', 'office-paste'],
   iconPath: '/icons/', langPath: '/lang/' }).then(function (ed) { window.ed = ed; });</script>
 </body></html>`);

@@ -150,13 +150,13 @@ one:
 | Before | After |
 | --- | --- |
 | `plugins/aurora-markdown.js` | `plugins/markdown/aurora-markdown.js` |
-| `plugins/aurora-markdown.min.js` | `plugins/markdown/aurora-markdown.min.js` |
+| `plugins/aurora-markdown.min.js` | `dist/plugins/markdown/aurora-markdown.min.js` |
 | `plugin-markdown.html` | `plugins/markdown/index.html` |
 
 Nothing else changed: the file names, the globals, `AuroraDocs.loadPlugins('markdown')` and the plugin
 options are the same. The Blocks picker's library is unchanged at `plugins/blocks/content/`; it was
-never in the picker's own folder. A bundler that imported `auroradocs/plugins/<name>/aurora-<name>.min.js`
-can use the shorter `auroradocs/plugins/<name>` instead — see the [plugin guide](PLUGINS.md).
+never in the picker's own folder. A bundler that imported a plugin file by path can use
+`auroradocs/plugins/<name>` instead — see the [plugin guide](PLUGINS.md).
 
 ## Sanitiser and strings
 

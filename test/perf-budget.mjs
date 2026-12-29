@@ -220,7 +220,7 @@ const measureCreate = (page, options) => page.evaluate(async (opts) => {
 }, options);
 await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const coreCreateMs = await measureCreate(p2, {});
-await p2.addScriptTag({ url: BASE + '/plugins/footnotes/aurora-footnotes.min.js' });
+await p2.addScriptTag({ url: BASE + '/dist/plugins/footnotes/aurora-footnotes.min.js' });
 const onePluginMs = await measureCreate(p2, { plugins: ['footnotes'] });
 await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 check('core-only creation at 4x CPU throttle stays under 220ms', metric('coreCreate-4x', coreCreateMs) <= 220, coreCreateMs + 'ms');

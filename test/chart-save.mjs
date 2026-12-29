@@ -26,7 +26,7 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>chart save</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/chart/aurora-chart.min.js"></script>' +
+  '<script src="/dist/plugins/chart/aurora-chart.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host"), { plugins: ["chart"] })' +
   '.then(function (ed) { window.ed = ed; });</script></body></html>');
 

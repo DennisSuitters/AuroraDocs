@@ -97,7 +97,7 @@ try {
     const path = require('path');
     const req = createRequire(path.join(${JSON.stringify(consumer)}, 'index.js'));
     const targets = ${JSON.stringify(['auroradocs', 'auroradocs/css/auroradocs.css', 'auroradocs/icons/bold.svg',
-      'auroradocs/plugins/footnotes/aurora-footnotes.min.js', 'auroradocs/lang/en.json',
+      'auroradocs/dist/plugins/footnotes/aurora-footnotes.min.js', 'auroradocs/lang/en.json',
       'auroradocs/plugins/blocks/content/index.json', 'auroradocs/plugins/templates/content/index.json',
       'auroradocs/plugins/manifest.schema.json', 'auroradocs/vendor/fm.d.ts', ...pluginSubpaths])};
     const out = {};

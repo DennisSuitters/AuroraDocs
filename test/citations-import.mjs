@@ -24,7 +24,7 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>citations import</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="one"></div><div id="two"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/citations/aurora-citations.min.js"></script>' +
+  '<script src="/dist/plugins/citations/aurora-citations.min.js"></script>' +
   '<script>Promise.all([' +
   'AuroraDocs.create(document.getElementById("one"), { plugins: ["citations"] }),' +
   'AuroraDocs.create(document.getElementById("two"), { plugins: ["citations"],' +

@@ -24,6 +24,13 @@ const fileInfo = (rel) => {
   return { name: rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 };
 
+const minInfo = (rel) => {
+  const abs = join(ROOT, 'dist', 'plugins', rel);
+  if (!existsSync(abs)) return null;
+  const bytes = readFileSync(abs);
+  return { name: 'dist/plugins/' + rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+};
+
 // A content folder is fetched at runtime (the picker's HTML blocks, the template thumbnails), so it
 // belongs in the same integrity list as the code. A file above the limit is a mistake, not a
 // library: every content file is a few kilobytes.
@@ -56,7 +63,7 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []).map((ent
   content: entry.content || null,
   contentFiles: entry.content ? contentFiles(entry.content) : [],
   source: fileInfo(entry.file),
-  min: fileInfo(entry.file.replace(/\.js$/, '.min.js'))
+  min: minInfo(entry.file.replace(/\.js$/, '.min.js'))
 }));
 
 const data = {

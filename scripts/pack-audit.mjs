@@ -148,7 +148,7 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []);
 const pluginFiles = [];
 for (const entry of entries) {
   pluginFiles.push('plugins/' + entry.file);
-  pluginFiles.push('plugins/' + entry.file.replace(/\.js$/, '.min.js'));
+  pluginFiles.push('dist/plugins/' + entry.file.replace(/\.js$/, '.min.js'));
 }
 const missingPlugins = [...new Set(pluginFiles)].filter((file) => !has(file));
 record('every manifest source and minified file is shipped', missingPlugins.length === 0,
@@ -159,7 +159,7 @@ const registryEntries = registry.entries || [];
 const registryFiles = [];
 for (const entry of registryEntries) {
   if (entry.source && entry.source.name) registryFiles.push('plugins/' + entry.source.name);
-  if (entry.min && entry.min.name) registryFiles.push('plugins/' + entry.min.name);
+  if (entry.min && entry.min.name) registryFiles.push(entry.min.name);
   for (const content of entry.contentFiles || []) {
     if (entry.content && content.name) registryFiles.push('plugins/' + entry.content + '/' + content.name);
   }

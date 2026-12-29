@@ -1,0 +1,45 @@
+{
+  "invoice": {
+    "name": "Rechnung",
+    "file": "invoice.de.html"
+  },
+  "letter": {
+    "name": "Brief",
+    "file": "letter.de.html"
+  },
+  "letterhead": {
+    "name": "Brief mit Logo",
+    "file": "letterhead.de.html"
+  },
+  "meeting-notes": {
+    "name": "Besprechungsnotizen",
+    "file": "meeting-notes.de.html"
+  },
+  "product-email": {
+    "name": "Produkt-E-Mail",
+    "subject": "Neu im Sortiment",
+    "preheader": "Jacken, Shirts und mehr."
+  },
+  "newsletter": {
+    "name": "Newsletter",
+    "subject": "Diesen Monat bei Aurora",
+    "preheader": "Was wir gerade lesen."
+  },
+  "product-grid": {
+    "name": "Produktraster",
+    "subject": "Drei Empfehlungen für den Herbst",
+    "preheader": "Neue Artikel, für Sie ausgewählt."
+  },
+  "announcement": {
+    "name": "Ankündigung",
+    "subject": "Am 14. November öffnen die Türen",
+    "preheader": "Ein Abend, drei Räume, Ihr Platz.",
+    "file": "announcement.de.html"
+  },
+  "receipt": {
+    "name": "Beleg",
+    "subject": "Ihr Beleg",
+    "preheader": "Bestellung {{order_number}} · {{total}} {{currency}}",
+    "file": "receipt.de.html"
+  }
+}

@@ -267,12 +267,18 @@ The core is split across many files in `js/` for reading. `npm run build` combin
 | `dist/auroradocs.full.js` | The core plus every plugin from `plugins/manifest.json` except the `example` demo, readable. |
 | `dist/auroradocs.full.min.js` | Its minified twin, with a source map. |
 | `dist/auroradocs.min.css` | `css/auroradocs.css`, minified, with `auroradocs.min.css.map`. |
+| `dist/plugins/` | Readable and minified plugin scripts, lazy chunks, each plugin's CSS and content, the schemas, `manifest.json` and `registry.json`. |
+| `dist/icons/` | The final icon set: per-icon SVGs, `sprite.svg`, `names.json`, `inline.js` and `aliases.json`. |
+| `dist/lang/` | The language files the editor loads from `langPath`. |
 
-Load `auroradocs.min.css` and `auroradocs.min.js`, then any plugins you use from `plugins/<name>/`.
-Plugins are never bundled: they stay separate add-ons, and each plugin keeps its source, its minified
-twin (`aurora-x.js` and `aurora-x.min.js` — load either, not both), its demo page and its content in
-one folder. The same minified plugins, including lazy chunks, are mirrored under `dist/plugins/` so
-`dist/` can be served as a complete build. `plugins/manifest.json` lists every
+Load `auroradocs.min.css` and `auroradocs.min.js`, then any plugins you use from
+`dist/plugins/<name>/` (or the readable source in `plugins/<name>/`). Plugins are never bundled:
+they stay separate add-ons, and `plugins/<name>/` keeps each plugin's readable source, ES module
+twin, demo page and content. `npm run build` writes each plugin's minified script under
+`dist/plugins/` and mirrors its runtime files there: readable and minified scripts, lazy chunks,
+CSS, content, schemas, `manifest.json` and `registry.json`; the final icons are in `dist/icons/`
+and the language files in `dist/lang/`. Serve the contents of `dist/` from the site root to use the
+build on its own. `plugins/manifest.json` lists every
 plugin file, its plugin name and what must load before it. The Blocks picker is the `snippets`
 plugin: its script is `plugins/snippets/aurora-snippets.js` and the block library it reads is
 `plugins/blocks/content/` (`plugins/blocks/aurora-blocks.js` is the separate Block outlines toggle).
@@ -281,14 +287,14 @@ Each plugin also has a page with a live editor in the catalog (`plugins.html`), 
 the folders, the manifest and packaging. `js/aurora-demo.js` is the demo page's own setup, not part
 of the editor, and is not bundled either.
 
-The build steps (`npm run build` runs the first four):
+The build steps (`npm run build` runs the first four plus the plugin ES module and icon generators):
 
 | Step | What it does |
 | --- | --- |
 | `node build-sanitize.js` | Writes the sanitiser policy from `sanitizer/rules.json` into `js/aurora-sanitize.js` and `sanitizer/rules.php`. `--check` verifies they are current. |
 | `node build-watermark-css.mjs` | Writes the watermark rules from `plugins/watermark/aurora-watermark.css` into `css/auroradocs.css` (scoped to `.aurora-editable`) and `js/aurora-extras.js` (print preview and print window). `--check` verifies they are current. |
 | `node build-core.js` | Concatenates the core files into `dist/auroradocs.js`, with the built toast script from `../AuroraToasts/dist/`. It fails if a file in `js/` is neither bundled nor listed as excluded. |
-| `node build-min.mjs` | Minifies into `auroradocs.min.js` and `auroradocs.min.css` (both with source maps), and removes superseded build files. It also writes a minified twin beside every plugin (`plugins/x/aurora-x.js` → `plugins/x/aurora-x.min.js`) and mirrors it under `dist/plugins/`. `--check` compares without writing (CI runs it). |
+| `node build-min.mjs` | Minifies into `auroradocs.min.js` and `auroradocs.min.css` (both with source maps), and removes superseded build files. It writes each plugin's minified script under `dist/plugins/` (`plugins/x/aurora-x.js` → `dist/plugins/x/aurora-x.min.js`), mirrors the readable scripts and plugin runtime assets there, removes old `plugins/**/*.min.js` copies from source folders, and copies `icons/` and `lang/` to `dist/`. `--check` compares without writing (CI runs it). |
 | `node scripts/size-report.mjs` | Not part of `npm run build`: measures every published file and plugin against the budgets and rewrites the documented sizes (`--write`); `--check` is part of `npm run check`. See [Size budgets](docs/DEVELOPING.md#size-budgets). |
 | `node scripts/docs-page-list.mjs` | Rewrites the page lists in this README and in `docs/DEVELOPING.md` from `DOC_PAGES` (`--write`, or `npm run docs:pages`); `--check` is part of `npm run check`. |
 

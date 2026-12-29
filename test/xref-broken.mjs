@@ -25,8 +25,8 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>xref broken</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/cross-references/aurora-cross-references.min.js"></script>' +
-  '<script src="/plugins/link-check/aurora-link-check.min.js"></script>' +
+  '<script src="/dist/plugins/cross-references/aurora-cross-references.min.js"></script>' +
+  '<script src="/dist/plugins/link-check/aurora-link-check.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host"), ' +
   '{ plugins: ["cross-references", "link-check"] })' +
   '.then(function (ed) { window.ed = ed; });</script></body></html>');

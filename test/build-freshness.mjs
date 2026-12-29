@@ -25,7 +25,7 @@ check('a current tree passes', fresh.status === 0, 'exit ' + fresh.status);
 const stale = [
   { rel: 'dist/auroradocs.min.js', text: '\n// deliberately stale\n' },
   { rel: 'sanitizer/rules.php', text: '<?php // deliberately stale\n' },
-  { rel: 'plugins/footnotes/aurora-footnotes.min.js', text: '\n// deliberately stale\n' },
+  { rel: 'dist/plugins/footnotes/aurora-footnotes.min.js', text: '\n// deliberately stale\n' },
 ].map(({ rel, text }) => {
   const file = path.join(ROOT, rel);
   const bytes = fs.readFileSync(file);
@@ -42,7 +42,7 @@ try {
 check('a stale build output fails', detected.status === 1, 'exit ' + detected.status);
 check('the stale dist file is named', /changed: .*dist\/auroradocs\.min\.js/.test(detected.stderr), detected.stderr.split('\n')[0]);
 check('the stale sanitizer file is named', /sanitizer\/rules\.php/.test(detected.stderr));
-check('a stale minified plugin twin is named', /plugins\/footnotes\/aurora-footnotes\.min\.js/.test(detected.stderr), detected.stderr.split('\n')[1]);
+check('a stale minified plugin file is named', /dist\/plugins\/footnotes\/aurora-footnotes\.min\.js/.test(detected.stderr), detected.stderr.split('\n')[1]);
 check('the rebuild leaves the tree current', healed);
 
 console.log(ok + '/' + total + ' build freshness checks pass');

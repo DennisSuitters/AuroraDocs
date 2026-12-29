@@ -29,7 +29,7 @@ const coreSize = measureBuffer(readFileSync(join(ROOT, coreFile)));
 const modules = new Set((manifest.modules || []).map((m) => m.name));
 
 const entries = (manifest.modules || []).concat(manifest.plugins || []).map((e) => {
-  const min = 'plugins/' + e.file.replace(/\.js$/, '.min.js');
+  const min = 'dist/plugins/' + e.file.replace(/\.js$/, '.min.js');
   if (!existsSync(join(ROOT, min))) throw new Error('build-builder: missing ' + min + ' (run npm run build)');
   const buf = readFileSync(join(ROOT, min));
   const size = measureBuffer(buf);

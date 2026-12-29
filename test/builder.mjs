@@ -26,8 +26,8 @@ try {
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));
 const entries = (manifest.modules || []).concat(manifest.plugins || []);
 const coreKB = kb(size('dist/auroradocs.min.js'));
-const markdownKB = kb(size('plugins/markdown/aurora-markdown.min.js'));
-const markdownCoreKB = kb(size('plugins/markdown-core/aurora-markdown-core.min.js'));
+const markdownKB = kb(size('dist/plugins/markdown/aurora-markdown.min.js'));
+const markdownCoreKB = kb(size('dist/plugins/markdown-core/aurora-markdown-core.min.js'));
 const withUnit = (n) => n + ' KB';
 
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--no-sandbox'] });
@@ -62,7 +62,7 @@ try {
   const expectedBrotli = builderData.core.brotli + entry('markdown').brotli + entry('markdown-core').brotli;
   check('the transfer estimate sums the compressed files',
     (await p.textContent('#transfer')).includes(kb(expectedBrotli)), await p.textContent('#transfer'));
-  const bothKB = kb(size('dist/auroradocs.min.js') + size('plugins/markdown/aurora-markdown.min.js') + size('plugins/markdown-core/aurora-markdown-core.min.js'));
+  const bothKB = kb(size('dist/auroradocs.min.js') + size('dist/plugins/markdown/aurora-markdown.min.js') + size('dist/plugins/markdown-core/aurora-markdown-core.min.js'));
   check('the total adds both files', (await p.textContent('#total')) === withUnit(bothKB),
     (await p.textContent('#total')) + ' vs ' + bothKB);
   const code = await p.inputValue('#code');

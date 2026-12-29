@@ -2,13 +2,12 @@
 // Minifies the distribution in dist/ and every plugin:
 //   dist/auroradocs.js              -> dist/auroradocs.min.js  (+ .map)
 //   css/auroradocs.css              -> dist/auroradocs.min.css (+ .map)
-//   plugins/x/aurora-x.js           -> plugins/x/aurora-x.min.js
-//                                  -> dist/plugins/x/aurora-x.min.js (mirror)
+//   plugins/x/aurora-x.js           -> dist/plugins/x/aurora-x.min.js
 //
 // The core ships readable, minified, and as a bundle-free ES module (dist/auroradocs.esm.js,
-// written by build-core.js); plugins stay separate add-ons, each with a minified twin, and the
-// same minified plugin files (including lazy chunks) are mirrored under dist/plugins/ so dist/
-// is a complete built distribution.
+// written by build-core.js); plugins stay separate add-ons, each with a minified twin. The
+// distribution mirrors the minified plugin files (including lazy chunks), each plugin's runtime
+// assets, the final icons/ folder and the lang/ folder under dist/ so dist/ is self-contained.
 //
 // Usage:
 //   node build-core.js && node build-min.mjs           build
@@ -25,7 +24,7 @@ import { build as esbuild } from 'esbuild';
 import { minify } from 'terser';
 import { writeStamp } from './scripts/build-stamp.mjs';
 import { toastPath } from './scripts/toasts-project.mjs';
-import { pluginFiles } from './scripts/plugin-files.mjs';
+import { pluginFiles, pluginAssetFiles, pluginReadableFiles } from './scripts/plugin-files.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -54,14 +53,14 @@ function targets() {
   // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
   // (the plugin template) and the generated demo pages are not part of the runtime files.
   for (const f of pluginFiles(ROOT)) {
-    list.push({ input: 'plugins/' + f, out: 'plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+    list.push({ input: 'plugins/' + f, out: 'dist/plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
   }
   // Lazy chunks are not manifest plugins, but they are shipped code: the minified plugin loads
   // its minified twin when it needs the chunk.
   for (const chunk of CHUNKS) {
     const file = 'plugins/' + chunk.file;
     if (existsSync(join(ROOT, file))) {
-      list.push({ input: file, out: file.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+      list.push({ input: file, out: 'dist/plugins/' + chunk.file.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
     }
   }
   return list;
@@ -123,6 +122,46 @@ if (SIZES) {
 
 function statSize(rel) { return existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel)).length : 0; }
 
+/** Files under a folder, relative to it, with forward slashes. */
+function filesUnder(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const abs = join(dir, entry.name);
+    return entry.isDirectory()
+      ? filesUnder(abs).map((rel) => entry.name + '/' + rel)
+      : [entry.name];
+  }).sort();
+}
+
+/** Minified copies left beside plugin sources by older builds, relative to the project root. */
+function legacyMinFiles() {
+  const out = [];
+  const walk = (dir, base) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const rel = base ? base + '/' + entry.name : entry.name;
+      if (entry.isDirectory()) walk(join(dir, entry.name), rel);
+      else if (/\.min\.js$/.test(entry.name)) out.push('plugins/' + rel);
+    }
+  };
+  walk(PLUGINS, '');
+  return out.sort();
+}
+
+/** Source and dist destination for every runtime file mirrored by the build. */
+function runtimeCopies() {
+  const copies = pluginAssetFiles(ROOT).concat(pluginReadableFiles(ROOT)).map((rel) => ({
+    srcRel: 'plugins/' + rel,
+    destRel: 'dist/plugins/' + rel
+  }));
+  for (const dir of ['icons', 'lang']) {
+    for (const rel of filesUnder(join(ROOT, dir))) {
+      copies.push({ srcRel: dir + '/' + rel, destRel: 'dist/' + dir + '/' + rel });
+    }
+  }
+  return copies.sort((a, b) => (a.destRel < b.destRel ? -1 : a.destRel > b.destRel ? 1 : 0));
+}
+
 const toastCss = toastPath('dist', 'auroratoasts.min.css');
 if (!existsSync(toastCss)) {
   console.error('build-min: missing ' + toastCss + ' (run npm run build in AuroraToasts)');
@@ -158,14 +197,6 @@ if (CHECK) {
         console.error((existsSync(real) ? 'stale' : 'missing') + ': ' + t.out);
         stale++;
       }
-      if (t.out.startsWith('plugins/')) {
-        const mirrorRel = 'dist/' + t.out;
-        const mirror = join(ROOT, mirrorRel);
-        if (!existsSync(mirror) || !readFileSync(mirror).equals(expected)) {
-          console.error((existsSync(mirror) ? 'stale' : 'missing') + ': ' + mirrorRel);
-          stale++;
-        }
-      }
       if (t.map) {
         const map = join(ROOT, t.out + '.map');
         const expectedMap = join(scratch, t.out + '.map');
@@ -174,6 +205,30 @@ if (CHECK) {
           stale++;
         }
       }
+    }
+    const copies = runtimeCopies();
+    const expectedMirror = new Set(copies.map((c) => c.destRel));
+    for (const t of all) if (t.out.startsWith('dist/plugins/')) expectedMirror.add(t.out);
+    for (const copy of copies) {
+      const src = join(ROOT, copy.srcRel);
+      const dest = join(ROOT, copy.destRel);
+      if (!existsSync(dest) || !readFileSync(dest).equals(readFileSync(src))) {
+        console.error((existsSync(dest) ? 'stale' : 'missing') + ': ' + copy.destRel);
+        stale++;
+      }
+    }
+    for (const dir of ['dist/plugins', 'dist/icons', 'dist/lang']) {
+      for (const rel of filesUnder(join(ROOT, dir))) {
+        const destRel = dir + '/' + rel;
+        if (!expectedMirror.has(destRel)) {
+          console.error('unexpected: ' + destRel);
+          stale++;
+        }
+      }
+    }
+    for (const rel of legacyMinFiles()) {
+      console.error('legacy: ' + rel);
+      stale++;
     }
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });
@@ -189,7 +244,11 @@ if (CHECK) {
 // Normal build.
 mkdirSync(DIST, { recursive: true });
 cpSync(toastCss, TOASTS_CSS);
-if (!CSS_ONLY) rmSync(join(DIST, 'plugins'), { recursive: true, force: true });
+if (!CSS_ONLY) {
+  for (const dir of ['plugins', 'icons', 'lang']) {
+    rmSync(join(DIST, dir), { recursive: true, force: true });
+  }
+}
 let jsBytes = 0, cssBytes = 0, pluginCount = 0, pluginBytes = 0;
 for (const t of targets()) {
   const out = await build(t);
@@ -197,20 +256,25 @@ for (const t of targets()) {
   else if (t.input === 'css/auroradocs.css') cssBytes = out.length;
   else if (t.input.startsWith('plugins/')) {
     pluginCount++; pluginBytes += out.length;
-    const mirror = join(ROOT, 'dist', t.out);
-    mkdirSync(dirname(mirror), { recursive: true });
-    writeFileSync(mirror, out);
   }
 }
 
+let assetCount = 0, assetBytes = 0;
 if (!CSS_ONLY) {
-  // A minified twin whose source is gone is stale output, not a plugin.
-  for (const f of pluginFiles(ROOT, { minified: true })) {
-    const source = join(PLUGINS, f.replace(/\.min\.js$/, '.js'));
-    if (!existsSync(source)) {
-      unlinkSync(join(PLUGINS, f));
-      console.log('build-min: removed stale plugins/' + f);
-    }
+  for (const copy of runtimeCopies()) {
+    const src = join(ROOT, copy.srcRel);
+    const dest = join(ROOT, copy.destRel);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(src, dest);
+    assetCount++;
+    assetBytes += readFileSync(src).length;
+  }
+
+  // Older builds wrote minified copies beside the plugin sources; those copies are generated only
+  // under dist/plugins/ now. Remove any old copy so the source folders stay clean.
+  for (const rel of legacyMinFiles()) {
+    unlinkSync(join(ROOT, rel));
+    console.log('build-min: removed legacy ' + rel);
   }
 
   // Files earlier builds produced and this one does not: remove them so dist/ shows exactly
@@ -224,4 +288,5 @@ if (!CSS_ONLY) {
 }
 
 console.log('build-min: js ' + kb(jsBytes) + ', css ' + kb(cssBytes)
-  + ', plugins ' + pluginCount + ' (' + kb(pluginBytes) + ')');
+  + ', plugins ' + pluginCount + ' (' + kb(pluginBytes) + ')'
+  + (CSS_ONLY ? '' : ', runtime ' + assetCount + ' files (' + kb(assetBytes) + ')'));

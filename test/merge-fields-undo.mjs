@@ -23,7 +23,7 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   '<title>merge undo</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="host"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
-  '<script src="/plugins/merge-fields/aurora-merge-fields.min.js"></script>' +
+  '<script src="/dist/plugins/merge-fields/aurora-merge-fields.min.js"></script>' +
   '<script>AuroraDocs.create(document.getElementById("host"), { plugins: ["merge-fields"] })' +
   '.then(function (ed) { window.ed = ed; });</script></body></html>');
 

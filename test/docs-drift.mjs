@@ -341,13 +341,13 @@ const wrongPluginSizes = [];
 for (const m of pluginRows) {
   const compressed = [[m[1].replace(/\.js$/, '.min.js'), m[4], 'gzip'], [m[1].replace(/\.js$/, '.min.js'), m[5], 'brotli']];
   for (const [file, documented] of [[m[1], m[2]], [m[1].replace(/\.js$/, '.min.js'), m[3]]]) {
-    const full = path.join(ROOT, 'plugins', file);
+    const full = path.join(ROOT, file.endsWith('.min.js') ? 'dist/plugins' : 'plugins', file);
     if (!fs.existsSync(full)) { wrongPluginSizes.push(file + ' is documented but not on disk'); continue; }
     const actual = kb(fs.statSync(full).size);
     if (actual !== documented) wrongPluginSizes.push(file + ': says ' + documented + ' KB, is ' + actual + ' KB');
   }
   for (const [file, documented, kind] of compressed) {
-    const actual = kb(measureBuffer(fs.readFileSync(path.join(ROOT, 'plugins', file)))[kind]);
+    const actual = kb(measureBuffer(fs.readFileSync(path.join(ROOT, 'dist', 'plugins', file)))[kind]);
     if (actual !== documented) wrongPluginSizes.push(file + ' ' + kind + ': says ' + documented + ' KB, is ' + actual + ' KB');
   }
 }
