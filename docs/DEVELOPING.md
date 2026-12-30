@@ -8,7 +8,7 @@ rest of the documentation; it is about the repository, not about using the edito
 ```bash
 npm install         # dev tools only: esbuild, jsdom, playwright-core, axe-core
 npm run build       # rebuilds dist/ including the minified plugin scripts, the sanitiser policy, watermark CSS and icons (see [Build](../README.md#build))
-npm run build:check # rebuilds and fails if any committed build output was stale: dist/ or sanitizer/rules.php
+npm run build:check # rebuilds and fails if committed build output or its records are stale: dist/, sanitizer/rules.php, build-stamp.json or dist-hashes.json
 npm run build:twice # builds twice; a difference fails (the byte baseline assumes a reproducible build)
 npm run build:hashes # records dist-hashes.json; the check catches a rebuild on another toolchain
 node scripts/build-icons.mjs # icons/sprite.svg, icons/names.json and icons/inline.js from icons/*.svg
@@ -375,8 +375,10 @@ every page.
 Three guards keep a page budget honest. `scripts/size-report.mjs` refuses to move a ceiling from a
 page older than its source, so run `npm run docs` first. `scripts/dist-hashes.mjs` pins the bytes of
 every generated page, so a renderer change on another machine is an explicit diff; `npm run
-build:hashes` rebuilds and re-records them. `test/site-freshness.mjs` proves that `--check` rebuilds
-a stale page before judging it, and never measures yesterday's HTML as current.
+build:hashes` rebuilds and re-records them. `npm run build:check` compares the committed hashes and
+the source fingerprints in `build-stamp.json` with a fresh build, ignoring generated pages that are
+not in the checkout. `test/site-freshness.mjs` proves that `--check` rebuilds a stale page before
+judging it, and never measures yesterday's HTML as current.
 
 Sizes are measured in the environment recorded in `size-baseline.json` (Node, zlib, platform and
 minifiers), so a different zlib build asks for a re-measure instead of a phantom regression. The

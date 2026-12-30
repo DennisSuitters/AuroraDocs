@@ -11,9 +11,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { PLUGIN_DIR, DIST_PLUGIN_DIR } from './plugin-paths.mjs';
 
 export function pluginFiles(ROOT, { minified = false } = {}) {
-  const dir = path.join(ROOT, minified ? 'dist/plugins' : 'plugins');
+  const dir = path.join(ROOT, minified ? DIST_PLUGIN_DIR : PLUGIN_DIR);
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -40,20 +41,22 @@ export function pluginChunkFiles(ROOT, { minified = false } = {}) {
   if (!fs.existsSync(file)) return [];
   const chunks = JSON.parse(fs.readFileSync(file, 'utf8'));
   const out = [];
+  const base = path.join(ROOT, minified ? DIST_PLUGIN_DIR : PLUGIN_DIR);
   for (const chunk of chunks) {
     const rel = minified ? chunk.file.replace(/\.js$/, '.min.js') : chunk.file;
-    if (fs.existsSync(path.join(ROOT, minified ? 'dist/plugins' : 'plugins', rel))) out.push(rel);
+    if (fs.existsSync(path.join(base, rel))) out.push(rel);
   }
   return out.sort();
 }
 
 /**
- * Runtime assets in plugins/, relative to `plugins/`: CSS, content folders, schemas, manifest and
- * registry. Readable JavaScript and generated demo pages are not runtime assets; the build writes
- * the minified scripts separately. These are the files mirrored into dist/plugins/.
+ * Runtime assets in plugins/, relative to `plugins/`: CSS, content folders, manifest and registry.
+ * Readable JavaScript, JSON Schema files and generated demo pages are not runtime assets; the
+ * schemas document the manifest and no page fetches them. The build writes the minified scripts
+ * separately. These are the files mirrored into dist/plugins/.
  */
 export function pluginAssetFiles(ROOT) {
-  const dir = path.join(ROOT, 'plugins');
+  const dir = path.join(ROOT, PLUGIN_DIR);
   if (!fs.existsSync(dir)) return [];
   const out = [];
   const walk = (current, base) => {
@@ -61,6 +64,7 @@ export function pluginAssetFiles(ROOT) {
       const rel = base ? base + '/' + entry.name : entry.name;
       if (entry.isDirectory()) { walk(path.join(current, entry.name), rel); continue; }
       if (/\.js$/.test(entry.name)) continue;
+      if (/\.schema\.json$/.test(entry.name)) continue;
       if (/^[^/]+\/index\.html$/.test(rel)) continue;
       out.push(rel);
     }

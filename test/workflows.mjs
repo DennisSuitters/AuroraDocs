@@ -253,6 +253,26 @@ const missingPaths = [...namedPaths].filter((rel) => !fs.existsSync(path.join(RO
 check('every script path a workflow runs exists', missingPaths.length === 0,
   missingPaths.join(', ') || namedPaths.size + ' paths');
 
+// The plugin layout guards are only useful when CI runs them. The fast gate checks the minified
+// files, the export map and the registry; the browser suite loads the minified plugins and tests
+// the registry contents.
+const checkScript = packageJson.scripts?.check || '';
+const fastPluginGuards = ['build-min.mjs --check', 'scripts/plugin-exports.mjs --check',
+  'scripts/plugin-registry.mjs --check'];
+const missingFastPluginGuards = fastPluginGuards.filter((command) => !checkScript.includes(command));
+check('the fast gate runs the plugin layout guards', missingFastPluginGuards.length === 0,
+  missingFastPluginGuards.join(', ') || fastPluginGuards.join(', '));
+const suitePluginGuards = ['plugin-min', 'plugin-registry'];
+const missingSuitePluginGuards = suitePluginGuards.filter((name) =>
+  !suiteText.split('\n').some((line) => new RegExp('^\\s*run(?:\\w+)?\\s+' + name + '\\b').test(line)));
+check('the browser suite runs the plugin min and registry checks', missingSuitePluginGuards.length === 0,
+  missingSuitePluginGuards.join(', ') || suitePluginGuards.join(', '));
+const checkJobText = (testsJobs.check?.steps || []).map((step) => step.run || '').join('\n');
+check('CI runs the fast gate and the browser suite on every change',
+  /npm run check/.test(checkJobText) && /npm run build:check/.test(checkJobText)
+    && Boolean(chromiumSuite) && /npm test/.test(chromiumSuite?.run || ''),
+  'check job or Chromium suite');
+
 // A pinned SHA with no version comment cannot be reviewed, and a floating image moves the toolchain
 // under the size checks without a commit to blame.
 const unlabelled = [];

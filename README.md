@@ -261,7 +261,7 @@ The core is split across many files in `js/` for reading. `npm run build` combin
 | `dist/auroradocs.full.js` | The core plus every plugin from `plugins/manifest.json` except the `example` demo, readable. |
 | `dist/auroradocs.full.min.js` | Its minified twin, with a source map. |
 | `dist/auroradocs.min.css` | `css/auroradocs.css`, minified, with `auroradocs.min.css.map`. |
-| `dist/plugins/` | Readable and minified plugin scripts, lazy chunks, each plugin's CSS and content, the schemas, `manifest.json` and `registry.json`. |
+| `dist/plugins/` | Readable and minified plugin scripts, lazy chunks, each plugin's CSS and content, `manifest.json` and `registry.json`. |
 | `dist/icons/` | The final icon set: per-icon SVGs, `sprite.svg`, `names.json`, `inline.js` and `aliases.json`. |
 | `dist/lang/` | The language files the editor loads from `langPath`. |
 
@@ -270,7 +270,8 @@ Load `auroradocs.min.css` and `auroradocs.min.js`, then any plugins you use from
 they stay separate add-ons, and `plugins/<name>/` keeps each plugin's readable source, ES module
 twin, demo page and content. `npm run build` writes each plugin's minified script under
 `dist/plugins/` and mirrors its runtime files there: readable and minified scripts, lazy chunks,
-CSS, content, schemas, `manifest.json` and `registry.json`; the final icons are in `dist/icons/`
+CSS, content, `manifest.json` and `registry.json`; the JSON Schema files stay in `plugins/` because
+no page fetches them. The final icons are in `dist/icons/`
 and the language files in `dist/lang/`. Serve the contents of `dist/` from the site root to use the
 build on its own. `plugins/manifest.json` lists every
 plugin file, its plugin name and what must load before it. The Blocks picker is the `snippets`

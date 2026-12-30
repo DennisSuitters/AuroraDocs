@@ -26,9 +26,10 @@ plugins/<name>/
 ```
 
 `npm run build` writes each plugin's minified script under `dist/plugins/` and mirrors its runtime
-files there: readable and minified scripts, lazy chunks, CSS, `content/` folders, schemas,
-`manifest.json` and `registry.json`. The source folders keep no minified copy. The generated demo
-pages stay out of the mirror. The build also copies the final icon set to
+files there: readable and minified scripts, lazy chunks, CSS, `content/` folders, `manifest.json`
+and `registry.json`. The JSON Schema files stay in `plugins/`; they document the manifest and no page
+fetches them. The source folders keep no minified copy. The generated demo pages stay out of the
+mirror. The build also copies the final icon set to
 `dist/icons/` and the language files to `dist/lang/`, so the contents of `dist/` can be served as a
 complete site root.
 
@@ -290,6 +291,8 @@ has no `window.AuroraDocs` to register on.
 | `test/bundle-esbuild.mjs` | A real esbuild bundle of the installed tarball keeps a bare plugin import, resolves every subpath and exposes the default export. |
 | `test/plugin-lang.mjs` | Every plugin registers an English table and every other locale translates all of its keys, so a new string cannot ship English-only. |
 | `test/plugin-min.mjs` | Every plugin has a smaller minified file under `dist/plugins/` (never beside its source), and the plugin runtime assets, final icons and language files are mirrored in `dist/`. |
-| `test/package-install.mjs` | The tarball installs and every plugin subpath resolves. |
+| `test/plugin-html-paths.mjs` | HTML pages load minified plugin scripts only from `dist/plugins/`, and every referenced file exists. |
+| `test/packed-package.mjs` | The packed tarball serves the core and every plugin export, imports every ES module export, and loads plugins through `dist/plugins/`. |
+| `test/package-install.mjs` | The tarball installs, every plugin subpath resolves, and no minified plugin copy ships under `plugins/`. |
 | `test/pack-budget.mjs` | Demo pages are not in the tarball and the package stays under its size limits. |
 | `test/docs-site.mjs` | Every plugin page renders, is styled and passes axe, its demo mounts a real editor, and the command it names answers a click without a page error. |

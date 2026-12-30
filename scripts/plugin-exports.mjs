@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { minPluginPath, esmPluginPath } from './plugin-paths.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKG = join(ROOT, 'package.json');
@@ -28,11 +29,11 @@ export function pluginExports() {
   const map = {};
   const modules = new Set((manifest.modules || []).map((entry) => entry.name));
   for (const entry of entries) {
-    map['./plugins/' + entry.name] = './dist/plugins/' + entry.file.replace(/\.js$/, '.min.js');
+    map['./plugins/' + entry.name] = './' + minPluginPath(entry.file);
     // A module (markdown-core) exports its own API; only a plugin has a core import to make, so
     // only a plugin gets the ES module twin.
     if (!modules.has(entry.name)) {
-      map['./plugins/' + entry.name + '/esm'] = './plugins/' + entry.file.replace(/\.js$/, '.esm.js');
+      map['./plugins/' + entry.name + '/esm'] = './' + esmPluginPath(entry.file);
     }
   }
   return map;

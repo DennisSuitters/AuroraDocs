@@ -25,10 +25,11 @@ import { minify } from 'terser';
 import { writeStamp } from './scripts/build-stamp.mjs';
 import { toastPath } from './scripts/toasts-project.mjs';
 import { pluginFiles, pluginAssetFiles, pluginReadableFiles } from './scripts/plugin-files.mjs';
+import { PLUGIN_DIR, DIST_PLUGIN_DIR, sourcePluginPath, runtimePluginPath, minPluginPath } from './scripts/plugin-paths.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, 'dist');
-const PLUGINS = join(ROOT, 'plugins');
+const PLUGINS = join(ROOT, PLUGIN_DIR);
 const CORE = join(DIST, 'auroradocs.js');
 const CSS = join(ROOT, 'css', 'auroradocs.css');
 const TOASTS_CSS = join(ROOT, 'css', 'auroratoasts.min.css');
@@ -53,14 +54,14 @@ function targets() {
   // Only shipped plugins are minified: aurora-*.js inside a plugin folder. Files starting with _
   // (the plugin template) and the generated demo pages are not part of the runtime files.
   for (const f of pluginFiles(ROOT)) {
-    list.push({ input: 'plugins/' + f, out: 'dist/plugins/' + f.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+    list.push({ input: sourcePluginPath(f), out: minPluginPath(f), loader: 'js', map: false });
   }
   // Lazy chunks are not manifest plugins, but they are shipped code: the minified plugin loads
   // its minified twin when it needs the chunk.
   for (const chunk of CHUNKS) {
-    const file = 'plugins/' + chunk.file;
+    const file = sourcePluginPath(chunk.file);
     if (existsSync(join(ROOT, file))) {
-      list.push({ input: file, out: 'dist/plugins/' + chunk.file.replace(/\.js$/, '.min.js'), loader: 'js', map: false });
+      list.push({ input: file, out: minPluginPath(chunk.file), loader: 'js', map: false });
     }
   }
   return list;
@@ -109,12 +110,12 @@ async function build(t, cwd = ROOT, outOverride) {
 const kb = n => (n / 1024).toFixed(1) + ' KB';
 
 if (SIZES) {
-  const rows = targets().filter(t => t.input.endsWith('.js') && t.input.startsWith('plugins/'));
+  const rows = targets().filter(t => t.input.endsWith('.js') && t.input.startsWith(PLUGIN_DIR + '/'));
   console.log('| Plugin | Source | Minified |');
   console.log('| --- | --- | --- |');
   for (const t of rows) {
     const min = t.out;
-    console.log('| `' + t.input.replace('plugins/', '') + '` | ' + kb(statSize(t.input)) + ' | '
+    console.log('| `' + t.input.replace(PLUGIN_DIR + '/', '') + '` | ' + kb(statSize(t.input)) + ' | '
       + (existsSync(join(ROOT, min)) ? kb(statSize(min)) : 'not built') + ' |');
   }
   process.exit(0);
@@ -141,7 +142,7 @@ function legacyMinFiles() {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const rel = base ? base + '/' + entry.name : entry.name;
       if (entry.isDirectory()) walk(join(dir, entry.name), rel);
-      else if (/\.min\.js$/.test(entry.name)) out.push('plugins/' + rel);
+      else if (/\.min\.js$/.test(entry.name)) out.push(PLUGIN_DIR + '/' + rel);
     }
   };
   walk(PLUGINS, '');
@@ -151,8 +152,8 @@ function legacyMinFiles() {
 /** Source and dist destination for every runtime file mirrored by the build. */
 function runtimeCopies() {
   const copies = pluginAssetFiles(ROOT).concat(pluginReadableFiles(ROOT)).map((rel) => ({
-    srcRel: 'plugins/' + rel,
-    destRel: 'dist/plugins/' + rel
+    srcRel: sourcePluginPath(rel),
+    destRel: runtimePluginPath(rel)
   }));
   for (const dir of ['icons', 'lang']) {
     for (const rel of filesUnder(join(ROOT, dir))) {
@@ -208,7 +209,7 @@ if (CHECK) {
     }
     const copies = runtimeCopies();
     const expectedMirror = new Set(copies.map((c) => c.destRel));
-    for (const t of all) if (t.out.startsWith('dist/plugins/')) expectedMirror.add(t.out);
+    for (const t of all) if (t.out.startsWith(DIST_PLUGIN_DIR + '/')) expectedMirror.add(t.out);
     for (const copy of copies) {
       const src = join(ROOT, copy.srcRel);
       const dest = join(ROOT, copy.destRel);
@@ -217,7 +218,7 @@ if (CHECK) {
         stale++;
       }
     }
-    for (const dir of ['dist/plugins', 'dist/icons', 'dist/lang']) {
+    for (const dir of [DIST_PLUGIN_DIR, 'dist/icons', 'dist/lang']) {
       for (const rel of filesUnder(join(ROOT, dir))) {
         const destRel = dir + '/' + rel;
         if (!expectedMirror.has(destRel)) {
@@ -254,7 +255,7 @@ for (const t of targets()) {
   const out = await build(t);
   if (t.input === 'dist/auroradocs.js') jsBytes = out.length;
   else if (t.input === 'css/auroradocs.css') cssBytes = out.length;
-  else if (t.input.startsWith('plugins/')) {
+  else if (t.input.startsWith(PLUGIN_DIR + '/')) {
     pluginCount++; pluginBytes += out.length;
   }
 }

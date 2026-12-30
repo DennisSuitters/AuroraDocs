@@ -19040,7 +19040,7 @@
       },
       "migrating.html": {
         "htmlKB": {
-          "ceiling": 19,
+          "ceiling": 19.6,
           "floor": 0.5,
           "history": [
             {
@@ -19084,6 +19084,12 @@
               "ceiling": 19,
               "measured": 18.26,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 19.6,
+              "measured": 19.06,
+              "reason": "the plugin path migration table and mirror notes"
             }
           ]
         }
@@ -19122,7 +19128,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 354.3,
+          "ceiling": 355,
           "floor": 0.5,
           "history": [
             {
@@ -19970,6 +19976,12 @@
               "ceiling": 354.3,
               "measured": 352.9,
               "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 355,
+              "measured": 354.44,
+              "reason": "the plugin layout follow-up changelog entries"
             }
           ]
         }

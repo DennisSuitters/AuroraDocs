@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PLUGIN_DIR, minPluginPath } from './plugin-paths.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'plugins/registry.json');
@@ -18,17 +19,18 @@ const manifest = JSON.parse(readFileSync(join(ROOT, 'plugins/manifest.json'), 'u
 const modules = new Set((manifest.modules || []).map((entry) => entry.name));
 
 const fileInfo = (rel) => {
-  const abs = join(ROOT, 'plugins', rel);
+  const abs = join(ROOT, PLUGIN_DIR, rel);
   if (!existsSync(abs)) return null;
   const bytes = readFileSync(abs);
   return { name: rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 };
 
-const minInfo = (rel) => {
-  const abs = join(ROOT, 'dist', 'plugins', rel);
+const minInfo = (file) => {
+  const rel = minPluginPath(file);
+  const abs = join(ROOT, rel);
   if (!existsSync(abs)) return null;
   const bytes = readFileSync(abs);
-  return { name: 'dist/plugins/' + rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
+  return { name: rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
 };
 
 // A content folder is fetched at runtime (the picker's HTML blocks, the template thumbnails), so it
@@ -36,14 +38,14 @@ const minInfo = (rel) => {
 // library: every content file is a few kilobytes.
 const CONTENT_FILE_LIMIT = 1024 * 1024;
 const contentFiles = (relDir) => {
-  const dir = join(ROOT, 'plugins', relDir);
+  const dir = join(ROOT, PLUGIN_DIR, relDir);
   if (!existsSync(dir)) return [];
   const walk = (sub) => readdirSync(join(dir, sub), { withFileTypes: true }).flatMap((item) => {
     const rel = sub ? sub + '/' + item.name : item.name;
     if (item.isDirectory()) return walk(rel);
     const bytes = readFileSync(join(dir, rel));
     if (bytes.length > CONTENT_FILE_LIMIT) {
-      throw new Error('plugin-registry: plugins/' + relDir + '/' + rel + ' is ' + bytes.length +
+      throw new Error('plugin-registry: ' + PLUGIN_DIR + '/' + relDir + '/' + rel + ' is ' + bytes.length +
         ' B, above the ' + CONTENT_FILE_LIMIT + ' B content-file limit');
     }
     return [{ name: rel, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }];
@@ -63,7 +65,7 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []).map((ent
   content: entry.content || null,
   contentFiles: entry.content ? contentFiles(entry.content) : [],
   source: fileInfo(entry.file),
-  min: minInfo(entry.file.replace(/\.js$/, '.min.js'))
+  min: minInfo(entry.file)
 }));
 
 const data = {

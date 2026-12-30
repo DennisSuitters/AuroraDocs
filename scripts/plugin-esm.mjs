@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pluginFiles } from './plugin-files.mjs';
+import { PLUGIN_DIR, sourcePluginPath, esmPluginPath } from './plugin-paths.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -47,21 +48,21 @@ export function esmTwin(source, name) {
 
 // Only entries in `plugins` register on AuroraDocs. `modules` (markdown-core) is a shared library
 // with its own UMD export, so it has no core import to make and no twin to generate.
-const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', 'manifest.json'), 'utf8'));
-const pluginFilesInManifest = new Set((manifest.plugins || []).map((entry) => 'plugins/' + entry.file));
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, PLUGIN_DIR, 'manifest.json'), 'utf8'));
+const pluginFilesInManifest = new Set((manifest.plugins || []).map((entry) => sourcePluginPath(entry.file)));
 
 const out = [];
 for (const rel of pluginFiles(ROOT)) {
-  const file = 'plugins/' + rel;
+  const file = sourcePluginPath(rel);
   const name = path.basename(rel).replace(/^aurora-/, '').replace(/\.js$/, '');
   if (!pluginFilesInManifest.has(file)) {
-    if (fs.existsSync(path.join(ROOT, file.replace(/\.js$/, '.esm.js')))) {
+    if (fs.existsSync(path.join(ROOT, esmPluginPath(rel)))) {
       console.error('plugin-esm: ' + file + ' is not a plugin in the manifest but has a twin');
       process.exit(1);
     }
     continue;
   }
-  const twinRel = file.replace(/\.js$/, '.esm.js');
+  const twinRel = esmPluginPath(rel);
   const twin = esmTwin(fs.readFileSync(path.join(ROOT, file), 'utf8'), name);
   if (twin.error) {
     console.error('plugin-esm: ' + file + ': ' + twin.error);
@@ -87,7 +88,7 @@ if (CHECK) {
 }
 
 // One twin whose source was deleted is stale output, not a plugin.
-const dir = path.join(ROOT, 'plugins');
+const dir = path.join(ROOT, PLUGIN_DIR);
 for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
   for (const file of fs.readdirSync(path.join(dir, entry.name))) {

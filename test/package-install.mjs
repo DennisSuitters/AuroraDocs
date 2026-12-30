@@ -70,6 +70,9 @@ try {
   const leaked = [...listed].filter((f) => /^(test|\.github|site|node_modules)\//.test(f));
   check('test files, CI config and generated site stay out of the package', leaked.length === 0, leaked.slice(0, 5).join(', '));
 
+  const legacyMin = [...listed].filter((f) => /^plugins\/.+\.min\.js$/.test(f));
+  check('the tarball ships no minified plugin copy under plugins/', legacyMin.length === 0, legacyMin.slice(0, 5).join(', '));
+
   // Both entry points must at least parse as the module system they claim.
   execFileSync(process.execPath, ['--check', path.join(pkgDir, 'dist', 'auroradocs.js')]);
   const esmCopy = path.join(tmp, 'entry.mjs');

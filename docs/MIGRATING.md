@@ -151,7 +151,16 @@ one:
 | --- | --- |
 | `plugins/aurora-markdown.js` | `plugins/markdown/aurora-markdown.js` |
 | `plugins/aurora-markdown.min.js` | `dist/plugins/markdown/aurora-markdown.min.js` |
+| `plugins/markdown/aurora-markdown.min.js` | `dist/plugins/markdown/aurora-markdown.min.js` |
 | `plugin-markdown.html` | `plugins/markdown/index.html` |
+
+The same rule covers a lazy chunk: `plugins/<name>/<chunk>.min.js` is now
+`dist/plugins/<name>/<chunk>.min.js`. No minified copy stays beside its readable source in a plugin
+folder; `plugins/<name>/` keeps the readable script, its ES module twin, CSS, content and demo page.
+Copy runtime files from `dist/`, or import the package subpath, rather than from `plugins/`: only
+`dist/` holds both the readable and the minified scripts, the lazy chunks, the plugin assets,
+`manifest.json` and `registry.json`, so a page whose `loadPlugins()` base is `dist/plugins/` works
+from that folder alone. The JSON Schema files stay in `plugins/` because no page fetches them.
 
 Nothing else changed: the file names, the globals, `AuroraDocs.loadPlugins('markdown')` and the plugin
 options are the same. The Blocks picker's library is unchanged at `plugins/blocks/content/`; it was

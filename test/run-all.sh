@@ -483,6 +483,8 @@ else
 fi
 run forms-endpoint       node forms-endpoint.mjs
 run plugin-min           node plugin-min.mjs
+run plugin-html-paths    node plugin-html-paths.mjs
+run packed-package       node packed-package.mjs
 run builder              node builder.mjs
 run build-builder        node ../scripts/build-builder.mjs --check
 run version              node version.mjs
