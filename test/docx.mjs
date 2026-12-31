@@ -161,6 +161,15 @@ try {
   check('a blocking gate refuses an inaccessible export', a11y.blocked && a11y.allowed === true, JSON.stringify(a11y));
   check('a document with alt text passes the gate', a11y.cleanErrors === 0 && a11y.passed === true, JSON.stringify(a11y));
   check('a file name as alt text is reported as a warning', a11y.filenameWarning === true, JSON.stringify(a11y));
+
+  const nonImage = await p.evaluate(async () => {
+    const ed = window.src;
+    ed.setHTML('<h1>Report</h1><p><img src="/package.json" alt="Not an image"></p>');
+    const buf = await ed.getPlugin('docx').exportBuffer();
+    await window.out.getPlugin('docx').importBuffer(buf);
+    return { images: window.out.editable.querySelectorAll('img').length };
+  });
+  check('a non-image URL is not embedded in the document', nonImage.images === 0, JSON.stringify(nonImage));
   check('no page errors', errs.length === 0, errs.join('; '));
 } finally {
   await b.close();

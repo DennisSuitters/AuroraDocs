@@ -19,6 +19,7 @@
     var doc = document.implementation.createHTMLDocument('');
     var markup = String(html || '');
     if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(doc.body, markup);
+    else if (AuroraDocs && typeof AuroraDocs.html === 'function') doc.body.innerHTML = AuroraDocs.html(markup);
     else doc.body.innerHTML = markup;
     var out = [];
     (function walk(node) {

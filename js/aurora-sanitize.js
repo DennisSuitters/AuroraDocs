@@ -299,7 +299,7 @@
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
-    "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
+    "styleValueDeny": "url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
     "transformPattern": "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
     "youtubeEmbed": "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
     "youtubeAttrs": [
@@ -443,6 +443,9 @@
     el.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     el.setAttribute('allowfullscreen', '');
     el.removeAttribute('srcdoc');
+    // An iframe is an empty frame; any fallback children are untrusted markup that must not
+    // become active if a downstream step unwraps the frame.
+    while (el.firstChild) el.removeChild(el.firstChild);
     return true;
   }
 
@@ -607,6 +610,7 @@
     // The sanitiser also runs on its own (server tests, jsdom), where the helper may not exist.
     var markup = String(html == null ? '' : html);
     if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(tpl, markup);
+    else if (AuroraDocs && typeof AuroraDocs.html === 'function') tpl.innerHTML = AuroraDocs.html(markup);
     else tpl.innerHTML = markup;
     var frag = tpl.content;
     cleanNode(frag, cfg, cfg.tags, 0);

@@ -41,6 +41,7 @@ const probeFile = path.join(ROOT, '_ebook-qa-test.html');
 fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<title>Ebook check</title><link rel="stylesheet" href="/css/auroradocs.css"></head><body>' +
   '<div id="plain"></div><div id="covered"></div><div id="broken"></div>' +
+  '<div id="badcover"></div><div id="badurl"></div>' +
   scripts.map((f) => '<script src="/js/' + f + '"></script>').join('') +
   '<script src="/plugins/ebook-export/aurora-ebook-export.js"></script>' +
   '<script>' +
@@ -50,7 +51,11 @@ fs.writeFileSync(probeFile, '<!doctype html><html lang="en"><head><meta charset=
   'AuroraDocs.create("#covered", { id: "covered", plugins: ["ebook-export"],' +
   ' pluginOptions: { "ebook-export": { title: "Covered book", cover: ' + JSON.stringify(PNG) + ' } } }),' +
   'AuroraDocs.create("#broken", { id: "broken", plugins: ["ebook-export"],' +
-  ' pluginOptions: { "ebook-export": { title: "Broken cover", cover: "https://127.0.0.1:1/none.png" } } })' +
+  ' pluginOptions: { "ebook-export": { title: "Broken cover", cover: "https://127.0.0.1:1/none.png" } } }),' +
+  'AuroraDocs.create("#badcover", { id: "badcover", plugins: ["ebook-export"],' +
+  ' pluginOptions: { "ebook-export": { title: "Bad cover", cover: "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==" } } }),' +
+  'AuroraDocs.create("#badurl", { id: "badurl", plugins: ["ebook-export"],' +
+  ' pluginOptions: { "ebook-export": { title: "Bad cover URL", cover: "/package.json" } } })' +
   ']).then(function (list) { window.eds = list; return true; });' +
   '</script></body></html>');
 
@@ -151,6 +156,11 @@ try {
   check('an unreadable cover does not stop the file', broken.base64.length > 100, String(broken.base64.length));
   const brokenZip = unzip(Buffer.from(broken.base64, 'base64'));
   check('an unreadable cover leaves no cover page', !brokenZip.files.has('OEBPS/cover.xhtml'));
+
+  const badCoverZip = unzip(Buffer.from((await build(3)).base64, 'base64'));
+  check('a non-image data URL cover is refused', !badCoverZip.files.has('OEBPS/cover.xhtml'));
+  const badUrlZip = unzip(Buffer.from((await build(4)).base64, 'base64'));
+  check('a non-image remote cover is refused', !badUrlZip.files.has('OEBPS/cover.xhtml'));
 
   check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
 } finally {

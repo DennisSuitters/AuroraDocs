@@ -126,8 +126,8 @@ try {
   check('the plugin bundle has one copy of the core',
     pluginInputs.filter((f) => /auroradocs\.(esm\.)?js$/.test(f)).length === 1,
     pluginInputs.filter((f) => f.includes('auroradocs')).slice(0, 4).join(', '));
-  check('the plugin bundle follows the twins', ['mention', 'footnotes'].every((n) =>
-    pluginInputs.some((f) => f.endsWith('plugins/' + n + '/aurora-' + n + '.esm.js'))),
+  check('the plugin twins resolve to the classic plugin scripts', ['mention', 'footnotes'].every((n) =>
+    pluginInputs.some((f) => f.endsWith('plugins/' + n + '/aurora-' + n + '.js'))),
     pluginInputs.filter((f) => f.includes('plugins/')).slice(0, 4).join(', '));
 
   // 2c. Lazy chunks in a bundle: explicit URLs load the builder and email dialogs.

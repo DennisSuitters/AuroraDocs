@@ -294,6 +294,7 @@
       ed.root.appendChild(layer);
       var status = document.createElement('div');
       status.className = 'aurora-collab-peers';
+      status.setAttribute('role', 'group');
       status.setAttribute('aria-label', ed.t('collabPeers'));
       ed.root.appendChild(status);
 

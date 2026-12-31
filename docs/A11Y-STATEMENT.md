@@ -21,7 +21,7 @@ this repository.
 | Toolbar and menus | `test/menubar-axe.mjs`, `test/ribbon.mjs`, `test/ribbon-advanced.mjs` | axe-core finds no violations of its WCAG 2.0/2.1/2.2 A and AA rules in the toolbar, menu bar and ribbon variants. |
 | Dialogs | `test/a11y-dialogs.mjs` | Each dialog has a role, an accessible name and focus on open; serious and critical axe violations are absent; Escape closes it and focus returns to the editor. |
 | Editing surface | `test/a11y-blocks.mjs` | The rendered content and its controls pass the WCAG 2.0 A and AA axe rules. |
-| Names and state | `test/a11y-names.mjs` | Every toolbar control has an accessible name, the toolbar and editing area are labelled, and the status slot is a polite live region. |
+| Names and state | `test/a11y-names.mjs` | Every toolbar control has an accessible name, the toolbar and editing area are labelled, the status slot is a polite live region, menu triggers expose `aria-haspopup="menu"`, grouped panels are plain disclosures, and opening or closing a menu updates `aria-expanded`. |
 | Status messages | `test/a11y-live.mjs`, `test/drafts.mjs` | The draft banner is a polite status region, and announcements are made once without stealing focus. |
 | Keyboard operation | `test/cross-browser.mjs`, `test/a11y-dialogs.mjs` | Typing, shortcuts, Tab order, Escape and focus return work in the Chromium, Firefox and WebKit jobs. |
 | Documentation pages | `test/docs-site.mjs` | Every generated page passes an axe scan of its WCAG 2.0/2.1/2.2 A and AA rules, uses a skip link and a `main` landmark, a labelled navigation, table headers with `scope` and print rules; every link and anchor resolves. The shared shell also defines visible focus rings. |
@@ -55,7 +55,8 @@ not proven in use.
   covered; a theme you define with `styles` is yours to check.
 
 - **Plugins you write** are outside this statement. The shipped plugins use the same shared controls
-  that the checks cover, but no per-plugin accessibility audit exists.
+  that the checks cover; their checks cover the forms builder, chart labels and SVG titles, the
+  collaboration peer group and the native-radio tabs, but no per-plugin accessibility audit exists.
 - **Author-created content** can be inaccessible regardless of the editor: images without alt text,
   skipped heading levels and low-contrast text are the author's responsibility. The optional
   accessibility checker plugin flags missing alt text, empty headings and skipped heading levels

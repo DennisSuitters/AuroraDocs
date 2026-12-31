@@ -51,6 +51,13 @@
 
   function make(tag, attrs) { return AuroraContentIndex.make(tag, attrs); }
   function escapeHtml(value) { return AuroraDocs.dialog.escape(value); }
+  function safeUrl(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (!text) return '';
+    var compact = text.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (/^[a-z][a-z0-9+.-]*:/i.test(compact) && !/^https?:/i.test(compact)) return '';
+    return text;
+  }
 
   AuroraDocs.registerPlugin({
     name: 'preview',
@@ -68,7 +75,7 @@
             .replace(/[^a-z0-9-]/gi, '') || 'en';
         }
         var title = cfg.title || t('previewTitle');
-        var base = String(cfg.baseUrl || '').trim();
+        var base = safeUrl(cfg.baseUrl);
         return '<!doctype html><html lang="' + lang + '"><head>'
           + (base ? '<base href="' + escapeHtml(base) + '">' : '')
           + '<meta charset="utf-8">'
@@ -110,10 +117,11 @@
         api.body.appendChild(frame);
         api.foot.appendChild(close);
 
-        if (cfg.previewUrl) {
+        var openUrl = safeUrl(cfg.previewUrl);
+        if (openUrl) {
           var open = AuroraDocs.dialog.button('primary', t('previewOpenTab'));
           open.addEventListener('click', function () {
-            window.open(String(cfg.previewUrl), '_blank', 'noopener');
+            window.open(openUrl, '_blank', 'noopener');
           });
           api.foot.appendChild(open);
         }

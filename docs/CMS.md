@@ -44,7 +44,12 @@ and its metadata together. You do not need to save the data twice.
 
 `examples/cms/server.mjs` is a small Node 22 server with no dependencies. It checks the payload
 against `examples/cms/schema.json`, writes one file per page, rejects a stale save and serves the
-redirect rules.
+redirect rules. It sanitises each stored HTML body with `server/render.mjs`, caps every request body
+at 5 MB (including chunked multipart saves), and resolves site paths against the real site folder
+so a symlink cannot escape it. Stored HTML keeps a bare YouTube embed (the same embed the editor
+allows); other iframes, scripts and event handlers are removed. Content can be lost during a save:
+the renderer sanitiser removes elements such as SVG and any iframe other than that bare YouTube
+embed, and drops unknown tags. Review the stored HTML if the page uses custom markup.
 
 ```bash
 node examples/cms/server.mjs --root ./cms-data --port 8820
@@ -59,9 +64,10 @@ one origin. Open <http://127.0.0.1:8820/examples/cms/save.html>: the page saves 
 back. The page is [`examples/cms/save.html`](../examples/cms/save.html), and `test/cms-save-demo.mjs`
 runs it against a temporary root.
 
-`--site` serves the files in that folder. Dot files and `node_modules` are refused, but every other
-file is readable, so point it at the site folder and not at a home folder. Keep the editor pages
-and their assets there, and keep the data root outside it.
+`--site` serves the files in that folder. Dot files, `node_modules` and symlinks that resolve
+outside the folder are refused, but every other file is readable, so point it at the site folder
+and not at a home folder. Keep the editor pages and their assets there, and keep the data root
+outside it.
 
 It has no accounts or sessions. `--token` puts one shared secret in front of every write; put real
 sign-in and permissions in front of it before you use it.

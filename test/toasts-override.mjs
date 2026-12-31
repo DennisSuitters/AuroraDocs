@@ -43,6 +43,9 @@ function makeTrees() {
   // Both builds import esbuild and terser from node_modules; borrow the workspace copy.
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(docs, 'node_modules'),
     process.platform === 'win32' ? 'junction' : 'dir');
+  fs.writeFileSync(path.join(docs, '.env'), 'AURORA_TEST_SECRET=1\n');
+  fs.writeFileSync(path.join(tmp, 'outside-secret.txt'), 'outside the served tree\n');
+  fs.symlinkSync(path.join(tmp, 'outside-secret.txt'), path.join(docs, 'leak.txt'));
 
   fs.mkdirSync(alternate, { recursive: true });
   fs.cpSync(toastPath('dist'), path.join(alternate, 'dist'), { recursive: true });
@@ -212,7 +215,10 @@ async function main() {
   const node = await withServer(process.execPath, nodeServe, nodeBase, {}, async (server) => ({
     target: await server.get(nodeBase + target),
     redirect: await server.get(nodeBase + '/AuroraToasts', { redirect: 'manual' }),
-    missing: await server.get(nodeBase + '/AuroraToasts/missing.css')
+    missing: await server.get(nodeBase + '/AuroraToasts/missing.css'),
+    dotfile: await server.get(nodeBase + '/.env'),
+    modules: await server.get(nodeBase + '/node_modules/axe-core/package.json'),
+    symlink: await server.get(nodeBase + '/leak.txt')
   }));
   check('the Node dev server serves /AuroraToasts/ from AURORA_TOASTS',
     node.target.status === 200 && /text\/css/.test(node.target.type) && node.target.body.includes(CSS_CLASS),
@@ -222,6 +228,9 @@ async function main() {
     'status ' + node.redirect.status + ' location ' + node.redirect.location);
   check('the Node dev server returns 404 for a missing toast file', node.missing.status === 404,
     'status ' + node.missing.status);
+  check('the Node dev server refuses dot files, node_modules and symlinks outside the root',
+    node.dotfile.status === 404 && node.modules.status === 404 && node.symlink.status === 404,
+    [node.dotfile.status, node.modules.status, node.symlink.status].join(', '));
   const nodeInvalid = await withServer(process.execPath, nodeServe, nodeBase,
     { env: { ...env(), AURORA_TOASTS: missing } },
     async (server) => server.get(nodeBase + target, { redirect: 'manual' }))
@@ -237,7 +246,10 @@ async function main() {
     const php = await withServer('php', phpArgs, phpBase, {}, async (server) => ({
       target: await server.get(phpBase + target),
       redirect: await server.get(phpBase + '/AuroraToasts', { redirect: 'manual' }),
-      missing: await server.get(phpBase + '/AuroraToasts/missing.css')
+      missing: await server.get(phpBase + '/AuroraToasts/missing.css'),
+      dotfile: await server.get(phpBase + '/.env'),
+      modules: await server.get(phpBase + '/node_modules/axe-core/package.json'),
+      symlink: await server.get(phpBase + '/leak.txt')
     }));
     check('the PHP dev server serves /AuroraToasts/ from AURORA_TOASTS',
       php.target.status === 200 && /text\/css/.test(php.target.type) && php.target.body.includes(CSS_CLASS),
@@ -247,6 +259,9 @@ async function main() {
       'status ' + php.redirect.status + ' location ' + php.redirect.location);
     check('the PHP dev server returns 404 for a missing toast file', php.missing.status === 404,
       'status ' + php.missing.status);
+    check('the PHP dev server refuses dot files, node_modules and symlinks outside the root',
+      php.dotfile.status === 404 && php.modules.status === 404 && php.symlink.status === 404,
+      [php.dotfile.status, php.modules.status, php.symlink.status].join(', '));
     const phpInvalid = await withServer('php', phpArgs, phpBase,
       { env: { ...env(), AURORA_TOASTS: missing } },
       async (server) => server.get(phpBase + target, { redirect: 'manual' }))

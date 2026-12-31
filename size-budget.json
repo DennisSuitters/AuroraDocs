@@ -4523,7 +4523,7 @@
         ]
       },
       "brotli9": {
-        "ceiling": 306.6,
+        "ceiling": 307.5,
         "floor": 2,
         "history": [
           {
@@ -4974,6 +4974,12 @@
             "ceiling": 306.6,
             "measured": 304.52,
             "reason": "Terser 5.51.4 changes the full bundle brotli9 output"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 307.5,
+            "measured": 304.65,
+            "reason": "forms-runtime attributes(form) keeps dir=auto in the full bundle"
           }
         ]
       }
@@ -5580,7 +5586,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 208.3,
+        "ceiling": 208.8,
         "floor": 1,
         "history": [
           {
@@ -5995,6 +6001,12 @@
             "ceiling": 208.3,
             "measured": 207.04,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 208.8,
+            "measured": 207.32,
+            "reason": "Security hardening: Trusted Types and print page fixes"
           }
         ]
       },
@@ -6388,7 +6400,7 @@
         ]
       },
       "raw": {
-        "ceiling": 768,
+        "ceiling": 769.8,
         "floor": 2,
         "history": [
           {
@@ -7013,11 +7025,23 @@
             "ceiling": 768,
             "measured": 765.03,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 768.5,
+            "measured": 766.03,
+            "reason": "Security hardening: Trusted Types and print page fixes"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 769.8,
+            "measured": 767.14,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 184.2,
+        "ceiling": 184.9,
         "floor": 1,
         "history": [
           {
@@ -7420,6 +7444,12 @@
             "ceiling": 184.2,
             "measured": 182.81,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 184.9,
+            "measured": 183.35,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       }
@@ -7427,7 +7457,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 208.3,
+        "ceiling": 208.8,
         "floor": 1,
         "history": [
           {
@@ -7836,6 +7866,12 @@
             "ceiling": 208.3,
             "measured": 207.03,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 208.8,
+            "measured": 207.31,
+            "reason": "Security hardening: Trusted Types and print page fixes"
           }
         ]
       },
@@ -8247,7 +8283,7 @@
         ]
       },
       "raw": {
-        "ceiling": 768,
+        "ceiling": 769.5,
         "floor": 2,
         "history": [
           {
@@ -8890,11 +8926,17 @@
             "ceiling": 768,
             "measured": 764.98,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 769.5,
+            "measured": 767.08,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 184.2,
+        "ceiling": 184.9,
         "floor": 1,
         "history": [
           {
@@ -9297,6 +9339,12 @@
             "ceiling": 184.2,
             "measured": 182.81,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 184.9,
+            "measured": 183.36,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       }
@@ -9304,7 +9352,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 199.3,
+        "ceiling": 199.8,
         "floor": 1,
         "history": [
           {
@@ -9719,11 +9767,17 @@
             "ceiling": 199.3,
             "measured": 198.03,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 199.8,
+            "measured": 198.32,
+            "reason": "Security hardening: Trusted Types and print page fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 161.2,
+        "ceiling": 161.9,
         "floor": 1,
         "history": [
           {
@@ -10120,11 +10174,17 @@
             "ceiling": 161.2,
             "measured": 159.76,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 161.9,
+            "measured": 160.36,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 730.7,
+        "ceiling": 732.4,
         "floor": 2,
         "history": [
           {
@@ -10773,11 +10833,23 @@
             "ceiling": 730.7,
             "measured": 727.72,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 731.2,
+            "measured": 728.72,
+            "reason": "Security hardening: Trusted Types and print page fixes"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 732.4,
+            "measured": 729.83,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 176.4,
+        "ceiling": 177.1,
         "floor": 1,
         "history": [
           {
@@ -11192,6 +11264,12 @@
             "ceiling": 176.4,
             "measured": 175.1,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 177.1,
+            "measured": 175.64,
+            "reason": "Shared image-fetch helper in the core for the security checks"
           }
         ]
       }
@@ -11199,7 +11277,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 600.6,
+        "ceiling": 601.8,
         "floor": 2,
         "history": [
           {
@@ -11806,11 +11884,17 @@
             "ceiling": 600.6,
             "measured": 598.3,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 601.8,
+            "measured": 599.31,
+            "reason": "Security hardening: sanitiser, plugin image and URL checks"
           }
         ]
       },
       "brotli": {
-        "ceiling": 454.9,
+        "ceiling": 455.8,
         "floor": 2,
         "history": [
           {
@@ -12417,11 +12501,17 @@
             "ceiling": 454.9,
             "measured": 452.63,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 455.8,
+            "measured": 453.32,
+            "reason": "Security hardening: sanitiser, plugin image and URL checks"
           }
         ]
       },
       "raw": {
-        "ceiling": 2326.2,
+        "ceiling": 2328.8,
         "floor": 4,
         "history": [
           {
@@ -13262,11 +13352,17 @@
             "ceiling": 2326.2,
             "measured": 2321.19,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 2328.8,
+            "measured": 2324.48,
+            "reason": "Security hardening: sanitiser, plugin image and URL checks"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 502.9,
+        "ceiling": 503.8,
         "floor": 2,
         "history": [
           {
@@ -13849,6 +13945,12 @@
             "ceiling": 502.9,
             "measured": 500.64,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 503.8,
+            "measured": 501.43,
+            "reason": "Security hardening: sanitiser, plugin image and URL checks"
           }
         ]
       }
@@ -16619,7 +16721,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 79.8,
+          "ceiling": 80.5,
           "floor": 0.5,
           "history": [
             {
@@ -16777,13 +16879,19 @@
               "ceiling": 79.8,
               "measured": 78.4,
               "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 80.5,
+              "measured": 79.4,
+              "reason": "README and size report describe the thin plugin ES module entries"
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 153.6,
+          "ceiling": 154.5,
           "floor": 0.5,
           "history": [
             {
@@ -17181,6 +17289,12 @@
               "ceiling": 153.6,
               "measured": 152.11,
               "reason": "documentation for the new core and plugin features"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 154.5,
+              "measured": 153.52,
+              "reason": "core helpers and forms runtime attributes in the API reference"
             }
           ]
         }
@@ -18015,7 +18129,7 @@
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 24,
+          "ceiling": 24.3,
           "floor": 0.5,
           "history": [
             {
@@ -18071,6 +18185,12 @@
               "ceiling": 24,
               "measured": 23.25,
               "reason": "the self-hosted chunk recipe"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 24.3,
+              "measured": 23.58,
+              "reason": "Document the server sanitizer allowYouTube option"
             }
           ]
         }
@@ -18403,7 +18523,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 23.7,
+          "ceiling": 24,
           "floor": 0.3,
           "history": [
             {
@@ -18471,6 +18591,12 @@
               "ceiling": 23.7,
               "measured": 22.43,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 24,
+              "measured": 23.4,
+              "reason": "browser-only note for core and plugin ES module entries in compatibility"
             }
           ]
         }
@@ -18651,7 +18777,7 @@
       },
       "a11y-statement.html": {
         "htmlKB": {
-          "ceiling": 14.9,
+          "ceiling": 15,
           "floor": 0.3,
           "history": [
             {
@@ -18677,6 +18803,12 @@
               "ceiling": 14.9,
               "measured": 14.44,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 15,
+              "measured": 14.64,
+              "reason": "popup ARIA state and plugin checks in the accessibility statement"
             }
           ]
         }
@@ -19040,7 +19172,7 @@
       },
       "migrating.html": {
         "htmlKB": {
-          "ceiling": 19.6,
+          "ceiling": 19.9,
           "floor": 0.5,
           "history": [
             {
@@ -19090,6 +19222,12 @@
               "ceiling": 19.6,
               "measured": 19.06,
               "reason": "the plugin path migration table and mirror notes"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 19.9,
+              "measured": 19.22,
+              "reason": "Document the server sanitizer allowYouTube option"
             }
           ]
         }
@@ -19128,7 +19266,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 355,
+          "ceiling": 356,
           "floor": 0.5,
           "history": [
             {
@@ -19982,13 +20120,19 @@
               "ceiling": 355,
               "measured": 354.44,
               "reason": "the plugin layout follow-up changelog entries"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 356,
+              "measured": 355.19,
+              "reason": "footprint and accessibility follow-up entry"
             }
           ]
         }
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 19.4,
+          "ceiling": 21.8,
           "floor": 0.5,
           "history": [
             {
@@ -20044,6 +20188,18 @@
               "ceiling": 19.4,
               "measured": 17.87,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 21.2,
+              "measured": 20.42,
+              "reason": "Security notes document the reviewed fixes"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 21.8,
+              "measured": 21.03,
+              "reason": "Security notes record the reviewed fixes and their tests"
             }
           ]
         }
@@ -20372,7 +20528,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 229.4,
+          "ceiling": 231.4,
           "floor": 0.5,
           "history": [
             {
@@ -20698,6 +20854,18 @@
               "ceiling": 229.4,
               "measured": 228.56,
               "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 230.5,
+              "measured": 229.27,
+              "reason": "forms attributes, collaboration group, chart title and tabs notes"
+            },
+            {
+              "date": "2026-12-30",
+              "ceiling": 231.4,
+              "measured": 230.59,
+              "reason": "Document security behavior for plugin fetches and URL checks"
             }
           ]
         }
@@ -20737,7 +20905,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 58,
+        "ceiling": 59,
         "floor": 1.5,
         "history": [
           {
@@ -20859,13 +21027,19 @@
             "ceiling": 58,
             "measured": 55.6,
             "reason": "complete dist runtime mirror adds plugin assets, final icons and language files"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 59,
+            "measured": 56.82,
+            "reason": "browser-only note for ES module entries in README"
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 101,
+        "ceiling": 102,
         "floor": 1.5,
         "history": [
           {
@@ -21209,6 +21383,12 @@
             "ceiling": 101,
             "measured": 98.49,
             "reason": "documentation for the new core and plugin features"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 102,
+            "measured": 99.73,
+            "reason": "the core helper reference and forms-runtime attributes documentation"
           }
         ]
       }
@@ -21337,7 +21517,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 176.7,
+        "ceiling": 177.6,
         "floor": 1.5,
         "history": [
           {
@@ -21627,6 +21807,12 @@
             "ceiling": 176.7,
             "measured": 174.23,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-30",
+            "ceiling": 177.6,
+            "measured": 175.9,
+            "reason": "Document security behavior for plugin fetches and URL checks"
           }
         ]
       }
@@ -21641,8 +21827,8 @@
     "totalBrotliKB": 244
   },
   "pack": {
-    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch. It moved to 17.2 MB and 610 files for the minified plugin mirror in dist/plugins/, and maxPackedRatio tightened to 0.29 to stay within its slack above the measured ratio. It moved to 19 MB and 880 files for the complete dist runtime mirror of readable plugin scripts, CSS, content, final icons and language files, and maxPackedRatio tightened to 0.27 for the more compressible source copies.",
-    "maxPackedRatio": 0.27,
+    "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch. It moved to 17.2 MB and 610 files for the minified plugin mirror in dist/plugins/, and maxPackedRatio tightened to 0.29 to stay within its slack above the measured ratio. It moved to 19 MB and 880 files for the complete dist runtime mirror of readable plugin scripts, CSS, content, final icons and language files, and maxPackedRatio tightened to 0.27 for the more compressible source copies. It moved to 0.28 when plugin ES module twins became thin wrappers: removing the duplicated plugin bodies lowered the unpacked size more than the compressed size, so the measured ratio rose to 0.271 while total packed bytes fell.",
+    "maxPackedRatio": 0.28,
     "maxRatioSlack": 0.03,
     "maxUnpackedMB": 19,
     "maxMapKB": 2850,
@@ -21691,7 +21877,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 89.2,
+    "maxKB": 90.5,
     "history": [
       {
         "date": "2026-12-08",
@@ -21812,6 +21998,12 @@
         "maxKB": 89.2,
         "measured": 88.18,
         "reason": "Follow-up batch: full plugin API declarations and contract types"
+      },
+      {
+        "date": "2026-12-30",
+        "maxKB": 90.5,
+        "measured": 89.58,
+        "reason": "TypeScript declarations for the standalone AuroraFormsRuntime global and attributes(form)"
       }
     ]
   },

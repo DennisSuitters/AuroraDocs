@@ -17,6 +17,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { SECURITY_HEADERS, SITE_CSP } from '../../scripts/security-headers.mjs';
+import { sanitize } from '../../server/render.mjs';
 
 const MAX_BODY = 5 * 1024 * 1024, MAX_HTML = 2000000;
 // Published site pages can carry inline scripts and styles and https assets (SITE_CSP). Plugins,
@@ -148,20 +149,27 @@ async function serveSite(req, res, site, pathname) {
   }
   if (!decoded.length) decoded = ['index.html'];
   if (pathname.endsWith('/')) decoded.push('index.html');
-  const base = path.resolve(site);
+  let base;
+  try { base = await fs.realpath(path.resolve(site)); }
+  catch (e) { return send(res, 404, { ok: false, error: 'not found' }); }
   const file = path.join(base, ...decoded);
   if (file !== base && !file.startsWith(base + path.sep)) {
     return send(res, 403, { ok: false, error: 'outside the site folder' });
   }
+  let real = file;
   let body;
   try {
-    const stat = await fs.stat(file);
+    real = await fs.realpath(file);
+    if (real !== base && !real.startsWith(base + path.sep)) {
+      return send(res, 403, { ok: false, error: 'outside the site folder' });
+    }
+    const stat = await fs.stat(real);
     if (!stat.isFile()) throw Object.assign(new Error('not a file'), { code: 'ENOENT' });
-    body = await fs.readFile(file);
+    body = await fs.readFile(real);
   } catch (e) {
     return send(res, 404, { ok: false, error: 'not found' });
   }
-  const extension = path.extname(file).toLowerCase();
+  const extension = path.extname(real).toLowerCase();
   res.writeHead(200, {
     'content-type': MIME[extension] || 'application/octet-stream',
     'content-length': body.length,
@@ -172,21 +180,25 @@ async function serveSite(req, res, site, pathname) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-function readBody(req) {
+function readRaw(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0, tooLarge = false;
     req.on('data', (chunk) => {
       size += chunk.length;
       // Keep reading (without storing) so the 413 can still reach the client.
-      if (size > MAX_BODY) { tooLarge = true; chunks.length = 0; return; }
+      if (size > limit) { tooLarge = true; chunks.length = 0; return; }
       if (!tooLarge) chunks.push(chunk);
     });
     req.on('end', () => tooLarge
       ? reject(Object.assign(new Error('body is too large'), { tooLarge: true }))
-      : resolve(Buffer.concat(chunks).toString('utf8')));
+      : resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+function readBody(req) {
+  return readRaw(req, MAX_BODY).then((raw) => raw.toString('utf8'));
 }
 
 /** Reads a JSON request body, or sends a 400/413 and resolves null. */
@@ -208,13 +220,13 @@ async function writeJson(file, value) {
   await fs.writeFile(tmp, JSON.stringify(value, null, 2) + '\n');
   await fs.rename(tmp, file);
 }
-/** The editor's default save posts multipart/form-data; Node parses it through Request. */
-function readForm(req) {
+/** The editor's default save posts multipart/form-data; cap the raw body before parsing it. */
+async function readForm(req) {
+  const raw = await readRaw(req, MAX_BODY);
   const request = new Request('http://localhost' + req.url, {
     method: 'POST',
     headers: req.headers,
-    body: req,
-    duplex: 'half'
+    body: raw
   });
   return request.formData();
 }
@@ -310,7 +322,9 @@ function checkWrite(req, res, stored, updatedAt) {
 }
 
 async function writePage(res, dir, id, html, data) {
-  const next = { id, html, data, updatedAt: new Date().toISOString() };
+  // Store sanitised HTML so a direct POST/PUT cannot persist active markup. Keep the same bare
+  // YouTube embed the editor accepts, so saving from the editor does not remove its video.
+  const next = { id, html: sanitize(html, { allowYouTube: true }), data, updatedAt: new Date().toISOString() };
   await writeStored(dir, id, next);
   res.setHeader('ETag', etagOf(next));
   return send(res, 200, { ok: true, page: { id, updatedAt: next.updatedAt } });
@@ -514,7 +528,11 @@ async function handle(req, res, dir, token, root, site) {
     }
     let form;
     try { form = await readForm(req); }
-    catch (e) { return send(res, 400, { ok: false, error: 'body must be multipart/form-data' }); }
+    catch (e) {
+      return send(res, e.tooLarge ? 413 : 400, {
+        ok: false, error: e.tooLarge ? 'body is larger than 5 MB' : 'body must be multipart/form-data'
+      });
+    }
     const html = form.get('content');
     if (typeof html !== 'string') return send(res, 400, { ok: false, error: 'content field is required' });
     let stored;

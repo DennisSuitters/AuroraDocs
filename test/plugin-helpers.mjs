@@ -137,6 +137,25 @@ check('the dialog kit exposes escape() on top of escapeText',
   /AuroraDocs\.dialog\s*=\s*\{/.test(modals) && /\bescape:\s*escape\b/.test(modals)
   && /AuroraDocs\.escapeText\s*\(/.test(modals));
 
+// The non-splitting range probe and normalized form attributes are shared core/runtime helpers,
+// not copies inside plugins.
+const format = fs.readFileSync(path.join(ROOT, 'js', 'aurora-format.js'), 'utf8');
+check('the core defines and exports AuroraDocs.textNodesProbe',
+  /function textNodesProbe\s*\(\s*range\s*\)/.test(format)
+  && /AuroraDocs\.textNodesProbe\s*=\s*textNodesProbe\s*;/.test(format));
+check('track-changes uses the shared range probe',
+  /AuroraDocs\.textNodesProbe\s*\(/.test(sources.get('track-changes/aurora-track-changes.js') || ''));
+const probeCopies = [];
+for (const [file, source] of sources) {
+  if (/NodeFilter\.SHOW_TEXT/.test(source) && /intersectsNode/.test(source)) probeCopies.push(file);
+}
+check('no shipped plugin keeps its own non-splitting range probe', probeCopies.length === 0, probeCopies.join('; '));
+const formsRuntime = fs.readFileSync(path.join(ROOT, 'plugins', 'forms-runtime', 'aurora-forms-runtime.js'), 'utf8');
+check('forms-runtime exports attributes(form)',
+  /function attributes\s*\(\s*form\s*\)/.test(formsRuntime) && /\battributes:\s*attributes\b/.test(formsRuntime));
+check('forms reads form attributes through forms-runtime',
+  /window\.AuroraFormsRuntime\.attributes\s*\(/.test(sources.get('forms/aurora-forms.js') || ''));
+
 // Broad source scan: no plugin should carry the old inline escape map or replace-chain pattern.
 const inlineEscape = [];
 for (const [file, source] of sources) {

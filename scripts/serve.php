@@ -22,6 +22,19 @@ if (str_contains($pathname, "\0")) {
     http_response_code(400);
     exit;
 }
+// Dot files, node_modules and backslash paths are never static project content.
+foreach (explode('/', $pathname) as $segment) {
+    if ($segment === '') {
+        continue;
+    }
+    if (str_starts_with($segment, '.') || $segment === 'node_modules' || str_contains($segment, '\\')) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        aurora_security_headers('txt');
+        echo "Not found\n";
+        exit;
+    }
+}
 
 $types = [
     'html' => 'text/html; charset=utf-8',

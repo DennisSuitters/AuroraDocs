@@ -1510,7 +1510,7 @@
       // they are the page's fields, not part of the document being edited.
       var kept = (this._keptFields || []).filter(function (el) { return el.parentNode === self.container; });
       kept.forEach(function (el) { self.container.removeChild(el); });
-      this.container.innerHTML = html;
+      AuroraDocs.setHTML(this.container, html);
       kept.forEach(function (el) { self.container.appendChild(el); });
       this.container.classList.remove('aurora-host');
       // Leave the profile with the restored document, so mounting it again reads the same language
@@ -4168,6 +4168,28 @@
     return global.fetch(url, opts).then(function (response) {
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
+    });
+  };
+
+  /**
+   * One image read without cookies: resolves { bytes, mime }, or null when the image is over
+   * `maxBytes`. A failed request, a non-image response or an empty image rejects.
+   */
+  AuroraDocs.fetchImage = function (url, opts) {
+    var o = opts || {};
+    var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
+    return global.fetch(url, { credentials: 'omit' }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!(o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/).test(mime)) throw new Error('unsupported image type');
+      var length = Number(response.headers.get('content-length'));
+      if (max > 0 && Number.isFinite(length) && length > max) return null;
+      return response.arrayBuffer().then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (!bytes.length) throw new Error('empty image');
+        if (max > 0 && bytes.length > max) return null;
+        return { bytes: bytes, mime: mime };
+      });
     });
   };
 

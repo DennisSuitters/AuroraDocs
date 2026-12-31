@@ -124,9 +124,10 @@ import { sanitize, render, toText } from 'auroradocs/server/render.mjs';
 ```
 
 `render()` returns `{ html, issues }`: the wrapped markup and what the sanitiser dropped. It reads
-the same rules as `sanitizer/rules.json` (minus `iframe`, which it removes) and
-`test/server-render.mjs` keeps the two in step. Use it for RSS, email or a server-rendered page; the
-browser keeps using `AuroraDocs.sanitize()`.
+the same rules as `sanitizer/rules.json` and removes iframes by default. Pass
+`{ allowYouTube: true }` to `sanitize()` when storing editor HTML to keep only a bare YouTube embed
+with fixed attributes and no children; `test/server-render.mjs` keeps the policies in step. Use it
+for RSS, email or a server-rendered page; the browser keeps using `AuroraDocs.sanitize()`.
 
 ## Web component
 
@@ -156,7 +157,8 @@ one:
 
 The same rule covers a lazy chunk: `plugins/<name>/<chunk>.min.js` is now
 `dist/plugins/<name>/<chunk>.min.js`. No minified copy stays beside its readable source in a plugin
-folder; `plugins/<name>/` keeps the readable script, its ES module twin, CSS, content and demo page.
+folder; `plugins/<name>/` keeps the readable script, its browser ES module entry, CSS, content and
+demo page.
 Copy runtime files from `dist/`, or import the package subpath, rather than from `plugins/`: only
 `dist/` holds both the readable and the minified scripts, the lazy chunks, the plugin assets,
 `manifest.json` and `registry.json`, so a page whose `loadPlugins()` base is `dist/plugins/` works

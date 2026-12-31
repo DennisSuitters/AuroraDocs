@@ -9,6 +9,7 @@ isolated instances, and a plugin API. Built up in these areas:
 
 
 ### Follow-up batch
+- Footprint and accessibility follow-up: plugin ES module twins are thin generated entries that import the core module and the classic script (the lazy-chunk `forms` and `templates` plugins keep their body inline for `import.meta.url`), and the shared `AuroraDocs.textNodesProbe()` and `AuroraFormsRuntime.attributes(form)` helpers replace plugin copies. Toolbar popup triggers declare `aria-haspopup="menu"` or `"dialog"` while grouped panels omit it, the command palette keeps `aria-expanded` in step with its results, the collaboration peer strip is a labelled group, chart SVG output carries a title, and docs, plugin docs, types and checks follow.
 - Minified plugin scripts move from each `plugins/<name>/` source folder to `dist/plugins/<name>/`. The source folders keep the readable scripts, ES module twins, CSS, content, schemas and demo pages, and `require('auroradocs/plugins/<name>')` resolves to `dist/plugins/<name>/aurora-<name>.min.js`. `build-min.mjs` removes old minified copies from the source folders, shares the layout through `scripts/plugin-paths.mjs`, and mirrors only files pages load: the JSON Schema files stay in `plugins/` instead of `dist/plugins/`.
 - Follow-up guards for the plugin layout: `scripts/build-freshness.mjs` also compares the source fingerprints in `build-stamp.json` and the file hashes in `dist-hashes.json`; `test/packed-package.mjs` packs, unpacks and runs the core and every exported plugin in a browser; `test/plugin-html-paths.mjs` rejects minified plugin script paths outside `dist/plugins/` in HTML pages; and `test/workflows.mjs` keeps the plugin checks wired into the fast gate and the browser suite.
 - Find and replace expands capture references (`$1`, `$&`, `$<name>`) in regex replacements, refuses complex nested-quantifier patterns and stops slow regex runs at a step budget, reports when results stop at 10,000 matches, and uses Unicode word boundaries for whole-word search. Typing runs (smart typography and autolink) form one undo step. Letter and word spacing follow an exact selection, sentence and title case continue across bold, italic and link boundaries, smart quotes and casing follow the editor `lang` (English, German, French, with locale-aware Unicode casing), and new checks cover each case.
@@ -1771,8 +1772,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (114.5 KB
-  gzip against 119.9 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (353.5 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (114.8 KB
+  gzip against 120.2 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (354.1 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

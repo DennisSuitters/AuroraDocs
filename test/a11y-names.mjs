@@ -56,6 +56,77 @@ try {
   check('the editing area is labelled for screen readers', !!names.editableLabel, String(names.editableLabel));
   check('the status slot is a polite live region', names.statusRole === 'polite', String(names.statusRole));
 
+  // Popup triggers announce what they open: a menu for menus, a dialog for dialogs, and no popup
+  // role for a grouped panel, which is a plain disclosure.
+  const popupRoles = await p.evaluate(() => {
+    const menu = document.querySelector('.aurora-toolbar [data-cmd="blockType"]');
+    const group = document.querySelector('.aurora-toolbar [data-cmd="foreColor"]');
+    return {
+      menu: menu && menu.getAttribute('aria-haspopup'),
+      group: group && group.getAttribute('aria-haspopup'),
+      expanded: menu && menu.getAttribute('aria-expanded')
+    };
+  });
+  check('menu triggers name a menu popup and group panels are plain disclosures',
+    popupRoles.menu === 'menu' && popupRoles.group === null && popupRoles.expanded === 'false',
+    JSON.stringify(popupRoles));
+  await p.locator('.aurora-toolbar [data-cmd="blockType"]').click();
+  await p.waitForSelector('.aurora-popover[role="menu"]', { timeout: 2000 });
+  const openMenu = await p.evaluate(() => {
+    const trigger = document.querySelector('.aurora-toolbar [data-cmd="blockType"]');
+    const panel = document.querySelector('.aurora-popover');
+    return {
+      expanded: trigger && trigger.getAttribute('aria-expanded'),
+      role: panel && panel.getAttribute('role')
+    };
+  });
+  check('a menu updates aria-expanded and exposes role menu',
+    openMenu.expanded === 'true' && openMenu.role === 'menu', JSON.stringify(openMenu));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  const closedMenu = await p.evaluate(() => document.querySelector('.aurora-toolbar [data-cmd="blockType"]').getAttribute('aria-expanded'));
+  check('closing a menu resets aria-expanded', closedMenu === 'false', closedMenu);
+
+  // The command palette reports its listbox popup and collapses when no row remains.
+  await p.evaluate(() => window.auroraEditors.top.openCommandPalette());
+  await p.waitForSelector('.aurora-command-search', { timeout: 2000 });
+  const paletteOpen = await p.evaluate(() => {
+    const input = document.querySelector('.aurora-command-search');
+    const empty = document.querySelector('.aurora-command-empty');
+    const list = document.querySelector('.aurora-command-list');
+    return {
+      role: input && input.getAttribute('role'),
+      haspopup: input && input.getAttribute('aria-haspopup'),
+      expanded: input && input.getAttribute('aria-expanded'),
+      emptyRole: empty && empty.getAttribute('role'),
+      emptyHidden: empty && empty.hidden,
+      listHidden: list && list.hidden
+    };
+  });
+  check('the command palette exposes a listbox popup and its result state',
+    paletteOpen.role === 'combobox' && paletteOpen.haspopup === 'listbox'
+      && paletteOpen.expanded === 'true' && paletteOpen.emptyRole === 'status'
+      && paletteOpen.emptyHidden === true && paletteOpen.listHidden === false,
+    JSON.stringify(paletteOpen));
+  await p.locator('.aurora-command-search').fill('zzzzzzzzzzzzzzzz');
+  await p.waitForTimeout(100);
+  const paletteEmpty = await p.evaluate(() => {
+    const input = document.querySelector('.aurora-command-search');
+    const empty = document.querySelector('.aurora-command-empty');
+    const list = document.querySelector('.aurora-command-list');
+    return {
+      expanded: input && input.getAttribute('aria-expanded'),
+      emptyHidden: empty && empty.hidden,
+      listHidden: list && list.hidden
+    };
+  });
+  check('the command palette collapses aria-expanded when there are no results',
+    paletteEmpty.expanded === 'false' && paletteEmpty.emptyHidden === false && paletteEmpty.listHidden === true,
+    JSON.stringify(paletteEmpty));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  check('Escape closes the command palette', (await p.locator('.aurora-palette-overlay').count()) === 0);
+
   // Keyboard focus is visible: Tab from the page body and inspect the focused element.
   await p.evaluate(() => document.body.focus());
   await p.keyboard.press('Tab');

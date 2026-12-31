@@ -346,8 +346,8 @@ Paths are relative to the index. Placeholder names may contain letters, digits, 
   `AuroraDocs.loadChunk()` loader, so a page that never exports does not download it, a failed load
   can retry, a request that never finishes rejects after 15 seconds and can retry, and a cached old
   chunk is never paired with a new plugin; the full bundle inlines it.
-  An ES module twin resolves the chunk beside `import.meta.url`; a bundled page can set
-  `emailUrl`. The export:
+  The `templates` ES module entry keeps its body inline and resolves the chunk beside
+  `import.meta.url`; a bundled page can set `emailUrl`. The export:
 
   - wraps the shell in a `role="presentation"` table with `width="640" align="center"`, because
     Outlook's Word engine ignores `max-width` on a block;
@@ -1039,7 +1039,9 @@ The builder inserts `<form class="ad-form">` with the fields wrapped in
 
 `serialize(form)` returns `{ action, method, target, dir, values }`, where repeated
   names become arrays, disabled or unchecked controls are left out, hidden conditional fields are
-  skipped and line endings are normalized the way `FormData` normalizes them. `submit(form)`
+  skipped and line endings are normalized the way `FormData` normalizes them. The plugin and the
+  runtime share `AuroraFormsRuntime.attributes(form)` for the normalized `action`, `method`,
+  `target` and `dir`; `dir` keeps `ltr`, `rtl` or `auto` and is empty otherwise. `submit(form)`
   validates, then emits `formsubmit` with that payload and returns `{ ok, payload }` (or
   `{ ok: false, errors }`). `forms.schema(form)` returns a version-1 description of every field
   (`name`, `type`, `required`, lengths, `pattern`, `options` and the raw `condition`) that a host
@@ -1087,8 +1089,8 @@ The runtime injects `aurora-forms-runtime.css` from its own script URL when stan
   `pending()` and `settle()` control that state. If no listener prevents the event, a valid form
   keeps its normal native submit, so the runtime never silently disables a form. Call
   `AuroraFormsRuntime.attach(root)` explicitly when the script must run beside an editor.
-  `serialize()`, `validate()`, `submit()`, `parseCondition()` and `conditionHolds()` are available
-  too. The example server at `examples/forms-endpoint/server.mjs` shows the server-side checks a
+  `attributes()`, `serialize()`, `validate()`, `submit()`, `parseCondition()` and `conditionHolds()`
+  are available too. The example server at `examples/forms-endpoint/server.mjs` shows the server-side checks a
   published form still needs: same origin, schema, required fields, size and field limits, CSRF,
   idempotency, a honeypot and a rate limit.
 
@@ -1452,7 +1454,9 @@ It always checks, without any network request:
   table reference (`a.ad-xref`), the message says the figure or table is gone instead.
 
 With `checkRemote: true`, each `http(s)` link is also requested: a 404 or 410, or a failed request,
-  is reported as broken. Remote checks run only when you press the button or call
+  is reported as broken. The request sends no cookies (`credentials: 'omit'`) and uses HEAD first;
+  a same-origin link is never retried with GET, while a cross-origin link may fall back to GET when
+  HEAD fails or is refused. Remote checks run only when you press the button or call
   `run({ remote: true })`, one at a time, with a timeout and a cap (`maxRemote`, default 25). A
   browser blocks most cross-site requests, so a link the site will not let the browser check is
   reported as **unknown**, not broken. Opening a document never sends a request.
@@ -1640,6 +1644,10 @@ AuroraDocs.create('#editor', {
   pluginOptions: { 'office-paste': { imageMode: 'reference', stripFonts: true } }
 });
 ```
+
+With `imageMode: 'data'`, remote pictures are fetched without cookies and must return a raster
+  image (`image/png`, `image/jpeg`, `image/gif`, `image/webp` or `image/bmp`). Other responses are
+dropped, and pictures over `threshold` stay as references.
 
 The example `examples/office-paste.html` shows both features, with a drop target and a working
   Office paste.
@@ -1847,8 +1855,9 @@ With `pluginOptions.workflow.lockStatuses` (default `['in-review']`), the editor
   author sees the page without the toolbar and field outlines. The iframe has `sandbox=""`: links
   are not followed and scripts do not run. `previewUrl` adds an **Open in new tab** button for a
   live page, `baseUrl` sets a `<base href>` so relative images and links resolve against the page
-  instead of the editor, and `styles` appends CSS to the built-in sheet. The API is `html()` (the full document
-  string) and `open()`.
+  instead of the editor, and `styles` appends CSS to the built-in sheet. Only relative,
+  protocol-relative or `http(s)` addresses are used for `previewUrl` and `baseUrl`; other schemes are
+  ignored. The API is `html()` (the full document string) and `open()`.
 
 ### Media files plugin
 
@@ -1907,7 +1916,9 @@ const file = await editor.getPlugin('docx').exportFile('letter');
 | `importReport()` | Counts and dropped parts from the last import. |
 
 The import is sanitised like any other content and is one undoable change. The document is replaced,
-  so keep a copy or prompt the writer first; the menu item says so.
+  so keep a copy or prompt the writer first; the menu item says so. On export, remote pictures are
+  fetched without cookies. Only responses with an allowed image type (`image/png`, `image/jpeg`,
+  `image/gif`, `image/webp` or `image/svg+xml`) up to 8 MiB are embedded; others are left out.
 
 Archives are treated as untrusted input. The reader rejects a package with more than 512 entries, an
   entry over 32 MiB, more than 64 MiB expanded in total, a suspicious compression ratio, or a path
@@ -2039,6 +2050,9 @@ The relay is deliberately small: every client sends JSON and the server broadcas
 | `tokenInQuery` | `false` | Legacy opt-in that appends `token=` to the WebSocket URL for old relays; new deployments should keep it off. |
 | `saveDebounce` | `1000` | Milliseconds between snapshot POSTs. |
 | `onStatus` | `null` | Called with `(connected, { room, client })` when the transport opens or closes, for a connection badge in the host UI. |
+
+The peer presence strip is a labelled `role="group"`, so assistive technology announces the peers
+  as one item instead of an unlabelled block.
 
 `examples/collab-endpoint/server.mjs` is a dependency-free Node 22 WebSocket relay for local demos.
   It needs `AURORA_DEMO_COLLAB=1` (or the global flag), binds `127.0.0.1` by default, checks a
@@ -2275,7 +2289,9 @@ Commands: **Merge fields** (insert a field) and **Fill fields**. `getPlugin('mer
 
 `plugins/ebook-export/aurora-ebook-export.js` writes an EPUB 3 book or an OpenDocument text file.
   The ZIP writer is part of the plugin, so it has no dependency. Headings become chapters, and
-  pictures are added to the package.
+  pictures are added to the package. Pictures from the page or a cover, fetched or decoded from a
+  `data:` URL, must be PNG, JPEG, GIF, WebP, BMP or SVG and at most 8 MiB. Remote pictures are
+  fetched without cookies. A picture that cannot be read is skipped and reported.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -2335,7 +2351,8 @@ Option: `summary` is the summary text when the wrapped blocks do not start with 
   series side by side; scatter with three or more series uses the first series as X and every other
   series as Y. Each new chart gets its numbers in a data table beside the picture by default, which
   keeps the values readable when the image is not shown; the picture is capped to the width of its
-  column.
+  column. Standalone SVG output has `role="img"` and a `<title>` with the chart title or generated
+  description.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -2456,7 +2473,8 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 ## Tabs plugin
 
 `plugins/tabs/aurora-tabs.js` adds **Tabs**, which inserts a tabbed block with up to six editable
-  panels. Each tab uses a radio input, a label and a panel; the saved page switches tabs with no
+  panels. Each tab uses a native radio input, a label and a panel, so the browser provides the
+  keyboard radio-group operation and selected state; the saved page switches tabs with no
   script when `plugins/tabs/aurora-tabs.css` is loaded. Inside the editor the core stylesheet
   carries the same rules. The block has no
   options under `pluginOptions`. `getPlugin('tabs')` exposes `insert(tabs)` (each item is

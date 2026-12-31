@@ -213,16 +213,6 @@
         return null;
       }
 
-      // Text nodes touched by a range, without splitting them.
-      function probeTextNodes(range) {
-        var root = range.commonAncestorContainer;
-        if (root.nodeType === 3) return range.toString() ? [root] : [];
-        var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-        var out = [], n;
-        while ((n = walker.nextNode())) if (range.intersectsNode(n) && n.length) out.push(n);
-        return out;
-      }
-
       function readFmtMark(el) {
         var title = el && el.getAttribute ? el.getAttribute('title') || '' : '';
         if (title.charAt(0) !== '{') return null;
@@ -288,7 +278,7 @@
 
       /** Wraps the text nodes of a range in marker spans after an inline format was removed. */
       function markRemovedInline(range, format, tag) {
-        probeTextNodes(range).forEach(function (node) {
+        AuroraDocs.textNodesProbe(range).forEach(function (node) {
           if (!node.parentNode || !node.nodeValue) return;
           if (findAncestorFmtMark(node)) return;
           var span = document.createElement('span');
@@ -307,7 +297,7 @@
           if (!range || range.collapsed || !editable.contains(range.commonAncestorContainer)) {
             return origToggleInline.apply(this, arguments);
           }
-          var nodes = probeTextNodes(range);
+          var nodes = AuroraDocs.textNodesProbe(range);
           if (!nodes.length) return origToggleInline.apply(this, arguments);
           var tagName = tag.toUpperCase();
           var wasAll = nodes.every(function (n) { return !!findAncestorTag(n, tagName); });
@@ -326,7 +316,7 @@
               // The wrapper merged into an existing tag next to the selection: mark the tag at the caret.
               var afterAdd = ed._currentRange ? ed._currentRange() : null;
               if (afterAdd && !afterAdd.collapsed) {
-                probeTextNodes(afterAdd).forEach(function (n) {
+                AuroraDocs.textNodesProbe(afterAdd).forEach(function (n) {
                   var a = findAncestorTag(n, tagName);
                   if (a && !hasClass(a, FMT_CLASS) && added.indexOf(a) < 0) added.push(a);
                 });
@@ -535,10 +525,7 @@
           range.surroundContents(el);
         } catch (err) {
           // The range splits elements: wrap the text nodes one by one.
-          var walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
-          var nodes = []; var n;
-          while ((n = walker.nextNode())) if (range.intersectsNode(n)) nodes.push(n);
-          nodes.forEach(function (t) {
+          AuroraDocs.textNodesProbe(range).forEach(function (t) {
             var sub = document.createRange();
             sub.selectNodeContents(t);
             if (t === range.startContainer) sub.setStart(t, range.startOffset);

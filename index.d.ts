@@ -374,6 +374,22 @@ export interface AuroraFormsPluginApi {
   schema(form: HTMLFormElement): any;
 }
 
+/** The standalone `forms-runtime` global that applies conditions and validates published forms. */
+export interface AuroraFormsRuntime {
+  attributes(form: HTMLFormElement | null): { action: string; method: 'get' | 'post'; target: '_self' | '_blank'; dir: '' | 'ltr' | 'rtl' | 'auto' };
+  serialize(form: HTMLFormElement): ReturnType<AuroraFormsRuntime['attributes']> & { values: Record<string, string | string[]> };
+  attach(root?: Document | Element): Document | Element | undefined;
+  detach(root?: Document | Element): Document | Element | undefined;
+  apply(root?: Document | Element): void;
+  validate(form: HTMLFormElement, opts?: { focus?: boolean | 'summary'; summary?: boolean; container?: Element }): { valid: boolean; errors: any[] };
+  submit(form: HTMLFormElement, opts?: any): any;
+  pending(form: HTMLFormElement, on?: boolean, message?: string | boolean): void;
+  settle(form: HTMLFormElement, ok?: boolean, message?: string): HTMLFormElement | null;
+  parseCondition(raw: string): any;
+  conditionHolds(form: HTMLFormElement, condition: any): boolean;
+  setStrings(strings: Record<string, string>): void;
+}
+
 export interface AuroraBlocksPluginOptions {
   index?: string;
   blocks?: Array<{ id: string; name: string; file: string; icon?: string; mode?: 'locked' | 'inline' }>;
@@ -2531,6 +2547,8 @@ export interface AuroraDocsStatic {
   make(tag: string, attrs?: Record<string, any> | null, children?: Node[]): HTMLElement;
   /** Reads JSON; a reply that is not ok rejects with `HTTP <status>`. */
   fetchJson(url: string, opts?: RequestInit): Promise<any>;
+  /** Fetches an image without cookies; resolves null over `maxBytes`, rejects on a bad response. */
+  fetchImage(url: string, opts?: { maxBytes?: number; types?: RegExp }): Promise<{ bytes: Uint8Array; mime: string } | null>;
   /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
   escapeText(value: any): string;
   /** Loads one lazy plugin chunk once and resolves the global it registers; failed or timed-out loads can retry. */
@@ -2546,6 +2564,10 @@ export interface AuroraDocsStatic {
     br?: (el: Element) => void;
     block?: (el: Element, edge: 'start' | 'end') => void;
   }): boolean;
+  /** Returns the non-empty text nodes a range touches, without splitting them. */
+  textNodesProbe(range: Range): Text[];
+  /** Splits text nodes at the range edges and returns the text nodes inside the range. */
+  textNodesInRange(range: Range): Text[];
   /**
    * The helpers a plugin dialog shares, so a plugin does not copy the field markup or the escaping:
    * `escape` (also `'`), `field` (a labelled field), `input`, `checkbox`, `option`, `select`,
@@ -2583,6 +2605,7 @@ export default AuroraDocs;
 declare global {
   interface Window {
     AuroraDocs: AuroraDocsStatic;
+    AuroraFormsRuntime?: AuroraFormsRuntime;
 
     AuroraFM?: Record<string, any>;
     AuroraBox?: Record<string, any>;

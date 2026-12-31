@@ -139,7 +139,9 @@ matters: without it, every keystroke would rewrite the document and move the car
 
 ## Server-side rendering
 
-The library touches `window` and `document` at load, so import it only where a DOM exists:
+The library touches `window` and `document` at load, so import it only where a DOM exists. The same
+applies to the plugin ES module entries (`aurora-<name>.esm.js`): import them in client code, not in
+server rendering.
 
 ```js
 // Next.js client component

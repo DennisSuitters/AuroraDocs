@@ -68,19 +68,54 @@ try {
     window.ed._closePopover && window.ed._closePopover();
     window.ed.openModal('about');
     window.ed.closeModals();
+    const restoreHost = document.createElement('div');
+    const keptInput = document.createElement('input');
+    keptInput.name = 'kept';
+    restoreHost.appendChild(keptInput);
+    document.body.appendChild(restoreHost);
+    const restoreEd = await AuroraDocs.create(restoreHost, {
+      id: 'tt-restore', iconPath: '/icons/', langPath: '/lang/', initialContent: '<p>Restore text</p>'
+    });
+    restoreEd.destroy({ restore: true });
+    const restored = { text: restoreHost.textContent, kept: !!restoreHost.querySelector('input[name="kept"]') };
+    const printDoc = window.ed._printDocument(true);
+    let printPager = false, printPagerError = '';
+    const printFrame = document.createElement('iframe');
+    printFrame.style.cssText = 'position:absolute;left:-10000px;top:0;width:700px;height:900px;border:0';
+    document.body.appendChild(printFrame);
+    try {
+      const frameDoc = printFrame.contentDocument;
+      frameDoc.open();
+      frameDoc.write(AuroraDocs.html(window.ed._printDocument(true)));
+      frameDoc.close();
+      window.ed._applyPrintPager(printFrame.contentWindow);
+      printPager = !!frameDoc.querySelector('.print-page')
+        && frameDoc.body.textContent.indexOf('Typed') >= 0;
+    } catch (err) {
+      printPagerError = (err && err.message) || String(err);
+    }
+    printFrame.remove();
     await new Promise((r) => setTimeout(r, 120));
     return {
       trusted,
       html: window.ed.getHTML(),
       icons: document.querySelectorAll('.aurora-icon svg').length,
       ribbonTabs: document.querySelectorAll('.aurora-ribbon-tab').length,
-      text: window.ed.editable.textContent
+      text: window.ed.editable.textContent,
+      restored,
+      printReady: /print-content/.test(printDoc) && /Typed/.test(printDoc),
+      printPager,
+      printPagerError
     };
   });
   check('AuroraDocs.html returns TrustedHTML under an enforcing policy', work.trusted === true, String(work.trusted));
   check('the editor builds its ribbon and icons under Trusted Types', work.ribbonTabs > 0 && work.icons > 0, JSON.stringify({ tabs: work.ribbonTabs, icons: work.icons }));
   check('content can be set and inserted', /Typed/.test(work.text) && /Inserted/.test(work.text) && /cell/.test(work.text), JSON.stringify(work.text));
   check('the sanitiser still runs on that content', !/<script/i.test(work.html), work.html.slice(0, 120));
+  check('destroy with restore writes the document under Trusted Types', /Restore text/.test(work.restored.text) && work.restored.kept, JSON.stringify(work.restored));
+  check('print document preparation works under Trusted Types', work.printReady === true, String(work.printReady));
+  check('the print paginator runs in a fresh document under Trusted Types', work.printPager === true,
+    work.printPagerError || String(work.printPager));
   check('no CSP violations were reported', violations.length === 0, JSON.stringify(violations));
   check('no page errors', errs.length === 0, errs.slice(0, 3).join('; '));
 } finally {

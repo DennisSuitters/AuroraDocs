@@ -479,6 +479,8 @@ These static helpers live on `AuroraDocs` so plugins and host pages share one co
 | `AuroraDocs.escapeText(value)` | Escapes `&`, `<`, `>` and `"` for an HTML text node or attribute value. |
 | `AuroraDocs.triggerQuery(editor, trigger)` | Finds `trigger` before the caret in its text node. Returns `{ node, start, end, query }`, where `query` is the text after the trigger, or `null` when the trigger is missing, inside a word, or followed by whitespace. |
 | `AuroraDocs.walkText(root, options?)` | Walks a subtree for text. Options: `range`, `skip(el)`, `stop(el)`, `text(node, start, end)`, `br(el)` and `block(el, edge)`. Returns `false` when `stop` ended the walk early. |
+| `AuroraDocs.textNodesProbe(range)` | Returns the non-empty text nodes a range touches, without splitting them. |
+| `AuroraDocs.textNodesInRange(range)` | Splits text nodes at the range edges and returns the text nodes inside the range. |
 | `AuroraDocs.loadChunk(url, globalName, timeout?)` | Loads one lazy plugin chunk once and resolves the global it registers. Concurrent calls for the same URL share one script. A failed load, a missing global or no reply within `timeout` milliseconds (default `15000`) removes the script, rejects, and lets a later call retry the same URL. An existing global fetches nothing. |
 | `AuroraDocs.dialog` | The dialog helpers plugins share: `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button`, `foot`, `clean`, `readTextFile`, `hint` and `focus`. |
 
@@ -1021,9 +1023,12 @@ const { html, issues } = render(storedHtml, { lang: 'de', dir: 'rtl' });
 const summary = toText(storedHtml);
 ```
 
-It reads the same allowlists as `sanitizer/rules.json` minus `iframe`, which it always removes, and
-  `test/server-render.mjs` compares both policies so they cannot drift. `render()` reports what it
-  removed; `toText()` returns readable plain text.
+It reads the same allowlists as `sanitizer/rules.json` minus `iframe`, which it removes by default.
+  Pass `{ allowYouTube: true }` to `sanitize()` to keep a bare youtube-nocookie embed, with fixed
+  attributes and no children, when storing editor HTML; `render()` keeps that embed only for the
+  `html` profile. `test/server-render.mjs` compares both policies so they cannot drift. `render()`
+  reports what it removed; `toText()` returns readable plain text. Do not import the editor or its
+  plugin ES module entries in server code: they need `window` and a DOM.
 
 ## Built-in text and image tools
 
@@ -1148,10 +1153,12 @@ The `forms-runtime` module applies a saved form's conditional fields without an 
 ```
 
 It auto-attaches once, applies `data-ad-show-if` on load and on input, and listens for submit. The
-  `AuroraFormsRuntime` global exposes `attach(root)`, `detach(root)`, `apply(root)`, `serialize(form)`,
-  `validate(form, { focus, summary })`, `submit(form)`, `pending(form, on, message)`, `settle(form,
-  ok, message)`, `parseCondition`, `conditionHolds` and `setStrings`. `serialize` returns the same
-  shape as the forms plugin and matches `FormData` for visible controls. A submit emits
+  `AuroraFormsRuntime` global exposes `attach(root)`, `detach(root)`, `apply(root)`,
+  `attributes(form)`, `serialize(form)`, `validate(form, { focus, summary })`, `submit(form)`,
+  `pending(form, on, message)`, `settle(form, ok, message)`, `parseCondition`, `conditionHolds` and
+  `setStrings`. `attributes(form)` returns the normalized `{ action, method, target, dir }`; `dir`
+  keeps `ltr`, `rtl` or `auto` and is empty otherwise. `serialize(form)` returns the same shape plus
+  `values` as the forms plugin and matches `FormData` for visible controls. A submit emits
   `aurora:formsubmit` with `{ form, payload, idempotency, settle }`; a listener that calls
   `event.preventDefault()` takes over the request, while a valid form with no listener keeps its
   native submit. `settle()` clears the pending state and announces success or failure. Validation

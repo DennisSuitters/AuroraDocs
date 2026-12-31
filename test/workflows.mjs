@@ -76,6 +76,17 @@ for (const { file, doc } of documents) {
   check(name + ' pins every action to a commit', floating.length === 0,
     floating.map((entry) => entry.job + ': ' + entry.uses).join(', ') || uses.length + ' pinned actions');
 
+  const missingPersist = [];
+  for (const [id, job] of jobs) {
+    for (const step of job?.steps || []) {
+      if (/^actions\/checkout@/.test(String(step.uses || '')) && step.with?.['persist-credentials'] !== false) {
+        missingPersist.push(id);
+      }
+    }
+  }
+  check(name + ' keeps the GitHub token out of .git/config on every checkout', missingPersist.length === 0,
+    missingPersist.join(', ') || 'all checkouts use persist-credentials: false');
+
   const orphaned = downloads.filter((artifact) => artifact && !uploads.includes(artifact));
   check(name + ' only downloads artifacts this workflow uploads', orphaned.length === 0,
     orphaned.join(', ') || downloads.length + ' downloads');
@@ -109,6 +120,13 @@ check('the browser version comes from the installed library, not a literal', lit
 // A documentation-only change needs the page-rendering check, not three browsers. The job must be
 // gated by the scope output and required by `finish` so the branch stays protected.
 const testsJobs = byFile['tests.yml']?.jobs || {};
+const trackJob = testsJobs.track;
+check('the pull-request test job has no issues-write token', (testsJobs.test?.permissions || {}).issues !== 'write',
+  JSON.stringify(testsJobs.test?.permissions || null));
+check('flake tracking runs in a trusted job that skips pull requests',
+  Boolean(trackJob) && /github\.event_name != 'pull_request'/.test(String(trackJob.if || ''))
+    && (trackJob.steps || []).some((step) => /track-issue\.sh/.test(step.run || '')),
+  trackJob ? String(trackJob.if) : 'no track job');
 check('tests has a documentation-only job gated by the scope decision',
   Boolean(testsJobs.docs) && /needs\.check\.outputs\.docs == 'true'/.test(String(testsJobs.docs?.if))
     && (testsJobs.docs?.steps || []).some((step) => /test\/docs-site\.mjs/.test(step.run || '')),

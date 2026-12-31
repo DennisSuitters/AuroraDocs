@@ -1519,7 +1519,7 @@
       // they are the page's fields, not part of the document being edited.
       var kept = (this._keptFields || []).filter(function (el) { return el.parentNode === self.container; });
       kept.forEach(function (el) { self.container.removeChild(el); });
-      this.container.innerHTML = html;
+      AuroraDocs.setHTML(this.container, html);
       kept.forEach(function (el) { self.container.appendChild(el); });
       this.container.classList.remove('aurora-host');
       // Leave the profile with the restored document, so mounting it again reads the same language
@@ -4180,6 +4180,28 @@
     });
   };
 
+  /**
+   * One image read without cookies: resolves { bytes, mime }, or null when the image is over
+   * `maxBytes`. A failed request, a non-image response or an empty image rejects.
+   */
+  AuroraDocs.fetchImage = function (url, opts) {
+    var o = opts || {};
+    var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
+    return global.fetch(url, { credentials: 'omit' }).then(function (response) {
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!(o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/).test(mime)) throw new Error('unsupported image type');
+      var length = Number(response.headers.get('content-length'));
+      if (max > 0 && Number.isFinite(length) && length > max) return null;
+      return response.arrayBuffer().then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (!bytes.length) throw new Error('empty image');
+        if (max > 0 && bytes.length > max) return null;
+        return { bytes: bytes, mime: mime };
+      });
+    });
+  };
+
   AuroraDocs.make = make;
   AuroraDocs.isBlockTag = isBlockTag;
   AuroraDocs.unwrap = unwrap;
@@ -4492,7 +4514,7 @@
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
-    "styleValueDeny": "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
+    "styleValueDeny": "url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
     "transformPattern": "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
     "youtubeEmbed": "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
     "youtubeAttrs": [
@@ -4636,6 +4658,9 @@
     el.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     el.setAttribute('allowfullscreen', '');
     el.removeAttribute('srcdoc');
+    // An iframe is an empty frame; any fallback children are untrusted markup that must not
+    // become active if a downstream step unwraps the frame.
+    while (el.firstChild) el.removeChild(el.firstChild);
     return true;
   }
 
@@ -4800,6 +4825,7 @@
     // The sanitiser also runs on its own (server tests, jsdom), where the helper may not exist.
     var markup = String(html == null ? '' : html);
     if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(tpl, markup);
+    else if (AuroraDocs && typeof AuroraDocs.html === 'function') tpl.innerHTML = AuroraDocs.html(markup);
     else tpl.innerHTML = markup;
     var frag = tpl.content;
     cleanNode(frag, cfg, cfg.tags, 0);
@@ -5743,6 +5769,7 @@
   };
 
   AuroraDocs.textNodesInRange = textNodesInRange;
+  AuroraDocs.textNodesProbe = textNodesProbe;
   AuroraDocs.ZWSP = ZWSP;
 })(window.AuroraDocs);
 
@@ -7379,7 +7406,7 @@
       // A group that does not fit on the first row moves into this button's flyout as a unit.
       var overflow = make('button', {
         type: 'button', class: 'aurora-btn aurora-ribbon-overflow', hidden: true,
-        'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': self.t('ribbonMoreGroups')
+        'aria-expanded': 'false', 'aria-label': self.t('ribbonMoreGroups')
       }, [make('span', { class: 'aurora-ribbon-overflow-label', text: self.t('ribbonOverflow') })]);
       overflow.addEventListener('mousedown', function (e) { e.preventDefault(); });
       overflow.addEventListener('click', function () { self._openRibbonOverflow(overflow); });
@@ -8459,7 +8486,7 @@
           this._flatMore = make('button', {
             type: 'button', class: 'aurora-btn aurora-toolbar-more', hidden: true,
             'data-tooltip': this.t('toolbarMore'), 'aria-label': this.t('toolbarMore'),
-            'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+            'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-disabled': 'false'
           }, [make('span', { class: 'aurora-btn-text', text: '⋯' })]);
           this._flatMore.addEventListener('mousedown', function (e) { e.preventDefault(); });
           this._flatMore.addEventListener('click', function (e) { e.stopPropagation(); self._openToolbarMore(); });
@@ -8556,10 +8583,12 @@
     if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
       type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
-      'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+      'data-tooltip': tip, 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     if (!icon) pop.setAttribute('data-icon-name', iconKeyName);
     pop.setAttribute('aria-label', label);
+    var popupRole = cmd.panelRole || 'menu';
+    if (popupRole === 'menu' || popupRole === 'dialog') pop.setAttribute('aria-haspopup', popupRole);
     if (sc) pop.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
     if (cmd.type === 'font') {
       pop.classList.add('aurora-btn-wide');
@@ -8822,7 +8851,7 @@
     var btn = make('button', {
       type: 'button', class: 'aurora-menubtn', 'data-cmd': cmd.name, 'data-access-key': key,
       // The menu opens with its underlined letter while the bar has focus (see _onMenuBarKey).
-      'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
+      'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
       'aria-label': label, title: label + ' (' + key.toUpperCase() + ')'
     }, content);
     if (!icon) btn.setAttribute('data-icon-name', iconKey(cmd.icon || cmd.name));
@@ -8951,7 +8980,7 @@
   P._setupCollapsedSide = function () {
     var self = this;
     this.railButton = make('button', {
-      type: 'button', class: 'aurora-btn aurora-side-rail', 'aria-haspopup': 'true', 'aria-expanded': 'false',
+      type: 'button', class: 'aurora-btn aurora-side-rail', 'aria-expanded': 'false',
       'aria-label': this.t('tools') || 'Tools', 'data-tooltip': this.t('tools') || 'Tools'
     }, [make('span', { class: 'aurora-btn-text', text: this.t('tools') || 'Tools' })]);
     this.railButton.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -9000,7 +9029,7 @@
     // A command chosen from the panel closes it; the command then runs as usual.
     this._sidePanelPick = function (e) {
       if (e.target.closest && e.target.closest('.aurora-btn, .aurora-popover-item') && !e.target.closest('.aurora-tb-pin')) {
-        if (!e.target.closest('[aria-haspopup="true"], [aria-expanded]')) self._closeSidePanel(false);
+        if (!e.target.closest('[aria-haspopup], [aria-expanded]')) self._closeSidePanel(false);
       }
     };
     setTimeout(function () {
@@ -9903,10 +9932,10 @@
       role: 'dialog', 'aria-modal': 'true', 'aria-label': this.t('commandPalette') });
     var input = make('input', { type: 'search', class: 'aurora-command-search', placeholder: this.t('commandPalettePlaceholder'),
       'aria-label': this.t('commandPalette'), role: 'combobox', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
-      'aria-controls': 'aurora-command-list-' + this.uid });
+      'aria-haspopup': 'listbox', 'aria-controls': 'aurora-command-list-' + this.uid });
     var hint = make('div', { class: 'aurora-command-hint', text: this.t('commandPaletteHint') });
     var list = make('div', { class: 'aurora-command-list', role: 'listbox', id: 'aurora-command-list-' + this.uid });
-    var empty = make('div', { class: 'aurora-command-empty', text: this.t('commandPaletteEmpty'), hidden: true });
+    var empty = make('div', { class: 'aurora-command-empty', role: 'status', text: this.t('commandPaletteEmpty'), hidden: true });
     panel.appendChild(input); panel.appendChild(hint); panel.appendChild(list); panel.appendChild(empty);
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
@@ -9946,6 +9975,7 @@
       self._palette.items = shown;
       empty.hidden = shown.length > 0;
       list.hidden = !shown.length;
+      input.setAttribute('aria-expanded', String(shown.length > 0));
       if (self._palette.active >= shown.length) self._palette.active = 0;
       shown.forEach(function (cmd, i) {
         var label = self.t(cmd.label || cmd.name);
@@ -13047,7 +13077,10 @@
 
     var content = document.getElementById('print-content');
     if (!content) return;
-    var sourceHtml = content.innerHTML;
+    // Keep the nodes and clone them on each pass. Reparsing an HTML string would need a
+    // TrustedHTML policy in the fresh print window, where the editor's policy does not exist.
+    var sourceNodes = Array.prototype.slice.call(content.childNodes);
+    var sourceLength = content.textContent.length;
     var oldRunning = document.querySelectorAll('body > .running');
     var i;
     for (i = 0; i < oldRunning.length; i++) oldRunning[i].parentNode.removeChild(oldRunning[i]);
@@ -13784,7 +13817,7 @@
       }
     }
     function render(force) {
-      var key = sourceHtml.length + '|' + JSON.stringify(cfg);
+      var key = sourceLength + '|' + JSON.stringify(cfg);
       if (!force && wrap && lastKey === key && imagesReady() && imageStamp(wrap) === lastImageStamp) return;
       if (wrap) rememberImages(wrap);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
@@ -13800,7 +13833,7 @@
       pages.push(sample);
       current = sample;
       var source = document.createElement('div');
-      source.innerHTML = sourceHtml;
+      for (var sn = 0; sn < sourceNodes.length; sn++) source.appendChild(sourceNodes[sn].cloneNode(true));
       applyImageSizes(source);
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
@@ -13942,7 +13975,7 @@
     var hasToc = false;
     try {
       var tocProbe = document.createElement('div');
-      tocProbe.innerHTML = html;
+      AuroraDocs.setHTML(tocProbe, html);
       hasToc = !!(tocProbe.querySelector && tocProbe.querySelector('.ad-toc-page'));
     } catch (e) { hasToc = false; }
     var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec) || hasToc
@@ -15046,6 +15079,7 @@
     var doc = document.implementation.createHTMLDocument('');
     var markup = String(html || '');
     if (AuroraDocs && typeof AuroraDocs.setHTML === 'function') AuroraDocs.setHTML(doc.body, markup);
+    else if (AuroraDocs && typeof AuroraDocs.html === 'function') doc.body.innerHTML = AuroraDocs.html(markup);
     else doc.body.innerHTML = markup;
     var out = [];
     (function walk(node) {

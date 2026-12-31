@@ -709,13 +709,16 @@
         Array.prototype.forEach.call(imgs, function (img) {
           var src = img.getAttribute('src');
           if (/^data:/i.test(src)) { if (--pending === 0) done(); return; }
-          fetch(src).then(function (r) { return r.blob(); }).then(function (blob) {
+          AuroraDocs.fetchImage(src, {
+            types: /^image\/(png|jpe?g|gif|webp|bmp)$/,
+            maxBytes: limit > 0 ? limit : 0
+          }).then(function (found) {
+            if (!found) return null;
             // Images over the threshold stay as references, so one large paste cannot bloat the document.
-            if (limit > 0 && blob.size > limit) return null;
             return new Promise(function (resolve) {
               var fr = new FileReader();
               fr.onload = function () { resolve(fr.result); };
-              fr.readAsDataURL(blob);
+              fr.readAsDataURL(new Blob([found.bytes], { type: found.mime }));
             });
           }).then(function (uri) {
             if (uri) img.setAttribute('src', uri);

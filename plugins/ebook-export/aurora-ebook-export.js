@@ -367,12 +367,21 @@
     return out;
   }
 
+  var IMAGE_MIME = /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/;
+  var MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
   function readImage(src) {
     var data = /^data:([^;,]+)?(;base64)?,([\s\S]*)$/i.exec(src);
     if (data) {
       if (!data[2]) return Promise.resolve(null);
-      try { return Promise.resolve({ bytes: bytesFromBase64(data[3]), mime: data[1] || 'image/png' }); }
-      catch (err) { return Promise.resolve(null); }
+      var mime = String(data[1] || '').trim().toLowerCase();
+      if (!IMAGE_MIME.test(mime)) return Promise.resolve(null);
+      if (data[3].length > Math.ceil(MAX_IMAGE_BYTES / 3) * 4) return Promise.resolve(null);
+      try {
+        var bytes = bytesFromBase64(data[3]);
+        if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) return Promise.resolve(null);
+        return Promise.resolve({ bytes: bytes, mime: mime });
+      } catch (err) { return Promise.resolve(null); }
     }
     // Any relative path resolves against the page; only a non-http scheme is refused here.
     if (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^https?:/i.test(src)) {
@@ -381,16 +390,7 @@
     var base = (document.baseURI || window.location.href);
     var url;
     try { url = new URL(src, base).href; } catch (err) { return Promise.resolve(null); }
-    return fetch(url, { credentials: 'same-origin' }).then(function (res) {
-      if (!res.ok) return null;
-      var type = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!/^image\//.test(type)) return null;
-      return res.arrayBuffer().then(function (buffer) {
-        var bytes = new Uint8Array(buffer);
-        if (!bytes.length || bytes.length > 8 * 1024 * 1024) return null;
-        return { bytes: bytes, mime: type };
-      });
-    }).catch(function () { return null; });
+    return AuroraDocs.fetchImage(url, { maxBytes: MAX_IMAGE_BYTES }).catch(function () { return null; });
   }
 
   function extFor(mime, src) {

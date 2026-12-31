@@ -322,14 +322,14 @@ check('a plugin page lists every page that loads it',
   loaderPages.filter((file) => !searchPluginPage.includes('href="../../' + file + '"')).join(', '));
 check('a plugin page links its source and minified files',
   /href="\.\.\/\.\.\/plugins\/markdown\/aurora-markdown\.js"/.test(markdownPage) &&
-  /href="\.\.\/\.\.\/plugins\/markdown\/aurora-markdown\.min\.js"/.test(markdownPage));
+  /href="\.\.\/\.\.\/dist\/plugins\/markdown\/aurora-markdown\.min\.js"/.test(markdownPage));
 check('a plugin page has a copy button for its load snippet',
   /class="ad-copy" data-copy="snippet-markdown"/.test(markdownPage) &&
   /<code id="snippet-markdown">/.test(markdownPage) && fs.existsSync(path.join(ROOT, 'docs-copy.js')));
 check('a plugin page lists the example that loads it',
   /href="\.\.\/\.\.\/examples\/office-paste\.html"/.test(read(pluginPage('office-paste'))));
 const snippetFiles = [...markdownPage.replace(/&quot;/g, '"')
-  .matchAll(/src="(plugins\/[^"]+)"/g)].map((m) => m[1]);
+  .matchAll(/src="((?:dist\/)?plugins\/[^"]+)"/g)].map((m) => m[1]);
 check('a plugin page names real files', snippetFiles.length > 0 && snippetFiles.every((f) => fs.existsSync(path.join(ROOT, f))), snippetFiles.join(', '));
 
 check('the builder comes with the documentation', fs.existsSync(path.join(ROOT, 'builder.html')) && /id="bundle-data"/.test(read('builder.html')));

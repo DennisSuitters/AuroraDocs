@@ -812,8 +812,9 @@
 
         var dataUrl;
         if (fmt === 'svg') {
+          var svgTitle = AuroraDocs.escapeText(String(data.title || altText(data)));
           var markup = '<svg xmlns="http://www.w3.org/2000/svg" width="' + cfg.width + '" height="' + cfg.height
-            + '" viewBox="0 0 ' + W + ' ' + H + '" role="img">' + svg.parts.join('') + '</svg>';
+            + '" viewBox="0 0 ' + W + ' ' + H + '" role="img"><title>' + svgTitle + '</title>' + svg.parts.join('') + '</svg>';
           dataUrl = 'data:image/svg+xml;base64,' + base64Utf8(markup);
           if (dataUrl.indexOf('data:image/svg+xml;base64,') !== 0) return null;
         } else {

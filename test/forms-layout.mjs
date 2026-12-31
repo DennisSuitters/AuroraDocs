@@ -18,6 +18,7 @@ const pageFile = path.join(ROOT, '_forms-layout-test.html');
 fs.writeFileSync(pageFile, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>forms layout</title>
 <link rel="stylesheet" href="/css/auroradocs.css"></head><body><div id="host"></div>
 <script src="/dist/auroradocs.min.js"></script>
+<script src="/plugins/forms-runtime/aurora-forms-runtime.js"></script>
 <script src="/plugins/forms/aurora-forms.js"></script>
 <script>
 window.ready = AuroraDocs.create('#host', { id: 'forms-layout', iconPath: '/icons/', langPath: '/lang/',

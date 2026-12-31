@@ -927,5 +927,6 @@
   };
 
   AuroraDocs.textNodesInRange = textNodesInRange;
+  AuroraDocs.textNodesProbe = textNodesProbe;
   AuroraDocs.ZWSP = ZWSP;
 })(window.AuroraDocs);

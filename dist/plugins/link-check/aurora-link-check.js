@@ -284,18 +284,21 @@
 
       /** One request with a timeout. Resolves to 'ok', 'broken', or 'unknown'. */
       function probe(url) {
+        var sameOrigin = false;
+        try { sameOrigin = new URL(url, location.href).origin === location.origin; } catch (e) { sameOrigin = false; }
         function attempt(method) {
           var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
           var timer = setTimeout(function () { if (ctl) ctl.abort(); }, cfg.timeoutMs);
-          return fetch(url, { method: method, mode: 'cors', redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+          return fetch(url, { method: method, mode: 'cors', redirect: 'follow', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
             .then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
         }
-        // HEAD is tried first. GET is used once if HEAD fails on the network or the server refuses HEAD.
+        // HEAD first, with no cookies. A same-origin link is never retried with GET, so checking it
+        // cannot trigger a GET action; only cross-origin links get the GET fallback.
         return attempt('HEAD')
           .then(function (r) {
-            if (r.status === 405 || r.status === 501) return attempt('GET');
+            if (!sameOrigin && (r.status === 405 || r.status === 501)) return attempt('GET');
             return r;
-          }, function () { return attempt('GET'); })
+          }, function (e) { if (sameOrigin) throw e; return attempt('GET'); })
           .then(function (r) {
             if (r.status === 404 || r.status === 410) return 'broken';
             if (r.ok) return 'ok';

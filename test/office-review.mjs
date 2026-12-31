@@ -193,6 +193,53 @@ try {
       && mixed.text.includes('Check the page.'), JSON.stringify(mixed));
   check('no review instructions, markers or w: tags reach the saved document',
     !/HYPERLINK|mso-element|mso-list|<\/?w:/i.test(mixed.saved), mixed.saved);
+
+  // A remote picture is embedded only when it is a raster image, and the fetch sends no cookies.
+  const officeImages = [];
+  await p.route(BASE + '/__office-image-fixture', (route) => {
+    const req = route.request();
+    if (req.resourceType() === 'fetch') {
+      officeImages.push({ method: req.method(), cookie: req.headers()['cookie'] || '' });
+    }
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+  await p.context().addCookies([{ name: 'office-probe', value: '1', url: BASE }]);
+  await p.evaluate((base) => {
+    const ed = window.ed;
+    ed.setHTML('<p>Insert here.</p>');
+    const p = ed.editable.querySelector('p');
+    const r = document.createRange();
+    r.setStart(p.firstChild, 0);
+    r.collapse(true);
+    ed._setSelectionRange(r);
+    const dt = new DataTransfer();
+    dt.setData('text/html', '<p class="MsoNormal">Bad image: <img src="' + base + '/__office-image-fixture" alt="Not image"></p>');
+    dt.setData('text/plain', 'Bad image');
+    ed.editable.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, BASE);
+  await p.waitForTimeout(400);
+  const imageClicked = await p.evaluate(() => {
+    const dlg = document.querySelector('dialog[open]');
+    if (!dlg) return { opened: false };
+    const insert = [...dlg.querySelectorAll('button')].find((b) => /Insert|Einfügen/i.test(b.textContent));
+    if (!insert) return { opened: true, inserted: false };
+    insert.click();
+    return { opened: true, inserted: true };
+  });
+  await p.waitForTimeout(600);
+  const imageResult = await p.evaluate(() => {
+    const ed = window.ed;
+    return { saved: ed.getHTML(), imgs: ed.editable.querySelectorAll('img').length, dlg: !!document.querySelector('dialog[open]') };
+  });
+  check('an Office image with a non-image response is dropped',
+    imageClicked.opened && imageClicked.inserted && imageResult.imgs === 0
+      && !/__office-image-fixture/.test(imageResult.saved) && !imageResult.dlg,
+    JSON.stringify({ imageClicked, imageResult, officeImages }));
+  check('the Office image fetch sends no cookies',
+    officeImages.length > 0 && officeImages.every((x) => x.method === 'GET' && !x.cookie),
+    JSON.stringify(officeImages));
+  await p.unroute(BASE + '/__office-image-fixture');
+  await p.context().clearCookies();
   check('no page errors', errors.length === 0, errors.join(' | '));
 } catch (err) {
   check('the office review test completes without throwing', false, err && err.stack ? err.stack : String(err));

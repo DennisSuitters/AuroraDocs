@@ -791,8 +791,14 @@
     return out;
   }
 
+  var IMAGE_MIME_EXT = { 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+  var MAX_IMAGE_BYTES = 8 * 1024 * 1024;
   function imageExt(mime) {
-    return ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[mime] || 'png';
+    return IMAGE_MIME_EXT[mime] || 'png';
+  }
+  function imageMime(value) {
+    var mime = String(value || '').split(';')[0].trim().toLowerCase();
+    return IMAGE_MIME_EXT[mime] ? mime : '';
   }
 
   function imageXml(img, ctx) {
@@ -810,11 +816,18 @@
 
   function imageBytes(src) {
     if (!src) return Promise.resolve(null);
-    var inline = fromDataUrl(src);
-    if (inline) return Promise.resolve(inline);
-    return fetch(src, { credentials: 'same-origin' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.arrayBuffer().then(function (b) { return { bytes: new Uint8Array(b), mime: r.headers.get('content-type') || mimeFor(src) }; });
+    if (/^data:/i.test(src)) {
+      var inline;
+      try { inline = fromDataUrl(src); } catch (e) { return Promise.resolve(null); }
+      var inlineMime = inline ? imageMime(inline.mime) : '';
+      if (!inlineMime || !inline.bytes.length || inline.bytes.length > MAX_IMAGE_BYTES) return Promise.resolve(null);
+      return Promise.resolve({ bytes: inline.bytes, mime: inlineMime });
+    }
+    // Public image URLs only: no cookies, a known image type and a size cap. This stops an
+    // exported document from copying a same-origin response into the package.
+    return AuroraDocs.fetchImage(src, { maxBytes: MAX_IMAGE_BYTES }).then(function (found) {
+      if (!found) throw new Error('image too large');
+      return found;
     });
   }
 

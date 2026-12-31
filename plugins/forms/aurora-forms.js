@@ -858,12 +858,12 @@
       }
     });
     var submit = form.querySelector('.ad-form-actions button[type="submit"], button[type="submit"]');
-    var dir = form.getAttribute('dir');
+    var attrs = window.AuroraFormsRuntime.attributes(form);
     return {
-      action: form.getAttribute('action') || '',
-      method: (form.getAttribute('method') || 'post').toLowerCase() === 'get' ? 'get' : 'post',
-      target: form.getAttribute('target') === '_blank' ? '_blank' : '_self',
-      dir: dir === 'rtl' || dir === 'ltr' ? dir : '',
+      action: attrs.action,
+      method: attrs.method,
+      target: attrs.target,
+      dir: attrs.dir,
       autocomplete: form.getAttribute('autocomplete') === 'off' ? 'off' : 'on',
       name: form.getAttribute('name') || form.getAttribute('id') || '',
       submitLabel: submit ? cleanText(submit.textContent) : 'Send',
@@ -1103,11 +1103,12 @@
             condition: field.getAttribute('data-ad-show-if') || null
           });
         });
+        var attrs = window.AuroraFormsRuntime.attributes(form);
         return {
           version: 1,
           name: form.getAttribute('name') || form.getAttribute('id') || '',
-          action: form.getAttribute('action') || '',
-          method: (form.getAttribute('method') || 'post').toLowerCase() === 'get' ? 'get' : 'post',
+          action: attrs.action,
+          method: attrs.method,
           fields: fields
         };
       }

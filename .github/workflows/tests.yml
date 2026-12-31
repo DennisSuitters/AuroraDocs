@@ -176,12 +176,11 @@ jobs:
     if: needs.check.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    # The flake tracker opens and closes an issue, so it needs write access; everything else here
-    # only reads the checkout and the previous run's artifacts.
+    # This job runs pull-request code, so it only reads the checkout and artifacts. Flake
+    # tracking is a separate job that runs only on trusted pushes and never on pull requests.
     permissions:
       contents: read
       actions: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -356,8 +355,50 @@ jobs:
           node scripts/run-history.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
       # A flaky check is red-noise until it is named somewhere durable. The issue is opened the
       # first time one is found, updated while it keeps happening and closed when it does not.
-      - name: Track intermittently failing checks
+      - name: Keep these outcomes for the next run
         if: always() && matrix.browser == 'chromium'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-latest
+          path: |
+            test/.results.json
+            test/.result-history.json
+            test/.flaky.txt
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Keep the logs of a failing run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-logs-${{ matrix.browser }}
+          path: test/.out-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Flake tracking writes issues, so it is separate from pull-request test jobs. It only runs on
+  # trusted pushes and uses the results artifact; a pull request never gets an issues-write token.
+  track:
+    needs: [check, test]
+    if: always() && github.event_name != 'pull_request' && needs.check.outputs.browser == 'true' && needs.test.result != 'cancelled' && needs.test.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Take the check outcomes
+        id: outcomes
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: results-latest
+          path: test
+      - name: Track intermittently failing checks
+        if: steps.outcomes.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -376,24 +417,6 @@ jobs:
           else
             bash scripts/track-issue.sh pass "Checks that fail intermittently" || echo "::warning::could not close the flake issue"
           fi
-      - name: Keep these outcomes for the next run
-        if: always() && matrix.browser == 'chromium'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: results-latest
-          path: |
-            test/.results.json
-            test/.result-history.json
-          if-no-files-found: ignore
-          retention-days: 90
-      - name: Keep the logs of a failing run
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-logs-${{ matrix.browser }}
-          path: test/.out-*.log
-          if-no-files-found: ignore
-          retention-days: 7
 
   # One check to require: green when every job that ran passed, including when a job was skipped
   # for the change under review. A skipped job reports as skipped, which a required status check

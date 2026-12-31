@@ -131,6 +131,28 @@ try {
   check('serialize matches FormData for visible controls',
     JSON.stringify(parity.native) === JSON.stringify(parity.payload), JSON.stringify(parity));
 
+  const shapes = await p.evaluate(() => {
+    const runtime = window.AuroraFormsRuntime;
+    const build = (attrs) => {
+      const form = document.createElement('form');
+      Object.keys(attrs).forEach((name) => form.setAttribute(name, attrs[name]));
+      return form;
+    };
+    return {
+      full: runtime.attributes(build({ action: '/send', method: 'GET', target: '_blank', dir: 'rtl' })),
+      auto: runtime.attributes(build({ action: '/send', method: 'put', target: '_top', dir: 'auto' })),
+      none: runtime.attributes(build({})),
+      missing: runtime.attributes(null),
+      autoDir: runtime.serialize(build({ action: '/send', method: 'get', dir: 'auto' })).dir
+    };
+  });
+  check('attributes() normalizes action, method, target and dir',
+    shapes.full.action === '/send' && shapes.full.method === 'get' && shapes.full.target === '_blank' && shapes.full.dir === 'rtl'
+      && shapes.auto.action === '/send' && shapes.auto.method === 'post' && shapes.auto.target === '_self' && shapes.auto.dir === 'auto'
+      && shapes.none.action === '' && shapes.none.method === 'post' && shapes.none.target === '_self' && shapes.none.dir === ''
+      && shapes.missing.action === '' && shapes.missing.method === 'post' && shapes.missing.target === '_self' && shapes.missing.dir === ''
+      && shapes.autoDir === 'auto', JSON.stringify(shapes));
+
   const nativeSubmit = await p.evaluate(() => {
     const form = document.querySelector('form');
     form.querySelector('[name="other"]').value = 'Friend';

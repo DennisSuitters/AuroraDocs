@@ -114,9 +114,18 @@ try {
     const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
     ed.editable.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
     await new Promise((res) => setTimeout(res, 150));
-    return { peers: window.b.getPlugin('collab').peers().map((p) => p.user.name), chips: Array.from(window.b.root.querySelectorAll('.aurora-collab-chip')).map((c) => c.textContent) };
+    const strip = window.b.root.querySelector('.aurora-collab-peers');
+    return {
+      peers: window.b.getPlugin('collab').peers().map((p) => p.user.name),
+      chips: Array.from(window.b.root.querySelectorAll('.aurora-collab-chip')).map((c) => c.textContent),
+      peersRole: strip && strip.getAttribute('role'),
+      peersLabel: strip && strip.getAttribute('aria-label')
+    };
   });
   check('presence names reach the other editor', presence.peers.includes('Ada') && presence.chips.includes('Ada'), JSON.stringify(presence));
+  check('the peer strip is a labelled group',
+    presence.peersRole === 'group' && !!presence.peersLabel,
+    JSON.stringify({ role: presence.peersRole, label: presence.peersLabel }));
 
   const wrongRoom = await p.evaluate(() => {
     const a = window.a.getPlugin('collab');

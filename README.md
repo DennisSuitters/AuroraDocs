@@ -152,10 +152,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1187.7 KB, 353.5 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1188.9 KB, 354.1 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (386.9 KB, 114.5 KB gzip, against 119.9 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (387.9 KB, 114.8 KB gzip, against 120.2 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -180,6 +180,11 @@ import AuroraDocs from 'auroradocs';            // or: import { AuroraDocs } fro
 import type { AuroraDocsOptions, AuroraEditor } from 'auroradocs';
 const editor = await AuroraDocs.create('#editor', { theme: 'light' });
 ```
+
+The ES module files — the core and each plugin's `aurora-<name>.esm.js` entry — are browser
+entries, not Node or server entries. They need `window` and a DOM; importing the core in Node
+without `window` fails with `TypeError: Cannot set properties of undefined (setting 'AuroraDocs')`.
+Use `server/render.mjs` for DOM-free stored-HTML rendering in Node.
 
 A page with several editors can create them in one call and reach the ones beyond the first with
 `AuroraDocs.get(element)` (or `AuroraDocs.instances()`), or take them all at once from
@@ -254,7 +259,7 @@ The core is split across many files in `js/` for reading. `npm run build` combin
 | File | What it is |
 | --- | --- |
 | `dist/auroradocs.js` | Every core file in `js/`, concatenated in load order. Readable. |
-| `dist/auroradocs.esm.js` | The same core as an ES module (`export default` and `export { AuroraDocs }`). |
+| `dist/auroradocs.esm.js` | The same core as a browser ES module (`export default` and `export { AuroraDocs }`); needs `window` and a DOM. |
 | `dist/auroradocs.min.js` | The same core, minified, with `auroradocs.min.js.map`. |
 | `dist/auroradocs.lite.js` | The core without table editing and column resizing, readable. |
 | `dist/auroradocs.lite.min.js` | Its minified twin, with a source map. |
@@ -268,7 +273,8 @@ The core is split across many files in `js/` for reading. `npm run build` combin
 Load `auroradocs.min.css` and `auroradocs.min.js`, then any plugins you use from
 `dist/plugins/<name>/` (or the readable source in `plugins/<name>/`). Plugins are never bundled:
 they stay separate add-ons, and `plugins/<name>/` keeps each plugin's readable source, ES module
-twin, demo page and content. `npm run build` writes each plugin's minified script under
+entry (a thin wrapper that imports the core module and the classic script; the two lazy-chunk
+plugins keep their body inline for `import.meta.url`), demo page and content. `npm run build` writes each plugin's minified script under
 `dist/plugins/` and mirrors its runtime files there: readable and minified scripts, lazy chunks,
 CSS, content, `manifest.json` and `registry.json`; the JSON Schema files stay in `plugins/` because
 no page fetches them. The final icons are in `dist/icons/`
@@ -290,6 +296,7 @@ The build steps (`npm run build` runs the first four plus the plugin ES module a
 | `node build-watermark-css.mjs` | Writes the watermark rules from `plugins/watermark/aurora-watermark.css` into `css/auroradocs.css` (scoped to `.aurora-editable`) and `js/aurora-extras.js` (print preview and print window). `--check` verifies they are current. |
 | `node build-core.js` | Concatenates the core files into `dist/auroradocs.js`, with the built toast script from `../AuroraToasts/dist/`. It fails if a file in `js/` is neither bundled nor listed as excluded. |
 | `node build-min.mjs` | Minifies into `auroradocs.min.js` and `auroradocs.min.css` (both with source maps), and removes superseded build files. It writes each plugin's minified script under `dist/plugins/` (`plugins/x/aurora-x.js` → `dist/plugins/x/aurora-x.min.js`), mirrors the readable scripts and plugin runtime assets there, removes old `plugins/**/*.min.js` copies from source folders, and copies `icons/` and `lang/` to `dist/`. `--check` compares without writing (CI runs it). |
+| `node scripts/plugin-esm.mjs` | Writes each plugin's browser-only `aurora-<name>.esm.js` entry: a thin import of the core module and classic script, or the inline body for the two lazy-chunk plugins. `--check` compares without writing. |
 | `node scripts/size-report.mjs` | Not part of `npm run build`: measures every published file and plugin against the budgets and rewrites the documented sizes (`--write`); `--check` is part of `npm run check`. See [Size budgets](docs/DEVELOPING.md#size-budgets). |
 | `node scripts/docs-page-list.mjs` | Rewrites the page lists in this README and in `docs/DEVELOPING.md` from `DOC_PAGES` (`--write`, or `npm run docs:pages`); `--check` is part of `npm run check`. |
 

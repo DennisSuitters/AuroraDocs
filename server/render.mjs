@@ -10,8 +10,10 @@
  *   const { html, issues } = render(storedHtml, { lang: 'de' });
  *
  * The tag and attribute allowlists mirror sanitizer/rules.json; test/server-render.mjs fails if
- * they drift. iframe is intentionally absent: only the browser editor's YouTube check may keep
- * an embed, and a server should not be the place that decides that.
+ * they drift. iframe is absent by default: only the browser editor's YouTube check may keep an
+ * embed. A host that stores editor HTML can pass { allowYouTube: true } to sanitize() to keep the
+ * same bare youtube-nocookie embed, with fixed attributes and no children; render() keeps it only
+ * for the html profile and drops it from email and plain output.
  */
 import { linkTypesFor, typeOfHref, SAFE_HREF } from '../scripts/link-policy.mjs';
 
@@ -68,7 +70,9 @@ const URL_ATTRS = new Set(['href', 'src', 'poster', 'action']);
 const STYLE_SET = new Set(ALLOWED_STYLES);
 const DATA_ATTR = /^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$/;
 const CLASS_PATTERN = /^[\w-]{1,64}$/;
-const STYLE_VALUE_DENY = /url\s*\(|expression\s*\(|javascript:|@import|\\/i;
+const STYLE_VALUE_DENY = /url\s*\(|image-set\s*\(|expression\s*\(|javascript:|@import|\\/i;
+const YOUTUBE_EMBED = /^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_ATTRS = ['src', 'width', 'height', 'title', 'allow', 'allowfullscreen', 'frameborder', 'loading', 'referrerpolicy'];
 const TRANSFORM_OK = /^rotate\(\s*-?\d{1,3}(\.\d+)?deg\s*\)$/;
 const DATA_IMAGE_SVG = /^data:image\/(png|jpe?g|gif|webp|svg\+xml|bmp)/i;
 const DATA_MEDIA = /^data:(image\/(png|jpe?g|gif|webp|bmp)|video\/|audio\/)/i;
@@ -314,9 +318,29 @@ function parseTag(input, i) {
   return { name, attrs, selfClosing, end: j + 1 };
 }
 
+/** Keeps only a bare YouTube embed, with the allowed attributes fixed and no children. */
+function youtubeEmbed(rawAttrs) {
+  const allowed = new Set(YOUTUBE_ATTRS);
+  const attrs = new Map();
+  for (const [rawName, rawValue] of rawAttrs) {
+    const name = rawName.toLowerCase();
+    if (!allowed.has(name) || attrs.has(name)) continue;
+    attrs.set(name, rawValue);
+  }
+  const src = String(attrs.get('src') || '').trim();
+  if (!YOUTUBE_EMBED.test(src)) return '';
+  attrs.set('src', src);
+  attrs.set('loading', 'lazy');
+  attrs.set('referrerpolicy', 'strict-origin-when-cross-origin');
+  attrs.set('allowfullscreen', '');
+  return '<iframe' + YOUTUBE_ATTRS.filter((name) => attrs.has(name))
+    .map((name) => ' ' + name + '="' + escapeAttr(attrs.get(name)) + '"').join('') + '></iframe>';
+}
+
 /**
  * Sanitises an HTML string with no DOM. Returns the cleaned markup.
  * `issues` collects what was dropped (untrusted input diagnostics).
+ * `allowYouTube` keeps only the bare YouTube embed the browser editor accepts; false by default.
  */
 export function sanitize(html, opts = {}) {
   const input = String(html == null ? '' : html).slice(0, MAX_LENGTH);
@@ -369,6 +393,17 @@ export function sanitize(html, opts = {}) {
       skippedForms += 1;
       issues.push({ level: 'warning', message: 'dropped nested <form>' });
       continue;
+    }
+
+    if (tag.name === 'iframe' && opts.allowYouTube === true) {
+      const embed = youtubeEmbed(tag.attrs);
+      if (embed) {
+        out += embed;
+        // An iframe is an empty frame: drop all fallback content up to its closing tag.
+        const close = /<\/iframe\b[^>]*>/i.exec(input.slice(i));
+        i = close ? i + close.index + close[0].length : input.length;
+        continue;
+      }
     }
 
     if (dropWithContent.has(tag.name)) {
@@ -463,7 +498,10 @@ export function emailMarkup(clean) {
 /** The stored markup written in one profile, matching the browser's formatMarkup(). */
 export function formatMarkup(html, markup, opts = {}) {
   const mode = normalizeMarkup(markup);
-  const clean = sanitize(html, Object.assign({}, opts, { markup: mode }));
+  const clean = sanitize(html, Object.assign({}, opts, {
+    markup: mode,
+    allowYouTube: mode === 'html' && opts.allowYouTube === true
+  }));
   if (mode === 'plain') {
     return toText(clean).split(/\n/).map((line) => '<p>' + escapeText(line) + '</p>').join('');
   }

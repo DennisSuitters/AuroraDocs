@@ -291,7 +291,7 @@ return array(
     "dataAttrPattern" => "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern" => "^[\\w-]{1,64}$",
     "classPrefixDeny" => "aurora-",
-    "styleValueDeny" => "url\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
+    "styleValueDeny" => "url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
     "transformPattern" => "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
     "youtubeEmbed" => "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
     "youtubeAttrs" => array(

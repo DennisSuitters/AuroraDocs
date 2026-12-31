@@ -221,9 +221,10 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `search.html` | the search index collected while building the other pages |
 | `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
 
-**Plugin folders.** `plugins/<name>/` holds a plugin's readable source, its ES module twin, its
-generated demo page (`index.html`) and any content it reads; `build-min` writes its minified script
-under `dist/plugins/`. One library does not sit in its plugin's folder: the
+**Plugin folders.** `plugins/<name>/` holds a plugin's readable source, its generated browser-only ES
+module entry, its generated demo page (`index.html`) and any content it reads; the entry is a thin import
+of the core module and the classic script, except for the two lazy-chunk plugins whose inline body
+uses `import.meta.url`; `build-min` writes its minified script under `dist/plugins/`. One library does not sit in its plugin's folder: the
 Blocks picker's source is `plugins/snippets/aurora-snippets.js`, while its blocks are in
 `plugins/blocks/content/`, beside the unrelated `blocks` plugin (Block outlines). The manifest records
 that as `content` on the entry, the plugin page renders it as a **Content** row and a note, and

@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { pluginFiles } from '../scripts/plugin-files.mjs';
+import { minPluginPath } from '../scripts/plugin-paths.mjs';
 import { GROUPS } from '../scripts/plugin-groups.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -263,7 +264,7 @@ check('entries match what their files do', wrong.length === 0, wrong.join('; '))
 // Minified twins exist, are current enough to be smaller, and are not listed as sources.
 const twinProblems = [];
 for (const e of entries) {
-  const min = path.join(PLUGINS, e.file.replace(/\.js$/, '.min.js'));
+  const min = path.join(ROOT, minPluginPath(e.file));
   if (!fs.existsSync(min)) { twinProblems.push('missing ' + path.basename(min)); continue; }
   if (fs.statSync(min).size >= fs.statSync(path.join(PLUGINS, e.file)).size) twinProblems.push('not smaller: ' + path.basename(min));
 }
@@ -298,7 +299,7 @@ for (const c of CHUNKS) {
   const chunk = chunkSize ? fs.readFileSync(chunkPath, 'utf8') : '';
   const mainSrc = fs.readFileSync(path.join(PLUGINS, c.main), 'utf8');
   const base = path.basename(c.file, '.js');
-  const minPath = chunkPath.replace(/\.js$/, '.min.js');
+  const minPath = path.join(ROOT, minPluginPath(c.file));
   check('the ' + c.label + ' chunk exists and stays under ' + c.maxKB + ' KB',
     chunkSize > 1000 && chunkSize < c.maxKB * 1024,
     chunkSize ? Math.round(chunkSize / 1024) + ' KB' : 'missing');

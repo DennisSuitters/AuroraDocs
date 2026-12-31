@@ -241,6 +241,19 @@
     else values[name] = [values[name], value];
   }
 
+  /** The form's normalized action, method, target and direction. */
+  function attributes(form) {
+    var get = form && form.getAttribute ? function (name) { return form.getAttribute(name); } : function () { return null; };
+    var method = (get('method') || 'post').toLowerCase() === 'get' ? 'get' : 'post';
+    var dir = get('dir');
+    return {
+      action: get('action') || '',
+      method: method,
+      target: get('target') === '_blank' ? '_blank' : '_self',
+      dir: dir === 'rtl' || dir === 'ltr' || dir === 'auto' ? dir : ''
+    };
+  }
+
   function serialize(form) {
     var values = {};
     if (!form || form.nodeName !== 'FORM') {
@@ -260,11 +273,12 @@
       }
       addValue(values, el.name, String(el.value).replace(/\r\n?/g, '\n'));
     });
+    var attrs = attributes(form);
     return {
-      action: form.getAttribute('action') || '',
-      method: (form.getAttribute('method') || 'post').toLowerCase() === 'get' ? 'get' : 'post',
-      target: form.getAttribute('target') === '_blank' ? '_blank' : '_self',
-      dir: form.getAttribute('dir') || '',
+      action: attrs.action,
+      method: attrs.method,
+      target: attrs.target,
+      dir: attrs.dir,
       values: values
     };
   }
@@ -589,6 +603,7 @@
     apply: apply,
     attach: attach,
     detach: detach,
+    attributes: attributes,
     serialize: serialize,
     validate: validate,
     submit: submit,

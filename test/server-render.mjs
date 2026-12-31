@@ -52,6 +52,25 @@ check('javascript: URLs are removed', !/javascript:/i.test(hostile), hostile);
 check('data: text/html images are removed', !/data:text\/html/i.test(hostile), hostile);
 check('allowed markup is kept', /<p>Hi<\/p>/.test(hostile) && /<a [^>]*target="_blank"[^>]*>link<\/a>/.test(hostile) && /rel="noopener noreferrer"/.test(hostile), hostile);
 
+const youtubeSource = '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="Video" onload="alert(1)" srcdoc="<script>x</script>">'
+  + '<img src=x onerror="alert(2)"><script>alert(3)</script></iframe><p>After</p>';
+const youtube = server.sanitize(youtubeSource, { allowYouTube: true });
+check('allowYouTube keeps only a bare YouTube embed and drops its children',
+  /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ"/.test(youtube)
+    && /title="Video"/.test(youtube) && /loading="lazy"/.test(youtube)
+    && /referrerpolicy="strict-origin-when-cross-origin"/.test(youtube)
+    && /allowfullscreen=""/.test(youtube) && /<p>After<\/p>/.test(youtube)
+    && !/<img|<script|onload|srcdoc|onerror|alert/i.test(youtube), youtube);
+check('allowYouTube refuses other hosts and malformed YouTube URLs',
+  !/<iframe/i.test(server.sanitize('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>', { allowYouTube: true }))
+    && !/<iframe/i.test(server.sanitize('<iframe src="https://www.youtube-nocookie.com/embed/abc?autoplay=1"></iframe>', { allowYouTube: true })), 'unsafe embed kept');
+check('default sanitize and email rendering still drop YouTube embeds',
+  !/<iframe/i.test(server.sanitize(youtubeSource))
+    && !/<iframe/i.test(server.render(youtubeSource, { markup: 'email', allowYouTube: true }).html)
+    && !/<iframe/i.test(server.render(youtubeSource, { markup: 'plain', allowYouTube: true }).html)
+    && /<iframe/i.test(server.render(youtubeSource, { markup: 'html', allowYouTube: true }).html),
+  server.render(youtubeSource, { markup: 'email', allowYouTube: true }).html);
+
 /* ---------- editor markup ---------- */
 
 const doc = server.sanitize('<h1 class="title">Report</h1><p style="color:#b00;background:url(x)">Red</p>' +
@@ -62,6 +81,9 @@ const doc = server.sanitize('<h1 class="title">Report</h1><p style="color:#b00;b
   '<div class="docx-header"><p>Header</p></div>');
 check('headings, classes and safe styles survive', /<h1 class="title">Report<\/h1>/.test(doc) && /color: #b00/.test(doc), doc);
 check('CSS with url() is dropped but the other declarations stay', !/url\(/.test(doc), doc);
+const styleSet = server.sanitize('<p style="color:red;list-style:image-set(\'https://evil.example/a.png\' 1x)">x</p>');
+check('CSS image-set() is dropped but the other declarations stay',
+  !/image-set/i.test(styleSet) && /color:\s*red/.test(styleSet), styleSet);
 check('equations and footnotes survive', /class="math"/.test(doc) && /data-note="Note"/.test(doc), doc);
 check('tables keep their structure and attributes', /<th scope="col">A<\/th>/.test(doc) && /<td colspan="2">B<\/td>/.test(doc), doc);
 

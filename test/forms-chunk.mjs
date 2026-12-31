@@ -7,10 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer, launchBrowser, createChecker } from './lib/browser.mjs';
+import { minPluginPath } from '../scripts/plugin-paths.mjs';
 
 const BASE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGIN = path.join(BASE_DIR, 'plugins/forms/aurora-forms.js');
 const CHUNK = path.join(BASE_DIR, 'plugins/forms/forms-builder.js');
+const MIN_CHUNK = path.join(BASE_DIR, minPluginPath('forms/forms-builder.js'));
 
 const { check, finish } = createChecker();
 const mainSource = fs.readFileSync(PLUGIN, 'utf8');
@@ -18,8 +20,8 @@ const chunkSource = fs.readFileSync(CHUNK, 'utf8');
 
 /* ---------- source split ---------- */
 check('the builder chunk exists as source and as a minified twin',
-  fs.existsSync(CHUNK) && fs.existsSync(CHUNK.replace(/\.js$/, '.min.js'))
-    && fs.statSync(CHUNK.replace(/\.js$/, '.min.js')).size < fs.statSync(CHUNK).size,
+  fs.existsSync(CHUNK) && fs.existsSync(MIN_CHUNK)
+    && fs.statSync(MIN_CHUNK).size < fs.statSync(CHUNK).size,
   fs.existsSync(CHUNK) ? Math.round(fs.statSync(CHUNK).size / 1024) + ' KB' : 'missing');
 check('the builder dialogs live in the chunk, not in the main plugin',
   /registerModal\('forms'/.test(chunkSource) && /registerModal\('forms-element'/.test(chunkSource)

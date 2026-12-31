@@ -152,7 +152,7 @@ const pluginNames = new Set((manifest.modules || []).concat(manifest.plugins || 
 function pluginOptionShape(name) {
   const dir = path.join(ROOT, 'plugins', name);
   if (!fs.existsSync(dir)) return new Set();
-  const sourceFile = fs.readdirSync(dir).find((file) => /^aurora-.*\.js$/.test(file) && !file.includes('.min.'));
+  const sourceFile = fs.readdirSync(dir).find((file) => /^aurora-.*\.js$/.test(file) && !file.includes('.min.') && !file.endsWith('.esm.js'));
   if (!sourceFile) return new Set();
   const source = fs.readFileSync(path.join(dir, sourceFile), 'utf8');
   const keys = new Set();

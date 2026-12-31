@@ -147,6 +147,12 @@ const cases = [
     must: (d) => d.handlers === false && d.tags.form && d.tags.input && d.tags.select
       && d.tags.textarea && d.tags.button && d.forms === 1,
     why: 'the tokenizer and DOM parser must agree on malformed source'
+  },
+  {
+    name: 'image-set() in a style is dropped in every runtime',
+    html: '<p style="color:red;list-style:image-set(\'https://evil.example/a.png\' 1x)">x</p>',
+    must: (d) => d.styleImageSet === false && d.styleKept === true,
+    why: 'CSS image-set() can load a remote URL just like url()'
   }
 ];
 
@@ -192,6 +198,8 @@ function decisions(html) {
     aria: /aria-describedby\s*=/i.test(html),
     watermark: /contenteditable="false"/i.test(html) && /aria-hidden="true"/i.test(html),
     watermarkBad: /contenteditable="true"/i.test(html) || /aria-hidden="maybe"/i.test(html),
+    styleImageSet: /image-set\s*\(/i.test(html),
+    styleKept: /color:\s*red/i.test(html),
     forms: (html.match(/<form\b/gi) || []).length,
     classes: [...new Set(classes)].sort(),
     names: [...new Set(attrValues(html, 'name'))].sort(),
@@ -200,7 +208,7 @@ function decisions(html) {
 }
 
 const PARITY = ['tags', 'password', 'file', 'handlers', 'javascript', 'showIfValid',
-  'showIfInvalid', 'privacy', 'aria', 'watermark', 'watermarkBad', 'forms', 'classes', 'names', 'fors'];
+  'showIfInvalid', 'privacy', 'aria', 'watermark', 'watermarkBad', 'styleImageSet', 'styleKept', 'forms', 'classes', 'names', 'fors'];
 
 function diff(a, b, label, other) {
   const lines = [];

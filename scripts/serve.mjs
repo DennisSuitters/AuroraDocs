@@ -77,20 +77,39 @@ function parseArgs(argv) {
   return { host, port };
 }
 
+function blockedPath(relative) {
+  if (!relative || relative.includes('\0') || relative.includes('\\')) return true;
+  return relative.split('/').some((part) => part.startsWith('.') || part === 'node_modules');
+}
+
+function insideRoot(base, file) {
+  return file === base || file.startsWith(base + path.sep);
+}
+
 function resolveFile(root, relative) {
-  if (relative.includes('\0')) return null;
-  const base = path.resolve(root);
-  let file = path.resolve(base, relative.replace(/^\/+/, ''));
-  if (file !== base && !file.startsWith(base + path.sep)) return null;
+  if (blockedPath(relative)) return null;
+  let base;
+  try {
+    base = fs.realpathSync(path.resolve(root));
+  } catch {
+    return null;
+  }
+  const candidate = path.resolve(base, relative.replace(/^\/+/, ''));
+  if (!insideRoot(base, candidate)) return null;
+  let file;
   let stat;
   try {
+    file = fs.realpathSync(candidate);
+    if (!insideRoot(base, file)) return null;
     stat = fs.statSync(file);
   } catch {
     return null;
   }
   if (stat.isDirectory()) {
-    file = path.join(file, 'index.html');
+    const index = path.join(file, 'index.html');
     try {
+      file = fs.realpathSync(index);
+      if (!insideRoot(base, file)) return null;
       stat = fs.statSync(file);
     } catch {
       return null;

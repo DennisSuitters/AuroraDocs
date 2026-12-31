@@ -78,8 +78,8 @@ The optional endpoints are demos with no authentication, authorisation or CSRF p
 
 | File | Format | Use |
 | --- | --- | --- |
-| `dist/auroradocs.js` | Classic script and CommonJS (`main`, `require`) | The core editor as a global (`AuroraDocs`). |
-| `dist/auroradocs.esm.js` | ES module (`module`, `import`) | Bundlers and modern `<script type="module">`. |
+| `dist/auroradocs.js` | Classic script and CommonJS (`main`, `require`) | The core editor as a global (`AuroraDocs`) in a browser; needs `window` and a DOM. |
+| `dist/auroradocs.esm.js` | ES module (`module`, `import`) | Bundlers and modern `<script type="module">` in a browser; needs `window` and a DOM. |
 | `dist/auroradocs.lite.js`, `dist/auroradocs.full.js` | Classic scripts | Lite leaves out table editing and column resizing; full is the core plus every shipped plugin except the `example` API demo. |
 | `dist/*.min.js` and `dist/*.min.css` | Minified, with source maps | Production pages. |
 | `dist/plugins/<name>/` | Mirrored readable and minified scripts, lazy chunks, CSS and content | Runtime assets for each plugin when serving `dist/` as a complete site root. |
@@ -87,12 +87,17 @@ The optional endpoints are demos with no authentication, authorisation or CSRF p
 | `css/auroradocs.css` | Readable stylesheet | Editing and debugging; pairs with any bundle. |
 | `server/render.mjs` | ES module | DOM-free `sanitize`, `toText` and `render` for Node, Workers, Deno and Bun. |
 | `adapters/react.js`, `adapters/element.js` | React wrapper, `<aurora-docs>` custom element | Framework use; see [framework integration](FRAMEWORKS.md). |
-| `plugins/<name>/` (readable source, ES module twin, demo page and its `content/`), `dist/plugins/<name>/` (minified script and runtime assets), `lang/`, `icons/` | Optional assets | Loaded on demand by the manifest and the relevant plugin. |
+| `plugins/<name>/` (readable source, browser ES module entry, demo page and its `content/`), `dist/plugins/<name>/` (minified script and runtime assets), `lang/`, `icons/` | Optional assets | Loaded on demand by the manifest and the relevant plugin. |
 
 Server-side rendering means rendering **stored, already-sanitised HTML** with `server/render.mjs`
-and mounting the editor over it in the browser. The editor bundle touches `window` and `document` at
-load, so importing it in Node without a DOM is not supported; import it only in the browser, or use
-jsdom in a test.
+and mounting the editor over it in the browser. The editor bundle and each plugin's ES module entry
+(`aurora-<name>.esm.js`) need `window` at load, and the inline `forms` and `templates` entries also
+need `document` at load, so importing them in Node without a DOM is not supported; import them only
+in the browser, or use jsdom in a test. Importing the core ES module without `window` fails with
+`TypeError: Cannot set properties of undefined (setting 'AuroraDocs')`, and plugin entries fail
+through it; setting `window` alone still fails for `forms` and `templates`. The CommonJS
+`dist/auroradocs.js` entry needs `window` too: `require()` in Node without it fails with
+`ReferenceError: window is not defined`.
 
 ## Vendored pieces
 

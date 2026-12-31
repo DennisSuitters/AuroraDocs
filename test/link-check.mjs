@@ -46,6 +46,25 @@ await p.waitForTimeout(150);
 const rem = await p.evaluate(() => window.auroraEditors.top.getPlugin('link-check').run({ remote: true }));
 note('remote check: a live page is ok and a 404 is broken', rem.ok === 1 && rem.broken.length === 1 && rem.broken[0].reason === 'http', JSON.stringify(rem));
 
+// A same-origin link that refuses HEAD is not retried with GET, and the probe sends no cookies.
+await p.context().addCookies([{ name: 'probe', value: 'secret', url: BASE }]);
+const headOnly = [];
+await p.route(BASE + '/head-refuses', (route) => {
+  const req = route.request();
+  headOnly.push({ method: req.method(), cookie: req.headers()['cookie'] || '' });
+  if (req.method() === 'HEAD') route.fulfill({ status: 405, body: '' });
+  else route.fulfill({ status: 200, contentType: 'text/html', body: '<p>ok</p>' });
+});
+await p.evaluate((base) => window.auroraEditors.top.setHTML('<p><a href="' + base + '/head-refuses">Head refuses</a></p>'), BASE);
+await p.waitForTimeout(150);
+const headRun = await p.evaluate(() => window.auroraEditors.top.getPlugin('link-check').run({ remote: true }));
+note('same-origin remote check sends no cookies and does not fall back to GET',
+  headRun.ok === 0 && headRun.unknown.length === 1
+    && headOnly.some((x) => x.method === 'HEAD') && headOnly.every((x) => x.method === 'HEAD' && !x.cookie),
+  JSON.stringify({ headRun, headOnly }));
+await p.unroute(BASE + '/head-refuses');
+await p.context().clearCookies();
+
 // An optional page index: a draft target and a page that is not in the index are reported,
 // a published page counts as ok, a PDF link is not treated as a page, and no index keeps the
 // old behaviour (site links are not reported at all).

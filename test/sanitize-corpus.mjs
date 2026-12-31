@@ -45,6 +45,7 @@ const CASES = [
   { name: 'iframe srcdoc is removed', html: '<iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>', absent: [/<iframe/i, /srcdoc/i] },
   { name: 'youtube embed is kept', html: '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe>', present: [/youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/, /loading="lazy"/, /referrerpolicy/] },
   { name: 'youtube embed keeps no srcdoc', html: '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" srcdoc="<script>x</script>"></iframe>', absent: [/srcdoc/i], present: [/youtube-nocookie/] },
+  { name: 'youtube embed drops fallback children', html: '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"><img src=x onerror=alert(1)><script>alert(1)</script></iframe>', absent: [/<img/i, /<script/i, /onerror/i, /alert/], present: [/youtube-nocookie/] },
   { name: 'svg element is removed with its content', html: '<svg onload="alert(1)"><circle/></svg><p>after</p>', absent: [/<svg/i, /onload/i, /<circle/i], present: [/<p>after<\/p>/] },
   { name: 'template content is removed', html: '<template><script>alert(1)</script></template><p>x</p>', absent: [/<template/i, /<script/i] },
   { name: 'form controls stay while handlers go', html: '<form action="/x"><input value="1" onfocus="alert(1)"><button>b</button></form>', absent: [/onfocus/i], present: [/<form/, /<input/, /<button/] },
@@ -75,6 +76,7 @@ const CASES = [
 
   // CSS
   { name: 'url() in a style is dropped', html: '<p style="color:red;background:url(javascript:alert(1))">x</p>', absent: [/url\(/i], present: [/color:\s*red/] },
+  { name: 'image-set() in a style is dropped', html: '<p style="color:red;list-style:image-set(\'https://evil.example/a.png\' 1x)">x</p>', absent: [/image-set/i], present: [/color:\s*red/] },
   { name: 'expression() in a style is dropped', html: '<p style="color:red;width:expression(alert(1))">x</p>', absent: [/expression/i], present: [/color:\s*red/] },
   { name: 'rotation is kept, other transforms are dropped', html: '<p style="transform: rotate(45deg)">x</p><p style="transform: translateX(10px)">y</p>', present: [/rotate\(45deg\)/], absent: [/translateX/i] },
 

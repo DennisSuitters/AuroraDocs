@@ -332,7 +332,7 @@
       // A group that does not fit on the first row moves into this button's flyout as a unit.
       var overflow = make('button', {
         type: 'button', class: 'aurora-btn aurora-ribbon-overflow', hidden: true,
-        'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': self.t('ribbonMoreGroups')
+        'aria-expanded': 'false', 'aria-label': self.t('ribbonMoreGroups')
       }, [make('span', { class: 'aurora-ribbon-overflow-label', text: self.t('ribbonOverflow') })]);
       overflow.addEventListener('mousedown', function (e) { e.preventDefault(); });
       overflow.addEventListener('click', function () { self._openRibbonOverflow(overflow); });
@@ -1412,7 +1412,7 @@
           this._flatMore = make('button', {
             type: 'button', class: 'aurora-btn aurora-toolbar-more', hidden: true,
             'data-tooltip': this.t('toolbarMore'), 'aria-label': this.t('toolbarMore'),
-            'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+            'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-disabled': 'false'
           }, [make('span', { class: 'aurora-btn-text', text: '⋯' })]);
           this._flatMore.addEventListener('mousedown', function (e) { e.preventDefault(); });
           this._flatMore.addEventListener('click', function (e) { e.stopPropagation(); self._openToolbarMore(); });
@@ -1509,10 +1509,12 @@
     if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
       type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
-      'data-tooltip': tip, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-disabled': 'false'
+      'data-tooltip': tip, 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     if (!icon) pop.setAttribute('data-icon-name', iconKeyName);
     pop.setAttribute('aria-label', label);
+    var popupRole = cmd.panelRole || 'menu';
+    if (popupRole === 'menu' || popupRole === 'dialog') pop.setAttribute('aria-haspopup', popupRole);
     if (sc) pop.setAttribute('aria-keyshortcuts', this._ariaKeys(sc));
     if (cmd.type === 'font') {
       pop.classList.add('aurora-btn-wide');
@@ -1775,7 +1777,7 @@
     var btn = make('button', {
       type: 'button', class: 'aurora-menubtn', 'data-cmd': cmd.name, 'data-access-key': key,
       // The menu opens with its underlined letter while the bar has focus (see _onMenuBarKey).
-      'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
+      'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-keyshortcuts': key.toUpperCase(),
       'aria-label': label, title: label + ' (' + key.toUpperCase() + ')'
     }, content);
     if (!icon) btn.setAttribute('data-icon-name', iconKey(cmd.icon || cmd.name));
@@ -1904,7 +1906,7 @@
   P._setupCollapsedSide = function () {
     var self = this;
     this.railButton = make('button', {
-      type: 'button', class: 'aurora-btn aurora-side-rail', 'aria-haspopup': 'true', 'aria-expanded': 'false',
+      type: 'button', class: 'aurora-btn aurora-side-rail', 'aria-expanded': 'false',
       'aria-label': this.t('tools') || 'Tools', 'data-tooltip': this.t('tools') || 'Tools'
     }, [make('span', { class: 'aurora-btn-text', text: this.t('tools') || 'Tools' })]);
     this.railButton.addEventListener('mousedown', function (e) { e.preventDefault(); });
@@ -1953,7 +1955,7 @@
     // A command chosen from the panel closes it; the command then runs as usual.
     this._sidePanelPick = function (e) {
       if (e.target.closest && e.target.closest('.aurora-btn, .aurora-popover-item') && !e.target.closest('.aurora-tb-pin')) {
-        if (!e.target.closest('[aria-haspopup="true"], [aria-expanded]')) self._closeSidePanel(false);
+        if (!e.target.closest('[aria-haspopup], [aria-expanded]')) self._closeSidePanel(false);
       }
     };
     setTimeout(function () {
@@ -2856,10 +2858,10 @@
       role: 'dialog', 'aria-modal': 'true', 'aria-label': this.t('commandPalette') });
     var input = make('input', { type: 'search', class: 'aurora-command-search', placeholder: this.t('commandPalettePlaceholder'),
       'aria-label': this.t('commandPalette'), role: 'combobox', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
-      'aria-controls': 'aurora-command-list-' + this.uid });
+      'aria-haspopup': 'listbox', 'aria-controls': 'aurora-command-list-' + this.uid });
     var hint = make('div', { class: 'aurora-command-hint', text: this.t('commandPaletteHint') });
     var list = make('div', { class: 'aurora-command-list', role: 'listbox', id: 'aurora-command-list-' + this.uid });
-    var empty = make('div', { class: 'aurora-command-empty', text: this.t('commandPaletteEmpty'), hidden: true });
+    var empty = make('div', { class: 'aurora-command-empty', role: 'status', text: this.t('commandPaletteEmpty'), hidden: true });
     panel.appendChild(input); panel.appendChild(hint); panel.appendChild(list); panel.appendChild(empty);
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
@@ -2899,6 +2901,7 @@
       self._palette.items = shown;
       empty.hidden = shown.length > 0;
       list.hidden = !shown.length;
+      input.setAttribute('aria-expanded', String(shown.length > 0));
       if (self._palette.active >= shown.length) self._palette.active = 0;
       shown.forEach(function (cmd, i) {
         var label = self.t(cmd.label || cmd.name);

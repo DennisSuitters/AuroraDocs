@@ -117,3 +117,36 @@ Both endpoints require the demo flag, accept loopback clients only unless
 `AURORA_SAVE_CSRF` token through `X-Aurora-CSRF` or `_csrf`. Shared guards and storage live in
 `common.php`. `test/save-endpoints.mjs` covers the flags, permissions, storage refusal and CSRF
 checks.
+
+## Full-project security review — hardened
+
+- The sanitisers (`js/aurora-sanitize.js`, `server/render.mjs`, `sanitizer/sanitize.php`) reject
+  CSS `image-set()` values that can load a remote URL without `url()`. The browser and PHP
+  sanitisers drop the fallback children of a kept YouTube iframe. The server sanitiser removes
+  iframes by default and, with `{ allowYouTube: true }` (used by the CMS example), keeps only the
+  same bare embed with fixed attributes and no children. `test/sanitize-corpus.mjs`,
+  `test/sanitizer-parity.mjs` and `test/server-render.mjs` cover these rules.
+- Trusted Types: destroy/restore and the print-document probe use `AuroraDocs.setHTML`, and the
+  print paginator clones DOM nodes instead of reparsing HTML in the fresh print window.
+  `test/trusted-types.mjs` covers restore and runs the paginator in a fresh frame under the
+  enforcing policy.
+- The dev servers (`scripts/serve.mjs`, `scripts/serve.php`) refuse dot files, `node_modules`,
+  backslashes and NUL in path segments; the Node server resolves real paths so a symlink cannot
+  escape the root. The CMS `--site` server uses the same real-path check.
+- `examples/cms/server.mjs` parses multipart saves through the 5 MB streaming body cap (including
+  chunked requests), sanitises HTML before every write including publish, keeps a bare YouTube
+  embed accepted by the editor, and rejects symlinks outside the site folder.
+  `test/cms-contract.mjs` covers these and the save-and-load round trip.
+- The pull-request test job has no issues-write token. Flake tracking runs in a separate job that
+  skips `pull_request` and reads the uploaded results artifact. Every workflow checkout uses
+  `persist-credentials: false`; `test/workflows.mjs` checks both properties.
+- DOCX, ebook and Office-paste image fetches send no cookies and accept only allowlisted image
+  responses within their size caps. Ebook export applies the same type and size checks to decoded
+  `data:` URLs. Link checking sends no cookies and does not retry same-origin links with GET.
+  Preview ignores non-`http(s)`/relative `previewUrl` and `baseUrl` values. `test/docx.mjs`,
+  `test/ebook-qa-cover.mjs`, `test/office-review.mjs`, `test/link-check.mjs` and
+  `test/preview.mjs` cover these paths.
+- The templates plugin keeps its documented trust boundary: set
+  `pluginOptions.templates.safePreview: true` when template files come from an untrusted source.
+  The default live preview expects trusted templates. `vendor/fm.php` remains a vendored
+  third-party backend, reviewed with its own project.

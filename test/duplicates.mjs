@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { pluginFiles } from '../scripts/plugin-files.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let ok = 0, total = 0;
@@ -19,10 +20,7 @@ const run = (...args) => JSON.parse(execFileSync(process.execPath,
   }));
 
 const all = run();
-const pluginTwins = fs.readdirSync(path.join(ROOT, 'plugins'), { withFileTypes: true })
-  .filter((d) => d.isDirectory())
-  .reduce((n, d) => n + fs.readdirSync(path.join(ROOT, 'plugins', d.name))
-    .filter((f) => /^aurora-.*\.min\.js$/.test(f)).length, 0);
+const pluginTwins = pluginFiles(ROOT, { minified: true }).length;
 check('the report scans the core and every plugin', all.files === pluginTwins + 1, all.files + ' files for ' + pluginTwins + ' plugin twins');
 check('pairs are at or above the requested run length', all.pairs.every((p) => p.tokens >= all.minRun));
 check('a pair names two real files and a byte estimate',

@@ -339,6 +339,10 @@ function aurora_sanitize_youtube(DOMElement $el): bool
     $el->setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     $el->setAttribute('allowfullscreen', '');
     $el->removeAttribute('srcdoc');
+    // Drop fallback children so untrusted markup cannot become active if the frame is unwrapped.
+    while ($el->firstChild !== null) {
+        $el->removeChild($el->firstChild);
+    }
     return true;
 }
 

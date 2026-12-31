@@ -1149,7 +1149,10 @@
 
     var content = document.getElementById('print-content');
     if (!content) return;
-    var sourceHtml = content.innerHTML;
+    // Keep the nodes and clone them on each pass. Reparsing an HTML string would need a
+    // TrustedHTML policy in the fresh print window, where the editor's policy does not exist.
+    var sourceNodes = Array.prototype.slice.call(content.childNodes);
+    var sourceLength = content.textContent.length;
     var oldRunning = document.querySelectorAll('body > .running');
     var i;
     for (i = 0; i < oldRunning.length; i++) oldRunning[i].parentNode.removeChild(oldRunning[i]);
@@ -1886,7 +1889,7 @@
       }
     }
     function render(force) {
-      var key = sourceHtml.length + '|' + JSON.stringify(cfg);
+      var key = sourceLength + '|' + JSON.stringify(cfg);
       if (!force && wrap && lastKey === key && imagesReady() && imageStamp(wrap) === lastImageStamp) return;
       if (wrap) rememberImages(wrap);
       if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
@@ -1902,7 +1905,7 @@
       pages.push(sample);
       current = sample;
       var source = document.createElement('div');
-      source.innerHTML = sourceHtml;
+      for (var sn = 0; sn < sourceNodes.length; sn++) source.appendChild(sourceNodes[sn].cloneNode(true));
       applyImageSizes(source);
       var nodes = Array.prototype.slice.call(source.childNodes);
       var i;
@@ -2044,7 +2047,7 @@
     var hasToc = false;
     try {
       var tocProbe = document.createElement('div');
-      tocProbe.innerHTML = html;
+      AuroraDocs.setHTML(tocProbe, html);
       hasToc = !!(tocProbe.querySelector && tocProbe.querySelector('.ad-toc-page'));
     } catch (e) { hasToc = false; }
     var needPager = cfg.pageNumbers || specHasText(headerSpec) || specHasText(footerSpec) || hasToc

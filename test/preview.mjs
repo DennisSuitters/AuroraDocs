@@ -74,12 +74,58 @@ const withUrl = await p.evaluate(async (base) => {
     initialContent: '<p>Live preview page.</p>',
     pluginOptions: { preview: { previewUrl: base + '/index.html' } }
   });
+  window.pvUrlEd = ed;
   ed.getPlugin('preview').open();
   await new Promise((resolve) => setTimeout(resolve, 150));
   return Array.from(document.querySelectorAll('.aurora-dialog-foot button')).map((x) => x.textContent);
 }, BASE);
 note('previewUrl adds the Open in new tab button',
   withUrl.some((text) => /new tab|neuem tab/i.test(text)), JSON.stringify(withUrl));
+await p.evaluate(() => {
+  if (window.pvUrlEd) {
+    window.pvUrlEd.closeModals();
+    window.pvUrlEd.destroy();
+    const host = document.getElementById('pv-url');
+    if (host) host.remove();
+  }
+});
+const unsafeUrls = await p.evaluate(async (base) => {
+  const cases = [
+    { previewUrl: 'javascript:alert(1)', baseUrl: 'javascript:alert(2)' },
+    { previewUrl: 'data:text/html,<script>alert(1)</script>', baseUrl: 'vbscript:msgbox(1)' },
+    { previewUrl: 'file:///etc/passwd', baseUrl: 'blob:https://example.com/x' }
+  ];
+  const out = [];
+  for (let i = 0; i < cases.length; i++) {
+    const host = document.createElement('div');
+    host.id = 'pv-bad-url-' + i;
+    document.body.appendChild(host);
+    const ed = await AuroraDocs.create(host, {
+      id: 'pv-bad-url-' + i,
+      plugins: ['preview'],
+      iconPath: base + '/icons/',
+      langPath: base + '/lang/',
+      initialContent: '<p>Preview.</p>',
+      pluginOptions: { preview: cases[i] }
+    });
+    const html = ed.getPlugin('preview').html();
+    ed.getPlugin('preview').open();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const dialogs = document.querySelectorAll('.aurora-dialog');
+    const last = dialogs[dialogs.length - 1];
+    const buttons = last ? Array.from(last.querySelectorAll('.aurora-dialog-foot button')).map((x) => x.textContent) : [];
+    out.push({ buttons, html });
+    ed.closeModals();
+    ed.destroy();
+    host.remove();
+  }
+  return out;
+}, BASE);
+note('unsafe previewUrl and baseUrl schemes are ignored',
+  unsafeUrls.every((item) => !item.buttons.some((text) => /new tab|neuem tab/i.test(text))
+    && !/<base /i.test(item.html)
+    && !/javascript:|data:text|vbscript:|file:|blob:/i.test(item.html)),
+  JSON.stringify(unsafeUrls.map((item) => item.buttons)));
 
 // A base URL makes relative images and links resolve against the page, not the editor.
 const withBase = await p.evaluate(async (base) => {

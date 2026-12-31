@@ -1,6 +1,7 @@
 // The example CMS host: one page round-trip, stale-write protection, payload validation and
 // redirect rules. Node only; no browser.
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,32 @@ const cms = await startServer({ root: dir, port: 0 });
 const base = cms.url;
 let auth = null;
 let authDir = null;
+
+function chunkedMultipart(host, route, bytes) {
+  const url = new URL(route, host);
+  const boundary = '----auroraSecurityBoundary';
+  const head = '--' + boundary + '\r\nContent-Disposition: form-data; name="content"\r\n\r\n';
+  const tail = '\r\n--' + boundary + '--\r\n';
+  return new Promise((resolve, reject) => {
+    let status = 0;
+    const req = http.request({
+      hostname: url.hostname, port: url.port, path: url.pathname, method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=' + boundary, 'transfer-encoding': 'chunked' }
+    }, (res) => {
+      status = res.statusCode;
+      res.resume();
+      res.on('end', () => resolve(status));
+    });
+    req.on('error', (err) => {
+      if (status || err.code === 'EPIPE' || err.code === 'ECONNRESET') resolve(status);
+      else reject(err);
+    });
+    req.write(head);
+    for (let i = 0; i < bytes.length; i += 1024 * 1024) req.write(bytes.subarray(i, i + 1024 * 1024));
+    req.write(tail);
+    req.end();
+  });
+}
 
 async function call(method, route, body, headers) {
   const res = await fetch(base + route, {
@@ -57,6 +84,7 @@ try {
   check('the page reads back with its html and data',
     read.status === 200 && read.json.page.html === payload.html
     && JSON.stringify(read.json.page.data) === JSON.stringify(data), JSON.stringify(read.json).slice(0, 200));
+
   check('the page response carries an ETag', read.headers.get('etag') === '"' + stamp + '"',
     String(read.headers.get('etag')));
 
@@ -75,6 +103,29 @@ try {
     && pages.json.pages[0].id === 'about' && pages.json.pages[0].title === 'About'
     && pages.json.pages[0].slug === 'new-page' && pages.json.pages[0].status === 'published'
     && pages.json.pages[0].updatedAt === stamp, JSON.stringify(pages.json));
+
+  const dirty = await call('PUT', '/api/pages/dirty', {
+    id: 'dirty', html: '<p onclick="alert(1)">Hi</p><script>alert(2)</script><a href="javascript:alert(3)">x</a>', data: {}
+  });
+  const dirtyRead = await call('GET', '/api/pages/dirty');
+  check('stored HTML is sanitised on write',
+    dirty.status === 200 && dirtyRead.status === 200 && /<p>Hi<\/p>/.test(dirtyRead.json.page.html || '')
+      && !/onclick|<script|javascript:/i.test(dirtyRead.json.page.html || ''),
+    JSON.stringify(dirtyRead.json).slice(0, 300));
+
+  const embedHtml = '<p>Before</p>'
+    + '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="Video" onload="alert(1)">'
+    + '<img src=x onerror="alert(2)"><script>alert(3)</script></iframe>'
+    + '<iframe src="https://evil.example/"></iframe><p>After</p>';
+  const embedSave = await call('PUT', '/api/pages/embed', { id: 'embed', html: embedHtml, data: {} });
+  const embedRead = await call('GET', '/api/pages/embed');
+  const storedEmbed = embedRead.json && embedRead.json.page ? embedRead.json.page.html : '';
+  check('stored HTML keeps a bare YouTube embed and drops other iframes',
+    embedSave.status === 200 && embedRead.status === 200
+      && /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ"[^>]*><\/iframe>/.test(storedEmbed)
+      && /<p>Before<\/p>/.test(storedEmbed) && /<p>After<\/p>/.test(storedEmbed)
+      && !/<img|<script|onload|onerror|evil\.example/i.test(storedEmbed),
+    JSON.stringify(storedEmbed));
 
   const stale = await call('PUT', '/api/pages/about',
     Object.assign({}, payload, { updatedAt: '2000-01-01T00:00:00.000Z' }));
@@ -197,6 +248,27 @@ try {
 
   const tooBig = await call('PUT', '/api/pages/big', 'x'.repeat(5 * 1024 * 1024 + 100));
   check('a body over 5 MB is refused with 413', tooBig.status === 413, String(tooBig.status));
+  const bigForm = new FormData();
+  bigForm.append('content', 'x'.repeat(5 * 1024 * 1024 + 100));
+  const bigFormRes = await fetch(base + '/api/pages/big-form', { method: 'POST', body: bigForm });
+  check('a multipart body over 5 MB is refused with 413', bigFormRes.status === 413, String(bigFormRes.status));
+  const chunked = await chunkedMultipart(base, '/api/pages/chunked', Buffer.alloc(6 * 1024 * 1024, 0x61));
+  check('a chunked multipart body over 5 MB is refused with 413', chunked === 413, String(chunked));
+
+  const siteBase = await fs.mkdtemp(path.join(os.tmpdir(), 'aurora-cms-site-'));
+  const siteRoot = path.join(siteBase, 'site');
+  await fs.mkdir(siteRoot, { recursive: true });
+  await fs.writeFile(path.join(siteBase, 'secret.txt'), 'TOP SECRET');
+  await fs.symlink(path.join(siteBase, 'secret.txt'), path.join(siteRoot, 'leak.txt'));
+  let siteServer = null;
+  try {
+    siteServer = await startServer({ root: path.join(siteBase, 'data'), port: 0, site: siteRoot });
+    const leaked = await fetch(siteServer.url + '/leak.txt');
+    check('a symlink outside the site folder is not served', leaked.status === 403 || leaked.status === 404, String(leaked.status));
+  } finally {
+    if (siteServer) await siteServer.close();
+    await fs.rm(siteBase, { recursive: true, force: true });
+  }
 
   const missing = await call('GET', '/api/pages/nope');
   check('a missing page is 404', missing.status === 404, String(missing.status));

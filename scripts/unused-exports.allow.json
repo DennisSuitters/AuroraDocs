@@ -6,7 +6,6 @@
     { "name": "ZWSP", "reason": "The zero-width space the editor inserts, shared so a plugin building inline HTML uses the same character." },
     { "name": "colResizeHandleClass", "reason": "The class name of the table column handles; a plugin that adds a handle has to match it." },
     { "name": "loadCodeMirror", "reason": "Loads CodeMirror for the code view; exposed so a plugin can reuse the loader instead of shipping its own." },
-    { "name": "rgbToHex", "reason": "Colour helper plugins use to read a computed colour and write it back into a style attribute." },
-    { "name": "textNodesInRange", "reason": "Range helper plugins use to walk the text a selection covers." }
+    { "name": "rgbToHex", "reason": "Colour helper plugins use to read a computed colour and write it back into a style attribute." }
   ]
 }

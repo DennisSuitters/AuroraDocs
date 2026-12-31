@@ -182,6 +182,8 @@ The editor sanitises in the browser with a DOM. `server/render.mjs` applies the 
 small tokenizer, so a page can render stored content with no browser and no DOM. It returns the
 wrapper and the list of what it dropped; log `issues` if you need to see why stored markup changed.
 The allowlist mirrors `sanitizer/rules.json`, and `test/server-render.mjs` fails if the two drift.
+Iframes are removed by default; pass `{ allowYouTube: true }` to `sanitize()` when storing editor
+HTML to keep only the bare YouTube embed the editor allows.
 
 ## Build a table from code
 
@@ -293,8 +295,8 @@ The forms builder and the email export dialog load only on first use. Copy
 `dist/plugins/forms/forms-builder.min.js` and `dist/plugins/templates/templates-email.min.js`) to
 your own server or CDN and point `builderUrl` and `emailUrl` at them; the URL is resolved
 as given from the page, and a version query is added unless the URL already contains `v=`. Without
-these options, the chunk is found beside the plugin file, and an ES module twin finds it beside
-`import.meta.url`. A failed or stalled load shows an error notice and the next open retries the
+these options, the chunk is found beside the plugin file, and the `forms` or `templates` ES module
+entry finds it beside `import.meta.url`. A failed or stalled load shows an error notice and the next open retries the
 same URL. See the [forms section](PLUGIN-REFERENCE.md#forms-plugin) and the
 [templates section](PLUGIN-REFERENCE.md#templates-plugin).
 

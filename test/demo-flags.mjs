@@ -205,6 +205,10 @@ if (process.env.AURORA_SKIP_PHP !== '1') {
     const svg = await fetch('http://127.0.0.1:' + port + '/favicon.svg');
     check('serve.php serves favicon.svg', svg.status === 200, String(svg.status));
     checkSecurityHeaders('serve.php SVG', svg, true);
+    const hidden = await fetch('http://127.0.0.1:' + port + '/.git/config');
+    const modules = await fetch('http://127.0.0.1:' + port + '/node_modules/axe-core/package.json');
+    check('serve.php refuses dot files and node_modules', hidden.status === 404 && modules.status === 404,
+      hidden.status + ', ' + modules.status);
     const endpoint = await fetch('http://127.0.0.1:' + port + '/filemanager/save.php');
     const text = await endpoint.text();
     check('serve.php still lets PHP endpoints run', endpoint.status === 403 && /disabled/i.test(text),

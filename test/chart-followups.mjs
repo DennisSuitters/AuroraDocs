@@ -56,13 +56,22 @@ try {
     tpl.innerHTML = svgText;
     const parsed = tpl.content.querySelector('svg');
     const broken = /parsererror/i.test(tpl.innerHTML);
+    const escaped = chart.draw(rows, 'bar', 'A & <B>', { format: 'svg' });
+    const escapedText = decode(escaped && escaped.dataUrl);
+    const escapedTpl = document.createElement('template');
+    escapedTpl.innerHTML = escapedText;
+    const escapedSvg = escapedTpl.content.querySelector('svg');
     return {
       png: { prefix: png && png.dataUrl.slice(0, 22), format: png && png.format, alt: png && png.alt },
       svg: {
         prefix: svg && svg.dataUrl.slice(0, 26), format: svg && svg.format, alt: svg && svg.alt,
         text: svgText, parsed: !!parsed, broken,
         viewBox: parsed ? parsed.getAttribute('viewBox') : '',
-        xmlns: parsed ? parsed.getAttribute('xmlns') : ''
+        xmlns: parsed ? parsed.getAttribute('xmlns') : '',
+        role: parsed ? parsed.getAttribute('role') : '',
+        title: parsed && parsed.querySelector('title') ? parsed.querySelector('title').textContent : '',
+        escapedTitle: escapedSvg && escapedSvg.querySelector('title') ? escapedSvg.querySelector('title').textContent : '',
+        escapedMarkup: /<title>A &amp; &lt;B&gt;<\/title>/.test(escapedText)
       },
       colours: { prefix: colours && colours.dataUrl.slice(0, 22), format: colours && colours.format },
       optionSvg: { prefix: fromOption && fromOption.dataUrl.slice(0, 26), format: fromOption && fromOption.format }
@@ -78,6 +87,11 @@ try {
       && />Vector</.test(draws.svg.text) && /#123456/.test(draws.svg.text),
     JSON.stringify({ prefix: draws.svg.prefix, format: draws.svg.format, parsed: draws.svg.parsed,
       broken: draws.svg.broken, viewBox: draws.svg.viewBox, start: draws.svg.text.slice(0, 200) }));
+  check('SVG output exposes role img and an escaped title',
+    draws.svg.role === 'img' && draws.svg.title === 'Vector'
+      && draws.svg.escapedTitle === 'A & <B>' && draws.svg.escapedMarkup,
+    JSON.stringify({ role: draws.svg.role, title: draws.svg.title,
+      escapedTitle: draws.svg.escapedTitle, escapedMarkup: draws.svg.escapedMarkup }));
   check('draw() with a colours array as the 4th argument still returns PNG',
     draws.colours.prefix === 'data:image/png;base64,' && draws.colours.format === 'png',
     JSON.stringify(draws.colours));

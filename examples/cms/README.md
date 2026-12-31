@@ -14,7 +14,12 @@ Pass `--token` to make writes need `Authorization: Bearer <token>`. Without it a
 token. GET stays open in both cases.
 
 Pages are stored as `./data/pages/<id>.json`. Each file holds the document HTML, the
-`cms.*` data and an `updatedAt` stamp. `schema.json` describes that shape.
+`cms.*` data and an `updatedAt` stamp. `schema.json` describes that shape. The host sanitises the
+HTML with `server/render.mjs` before storing it; a bare YouTube embed accepted by the editor is
+kept, while other iframes, scripts and event handlers are removed. Content can be lost during a
+save: the renderer sanitiser removes elements such as SVG and any iframe other than that bare
+YouTube embed, and drops unknown tags. Request bodies are capped at 5 MB (including chunked
+multipart saves), and `--site` refuses paths that resolve outside the site folder.
 
 ## Save from a browser
 
@@ -83,5 +88,6 @@ is another site gets `403`, so a form on another site cannot post here; a reques
    picker index from a folder of pages.
 3. Apply the redirect rules when a slug changes.
 4. Run `scripts/publish-worker.mjs` (or an equivalent cron job) for scheduled pages.
-5. Add real accounts, a session or signed token, HTTPS and a size limit your server can carry.
-   This example checks one bearer token and the `Origin` of a write, and nothing else.
+5. Add real accounts, a session or signed token, and HTTPS. The example has a 5 MB body cap,
+   sanitises stored HTML and checks one bearer token and the `Origin` of a write, but it has no
+   accounts, sessions or rate limits.
