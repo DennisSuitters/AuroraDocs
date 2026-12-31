@@ -209,12 +209,17 @@ depend on) and `plugins`, in load order.
 | `global` | modules | The global a base module defines. |
 | `description` | yes | One line for the catalog and the top of the plugin's page. |
 | `api` | yes | The heading id of the plugin's section in the plugin reference, so the page links it without a second map. |
+| `csp` | yes | Extra Content-Security-Policy sources the entry needs beyond the base policy, as `{ directive: [sources...] }`; `{}` means none. `scripts/plugin-csp.mjs` generates the table in the plugin reference and `examples/csp.html` from it. |
 | `content` | when it reads files | A folder under `plugins/` with an `index.json` the plugin fetches. |
 | `note` | when the name misleads | A sentence shown under the page lead, for cases like `blocks` versus `snippets`. |
 
 The schema is [../plugins/manifest.schema.json](../plugins/manifest.schema.json). `npm run check`
 fails on a file with no entry, an entry with no file, a dependency that loads too late, a missing
-`description`/`api`, or a `content` folder without its `index.json`.
+`description`/`api`/`csp`, a bad CSP directive or source, or a `content` folder without its
+`index.json`. After changing `csp`, run `node scripts/plugin-csp.mjs` to update the generated table
+in [the plugin reference](PLUGIN-REFERENCE.md#plugin-content-security-policy) and the policy in
+`examples/csp.html`; `node scripts/plugin-csp.mjs --check` is part of the gate. `test/plugin-csp.mjs`
+tests each distinct policy profile in Chromium.
 
 ## Adding a plugin
 
@@ -223,7 +228,8 @@ fails on a file with no entry, an entry with no file, a dependency that loads to
    `AuroraDocs.make(tag, attrs, children)` and `AuroraDocs.escapeText(value)` instead of local
    copies; `test/plugin-helpers.mjs` fails when a shipped plugin keeps its own.
 2. Add an entry to `plugins` in the manifest with `name`, `file: "my-feature/aurora-my-feature.js"`,
-   `requires`, `description` and `api`. Write the section the `api` field names in the
+   `requires`, `description`, `api` and `csp` (`{}` when no extra sources are needed), then run
+   `node scripts/plugin-csp.mjs`. Write the section the `api` field names in the
    [plugin reference](PLUGIN-REFERENCE.md) (`### My feature` there), not in the API reference: the
    build finds that heading and points the plugin's page at it, and a missing heading fails the
    suite. Core sections stay in [the API reference](API.md).
@@ -298,6 +304,7 @@ has no `window.AuroraDocs` to register on.
 | `scripts/plugin-exports.mjs --check` | Every manifest entry has its `./plugins/<name>` subpath, in the package's exports map. |
 | `scripts/plugin-registry.mjs --check` | `plugins/registry.json` matches the manifest, the file sizes and their hashes. |
 | `test/plugin-content.mjs` | Content-folder HTML and SVG are self-contained: no scripts, handlers, forms, frames, external URLs or non-image data URLs. |
+| `test/plugin-csp.mjs` | Each manifest `csp` profile is valid and loads a real plugin under its policy in Chromium; the generated docs table and example match the manifest. |
 | `test/bundle-esbuild.mjs` | A real esbuild bundle of the installed tarball keeps a bare plugin import, resolves every subpath and exposes the default export. |
 | `test/plugin-lang.mjs` | Every plugin registers an English table and every other locale translates all of its keys, so a new string cannot ship English-only. |
 | `test/plugin-min.mjs` | Every plugin has a smaller minified file under `dist/plugins/` (never beside its source), and the plugin runtime assets, final icons and language files are mirrored in `dist/`. |

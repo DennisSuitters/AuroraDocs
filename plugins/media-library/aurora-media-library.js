@@ -104,7 +104,10 @@
       function load() {
         if (list) return Promise.resolve(list);
         if (loading) return loading;
-        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
+        loading = AuroraDocs.fetchJson(cfg.index, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 4 * 1024 * 1024
+        })
           .then(function (data) {
             list = normalise(data, folderOf(cfg.index));
             return list;

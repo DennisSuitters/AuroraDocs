@@ -153,6 +153,22 @@ const cases = [
     html: '<p style="color:red;list-style:image-set(\'https://evil.example/a.png\' 1x)">x</p>',
     must: (d) => d.styleImageSet === false && d.styleKept === true,
     why: 'CSS image-set() can load a remote URL just like url()'
+  },
+  {
+    name: 'vendor-prefixed image-set(), cross-fade() and image() are dropped',
+    html: '<p style="color:red;list-style:-webkit-image-set(url(https://evil.example/a.png) 1x)">a</p>'
+      + '<p style="color:red;list-style:cross-fade(url(https://evil.example/a.png), red, 50%)">b</p>'
+      + '<p style="color:red;list-style:image(url(https://evil.example/a.png))">c</p>',
+    must: (d) => d.styleSafe === true && d.styleKept === true,
+    why: 'new CSS image functions must not load a remote URL'
+  },
+  {
+    name: 'CSS comments, escapes and mixed case do not hide url() or expression()',
+    html: '<p style="color:red;width:url(/**/https://evil.example/a.png)">a</p>'
+      + '<p style="color:red;width:\\75rl(https://evil.example/a.png)">b</p>'
+      + '<p style="color:red;width:EXPRESSION(alert(1))">c</p>',
+    must: (d) => d.styleSafe === true && d.styleKept === true,
+    why: 'CSS tokenisation hides functions behind comments, escapes and case'
   }
 ];
 
@@ -166,8 +182,11 @@ if (php) {
     phpOut = [];
     php = false;
   }
+} else if (process.env.CI) {
+  check('PHP CLI is available in CI for the sanitiser corpus', false,
+    'php CLI is not installed; install php-cli in the workflow');
 } else {
-  skip('PHP sanitiser corpus', 'php CLI is not installed');
+  skip('PHP sanitiser corpus', 'php CLI is not installed (required in CI)');
 }
 
 // --- decisions ---------------------------------------------------------------------------
@@ -178,8 +197,22 @@ function attrValues(html, name) {
   while ((m = re.exec(html))) out.push(m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]);
   return out;
 }
+function decodedCss(value) {
+  return String(value)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\\([0-9a-fA-F]{1,6}\s?|.)/g, (m, body) => {
+      const hex = /^[0-9a-fA-F]/.test(body) ? body.trim() : '';
+      if (hex) {
+        const code = parseInt(hex, 16);
+        return Number.isFinite(code) && code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : '';
+      }
+      return body || '';
+    });
+}
 function decisions(html) {
   const tags = {};
+  const styleText = attrValues(html, 'style').map(decodedCss).join(';');
+  const styleSafe = !/(?:^|[^a-z-])(?:url|image-set|expression)\s*\(|@import|javascript:|vbscript:/.test(styleText.toLowerCase());
   CONTROL_TAGS.forEach((tag) => { tags[tag] = new RegExp('<' + tag + '(?=[\\s>/])', 'i').test(html); });
   const show = attrValues(html, 'data-ad-show-if').map((v) => v.trim().replace(/&amp;/g, '&'));
   const classes = [];
@@ -199,6 +232,7 @@ function decisions(html) {
     watermark: /contenteditable="false"/i.test(html) && /aria-hidden="true"/i.test(html),
     watermarkBad: /contenteditable="true"/i.test(html) || /aria-hidden="maybe"/i.test(html),
     styleImageSet: /image-set\s*\(/i.test(html),
+    styleSafe,
     styleKept: /color:\s*red/i.test(html),
     forms: (html.match(/<form\b/gi) || []).length,
     classes: [...new Set(classes)].sort(),
@@ -208,7 +242,7 @@ function decisions(html) {
 }
 
 const PARITY = ['tags', 'password', 'file', 'handlers', 'javascript', 'showIfValid',
-  'showIfInvalid', 'privacy', 'aria', 'watermark', 'watermarkBad', 'styleImageSet', 'styleKept', 'forms', 'classes', 'names', 'fors'];
+  'showIfInvalid', 'privacy', 'aria', 'watermark', 'watermarkBad', 'styleImageSet', 'styleSafe', 'styleKept', 'forms', 'classes', 'names', 'fors'];
 
 function diff(a, b, label, other) {
   const lines = [];

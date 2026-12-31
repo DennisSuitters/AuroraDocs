@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { pluginFiles } from '../scripts/plugin-files.mjs';
 import { minPluginPath } from '../scripts/plugin-paths.mjs';
 import { GROUPS } from '../scripts/plugin-groups.mjs';
+import { validateCsp, validateManifest } from '../scripts/plugin-csp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS = path.join(ROOT, 'plugins');
@@ -61,6 +62,12 @@ const validateEntries = (list, def) => {
     if (unknown.length) shapeProblems.push(label + ': field not allowed here: ' + unknown.join(', '));
     for (const field of def.required) {
       const value = e[field];
+      if (field === 'csp') {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) {
+          shapeProblems.push(label + ': csp must be an object mapping directives to sources');
+        }
+        continue;
+      }
       const type = def.properties[field].type;
       if (type === 'array') {
         if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
@@ -87,11 +94,18 @@ const validateEntries = (list, def) => {
     if (e.note !== undefined && (typeof e.note !== 'string' || !e.note.trim())) {
       shapeProblems.push(label + ': note must be a non-empty string');
     }
+    if (e.csp !== undefined) shapeProblems.push(...validateCsp(e.csp, label));
   }
 };
 validateEntries(manifest.modules, schema.$defs.module);
 validateEntries(manifest.plugins, schema.$defs.plugin);
 check('modules and plugins match their own schema definitions', shapeProblems.length === 0, shapeProblems.join('; '));
+check('the schema requires csp metadata for modules and plugins',
+  schema.$defs.module.required.includes('csp') && schema.$defs.plugin.required.includes('csp')
+    && Boolean(schema.$defs.csp) && Boolean(schema.$defs.cspSource),
+  'schema $defs.csp');
+const cspProblems = validateManifest(manifest);
+check('every entry declares valid CSP metadata', cspProblems.length === 0, cspProblems.slice(0, 6).join('; '));
 
 // A content folder's index is what the picker reads, so a file it names must exist beside it.
 const contentIndexProblems = [];

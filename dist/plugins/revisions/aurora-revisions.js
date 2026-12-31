@@ -208,10 +208,14 @@
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
-        return fetch(srv.url, { method: 'POST', body: body, credentials: 'same-origin', headers: headers })
+        return AuroraDocs.request(srv.url, {
+          method: 'POST', body: body, credentials: 'same-origin', headers: headers, ok: false
+        })
           .then(function (r) {
-            return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; })
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 8 * 1024 * 1024 })
+              .catch(function () { return { ok: false, error: 'HTTP ' + r.status }; })
               .then(function (data) {
+                if (!data) data = { ok: false, error: 'HTTP ' + r.status };
                 if (!r.ok || !data.ok) throw new Error(data.error || ('HTTP ' + r.status));
                 return data;
               });

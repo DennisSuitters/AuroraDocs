@@ -150,3 +150,41 @@ checks.
   `pluginOptions.templates.safePreview: true` when template files come from an untrusted source.
   The default live preview expects trusted templates. `vendor/fm.php` remains a vendored
   third-party backend, reviewed with its own project.
+
+## Follow-up security batch — hardened and documented
+
+- **Property-aware CSS and one URL policy.** `sanitizer/rules.json` now carries a `styleValues`
+  allowlist for every allowed CSS property instead of a single value deny pattern. The browser
+  (`js/aurora-sanitize.js`), Node renderer (`server/render.mjs`) and PHP sanitiser
+  (`sanitizer/sanitize.php`) share it and refuse CSS comments, escapes, vendor-prefixed and
+  image-loading functions while keeping safe declarations. `AuroraDocs.isSafeUrl(value, opts)`,
+  `isSafeUrl()` in `scripts/link-policy.mjs` and `server/render.mjs`, and the PHP URL check use one
+  scheme policy; plugin preview, image and link checks use the shared browser policy.
+  `test/css-sanitize.mjs`, `test/url-policy.mjs`, `test/link-policy.mjs`, `test/sanitize-rules.mjs`
+  and `test/server-render.mjs` cover the shared rules.
+- **Differential fuzzing.** `test/sanitize-fuzz.mjs` now fuzzes CSS mutations as well as malformed
+  HTML, runs browser→Node→PHP→browser round trips, and checks idempotence and equal security
+  decisions. `test/sanitizer-parity.mjs` and `test/sanitize-fuzz.mjs` fail in CI when PHP is
+  missing; `.github/workflows/tests.yml` ensures `php-cli` is installed for the Chromium job.
+- **Capped streaming reads and shared plugin requests.** `AuroraDocs.fetchImage()` reads the body
+  stream chunk by chunk, cancels at `maxBytes` and handles a false or missing `Content-Length`.
+  `AuroraDocs.request()`, `readResponse()`, `fetchText()` and `fetchJson()` share URL checks,
+  cookie-free default credentials with explicit opt-in, MIME regex checks and streaming caps; the
+  plugins and file-manager UI that fetch files use them. `test/capped-fetch.mjs` and
+  `test/network-helper.mjs` cover the paths.
+- **Server conformance.** `test/server-security.mjs` starts and checks `scripts/serve.mjs`,
+  `scripts/serve.php`, the CMS `--site` server, save endpoints, revisions, forms and collaboration
+  for security headers, CSP, dot-file and traversal blocking, symlink escapes, method rules and
+  demo gating. The reference Node and PHP endpoints send the shared headers, including
+  `JSON_CSP` (`default-src 'none'`), and `scripts/serve.php` refuses non-GET/HEAD static requests.
+- **Workflow assertions.** `test/workflows.mjs` rejects untrusted `${{ }}` expressions in `run:`
+  scripts, requires read-only permissions on pull-request jobs unless a write is justified in the
+  workflow file, and requires pull-request jobs to reference no secrets. `size-report.yml` uses
+  `github.token` for its PR checkout; `tests.yml` keeps a separate trusted flake-tracking job.
+- **Plugin CSP metadata.** Every manifest plugin and module declares its extra CSP sources in the
+  `csp` field. `scripts/plugin-csp.mjs` generates the table in `docs/PLUGIN-REFERENCE.md` and the
+  policy in `examples/csp.html`; `test/plugin-csp.mjs` tests every distinct profile in Chromium.
+- **Operator guidance.** [`SECURITY.md`](SECURITY.md) holds the vulnerability reporting policy and
+  the deployment checklist (demo flags, authentication, CSRF, server sanitising, CSP and Trusted
+  Types, headers, uploads, network fetches and updates). The saving guide and migration notes list
+  what the sanitiser removes, with before-and-after examples.

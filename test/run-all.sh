@@ -262,6 +262,10 @@ run footnotes           node footnotes.mjs
 run emoji-popup         node emoji-popup.mjs
 run sanitiser            node san-check.mjs
 run sanitizer-parity     node sanitizer-parity.mjs
+run sanitize-css         node css-sanitize.mjs
+run url-policy           node url-policy.mjs
+run capped-fetch         node capped-fetch.mjs
+run network-helper       node network-helper.mjs
 run profile-parity       node profile-parity.mjs
 run forms                 node forms.mjs
 run forms-layout          node forms-layout.mjs
@@ -405,6 +409,8 @@ run compat-matrix        node compat-matrix.mjs
 run build-variants       node build-variants.mjs
 run image-keys           node image-resize-keys.mjs
 run csp                  node csp.mjs
+run plugin-csp           node plugin-csp.mjs
+run server-security      node server-security.mjs
 run touch                node touch.mjs
 run types                node types.mjs
 run docs-structure       node docs-structure.mjs

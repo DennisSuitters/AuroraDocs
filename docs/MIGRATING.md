@@ -178,3 +178,35 @@ never in the picker's own folder. A bundler that imported a plugin file by path 
   `sanitizer/rules.json` should take the new file.
 - `test/i18n-coverage.mjs` now checks that every key the core uses exists in every shipped language
   and that translations keep the same `{placeholders}`.
+
+## Sanitiser content loss and security defaults
+
+The sanitiser now filters CSS per property: each allowed property has its own safe-value allowlist
+in `sanitizer/rules.json`, shared by the browser, Node and PHP sanitisers. CSS comments, escapes,
+vendor-prefixed values and image-loading functions such as `url()`, `image-set()` and `image()` are
+removed while safe declarations stay. URL validation now uses one shared policy across the
+sanitisers and plugins, and `AuroraDocs.isSafeUrl(value, opts)` exposes it to host code. Plugin
+network reads share `AuroraDocs.request()`, `readResponse()` and `fetchText()` with cookie-free
+defaults, explicit credential opt-in, MIME regex checks and streaming size caps; `fetchImage()`
+streams and cancels at `maxBytes`.
+
+If a migration or import relies on markup the default policy does not allow, check
+[what the sanitiser removes](SAVE-ENDPOINTS.md#what-the-sanitiser-removes) for before-and-after
+examples. The main removals are:
+
+- Active containers dropped with their content: `script`, `style`, non-YouTube `iframe`, `object`,
+  `embed`, `svg`, `math`, `template`, `noscript`, `link`, `meta` and `base`.
+- Unknown or disallowed tags unwrapped, keeping their text but losing attributes.
+- Event handlers always dropped; blocked URL schemes lose the URL attribute while the link text
+  stays. `data:` media is allowed only on the attributes that can safely load it.
+- CSS declarations outside the per-property allowlist dropped; `transform` is still limited to
+  `rotate(<angle>)`.
+- Email markup removes form controls, `<picture>`, `<source>`, classes, ids and most `data-*`
+  attributes; plain text keeps only readable text.
+
+For trusted markup, add the exact tags, attributes or styles with `sanitize: { addTags, addAttrs,
+addStyles }` in the browser or PHP policy rather than weakening the default. `server/render.mjs`
+applies the default policy without per-call browser-style overrides. On the client side,
+evidence of a removal is visible through `render()` issues in Node. See the
+[security policy](../SECURITY.md) for the deployment checklist covering CSP, Trusted Types, demo
+flags, authentication, CSRF, server sanitising and stored SVG.

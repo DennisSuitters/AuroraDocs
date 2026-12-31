@@ -52,7 +52,10 @@
           }).slice(0, cfg.max));
         }
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        return AuroraDocs.fetchJson(url, {
+          credentials: 'same-origin', headers: { Accept: 'application/json' },
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(safePage).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }

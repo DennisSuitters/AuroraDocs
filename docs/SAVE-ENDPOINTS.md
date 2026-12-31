@@ -162,7 +162,98 @@ only unless `AURORA_DEMO_ALLOW_REMOTE=1`, check `Origin` and `Sec-Fetch-Site`, a
 accepts an optional `AURORA_SAVE_CSRF` token via `X-Aurora-CSRF` or `_csrf`. Both still need your
 own authentication.
 
+## What the sanitiser removes
+
+The browser, Node and PHP sanitisers share the policy in `sanitizer/rules.json`: tags, attributes,
+URL schemes and a property-aware CSS value allowlist. Content can be lost on a save or render when
+source markup falls outside that policy. The examples below show the default behaviour; the same
+decisions apply in `AuroraDocs.render()` and `sanitizer/sanitize.php`.
+
+**Elements dropped with their content.** `script`, `style`, `iframe` (apart from a bare
+YouTube-nocookie embed with an 11-character video ID), `object`, `embed`, `noscript`, `template`,
+`svg`, `math`, `link`, `meta`, `base`, `frame`, `frameset` and `applet` disappear completely.
+
+```html
+<!-- before -->
+<p>Keep <svg onload="alert(1)"><circle r="4"/></svg>this text.</p>
+<p>Before</p><iframe src="https://example.com/embed"></iframe><p>After</p>
+
+<!-- after -->
+<p>Keep this text.</p>
+<p>Before</p><p>After</p>
+```
+
+**Unknown or disallowed tags are unwrapped.** Their text stays; the tag and its attributes go.
+
+```html
+<!-- before -->
+<p>Hello <mark>highlighted</mark> text</p>
+
+<!-- after, default policy -->
+<p>Hello highlighted text</p>
+
+<!-- after, with options.sanitize = { addTags: ['mark'] } in the browser, or
+     aurora_sanitize_html($html, ['addTags' => ['mark']]) in PHP -->
+<p>Hello <mark>highlighted</mark> text</p>
+```
+
+**A kept YouTube embed is reduced and emptied.** Only
+`https://www.youtube-nocookie.com/embed/` with an 11-character ID survives; attributes are fixed
+and fallback children are removed.
+
+```html
+<!-- before -->
+<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"><p>fallback</p></iframe>
+
+<!-- after in the browser; server/render.mjs drops every iframe unless { allowYouTube: true } -->
+<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen=""></iframe>
+```
+
+**Unsafe attributes and URLs are removed.** Event handlers (`onclick`, `onerror` and similar) are
+always dropped. A link with a blocked scheme keeps its text but loses `href`. `srcset` candidates
+must be relative or `http(s)`; `data:` is accepted only for allowed image and media attributes, and
+SVG data only on `<img src>`.
+
+```html
+<!-- before -->
+<p><a href="javascript:alert(1)">Bad</a> <a href="https://example.com">Good</a></p>
+
+<!-- after -->
+<p><a>Bad</a> <a href="https://example.com">Good</a></p>
+```
+
+**CSS is filtered per property.** Each allowed property has its own value allowlist. Comments, CSS
+escapes, vendor-prefixed and image-loading functions such as `url()`, `image-set()`,
+`-webkit-image-set()`, `image()` and `cross-fade()` are refused; unsupported properties are removed
+while safe declarations stay.
+
+```html
+<!-- before -->
+<p style="color: red; background-image: url(https://evil.example/a.png); list-style: image-set('https://evil.example/a.png' 1x); transform: translateX(4px); opacity: 0.5">Styled</p>
+
+<!-- after -->
+<p style="color: red; opacity: 0.5">Styled</p>
+```
+
+**Reduced markup profiles remove more.** Plain text keeps only readable text and paragraphs. Email
+markup strips form controls, `<picture>`, `<source>`, classes, ids and most data attributes; a video
+becomes a link or a poster image.
+
+```html
+<!-- before -->
+<p>Hello <strong>Ada</strong></p><form action="/send"><label for="n">Name</label><input id="n" name="name"><button type="submit">Go</button></form>
+<!-- email profile after -->
+<p>Hello <strong>Ada</strong></p>Name
+```
+
+To keep trusted markup, add the exact tag, attribute or style through the `sanitize` option
+(`addTags`, `addAttrs`, `addStyles`) in the browser and PHP policy. Do not weaken the default policy
+for untrusted writers. `server/render.mjs` applies the default policy without per-call browser-style
+overrides. Review saved output after any policy change.
+
 ## Checklist
+
+Before launch, also complete the [deployment security checklist](../SECURITY.md#deployment-checklist).
 
 - **Sanitise on the server.** The shipped corpus (`test/sanitize-corpus.mjs`) and fuzz check
   (`test/sanitize-fuzz.mjs`) exist because regex filters lost to payloads this editor still accepts.

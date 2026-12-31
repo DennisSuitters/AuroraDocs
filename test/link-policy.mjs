@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import {
-  LINK_TYPES, LINK_SCHEMES, MARKUP_LINK_TYPES, SAFE_HREF_SOURCE,
-  linkTypesFor, typeOfHref
+  LINK_TYPES, LINK_SCHEMES, MARKUP_LINK_TYPES, SAFE_HREF_SOURCE, SAFE_URL_SOURCES,
+  isSafeUrl, linkTypesFor, typeOfHref
 } from '../scripts/link-policy.mjs';
 import { render, formatMarkup } from '../server/render.mjs';
 
@@ -23,6 +23,28 @@ check('the rules file carries the same types', Object.keys(rules.linkTypes || {}
 check('every scheme list matches rules.json', LINK_TYPES.every((t) => (rules.linkTypes[t] || []).join(',') === (LINK_SCHEMES[t] || []).join(',')), JSON.stringify(LINK_SCHEMES));
 check('the profile sets match rules.json', Object.keys(MARKUP_LINK_TYPES).every((p) => rules.markupLinkTypes[p].join(',') === MARKUP_LINK_TYPES[p].join(',')), JSON.stringify(MARKUP_LINK_TYPES));
 check('the href scheme source matches rules.json', SAFE_HREF_SOURCE === rules.schemes.href, SAFE_HREF_SOURCE);
+check('every content URL source matches rules.json',
+  ['href', 'default', 'img'].every((key) => SAFE_URL_SOURCES[key] === rules.schemes[key]),
+  JSON.stringify(SAFE_URL_SOURCES));
+check('the shared URL policy rejects scripts, unknown schemes and backslashes',
+  isSafeUrl('javascript:alert(1)') === false && isSafeUrl('ftp://example.com') === false
+    && isSafeUrl('file:///etc/passwd') === false && isSafeUrl('\\\\evil.example/x') === false
+    && isSafeUrl('java\tscript:alert(1)') === false);
+check('the shared URL policy allows web, mail, phone, anchors and relative paths',
+  isSafeUrl('https://example.com/x') && isSafeUrl('mailto:a@b.example') && isSafeUrl('tel:+15550100')
+    && isSafeUrl('sms:+15550100') && isSafeUrl('#part') && isSafeUrl('/local/page')
+    && isSafeUrl('./page') && isSafeUrl('//cdn.example/x'));
+check('the shared URL policy keeps data URLs opt-in and SVG image-only',
+  isSafeUrl('data:image/png;base64,AAAA') === false
+    && isSafeUrl('data:image/png;base64,AAAA', { allowData: true }) === true
+    && isSafeUrl('data:image/svg+xml,%3Csvg/%3E', { allowData: true }) === false
+    && isSafeUrl('data:image/svg+xml,%3Csvg/%3E', { allowData: true, allowSvg: true }) === true
+    && isSafeUrl('data:text/html,<script>alert(1)</script>', { allowData: true }) === false);
+check('the shared URL policy can refuse contact schemes for preview and base URLs',
+  isSafeUrl('mailto:a@b.example', { allowContact: false }) === false
+    && isSafeUrl('tel:+15550100', { allowContact: false }) === false
+    && isSafeUrl('https://example.com/x', { allowContact: false }) === true
+    && isSafeUrl('/local/page', { allowContact: false }) === true);
 
 check('email allows web and email links only', linkTypesFor('email').join(',') === 'web,email', linkTypesFor('email').join(','));
 check('plain allows no links', linkTypesFor('plain').length === 0, linkTypesFor('plain').join(','));
@@ -31,7 +53,14 @@ check('a stored href maps to its type', typeOfHref('SMS:+15550100') === 'sms' &&
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', runScripts: 'dangerously' });
 dom.window.eval(fs.readFileSync(path.join(ROOT, 'js', 'auroradocs.js'), 'utf8'));
+dom.window.eval(fs.readFileSync(path.join(ROOT, 'js', 'aurora-sanitize.js'), 'utf8'));
 const browser = dom.window.AuroraDocs;
+check('the browser exposes the same URL policy', typeof browser.isSafeUrl === 'function'
+  && browser.isSafeUrl('https://example.com/x') === true
+  && browser.isSafeUrl('javascript:alert(1)') === false
+  && browser.isSafeUrl('data:image/png;base64,AAAA') === false
+  && browser.isSafeUrl('data:image/png;base64,AAAA', { allowData: true }) === true
+  && browser.isSafeUrl('mailto:a@b.example', { allowContact: false }) === false);
 check('the browser exposes the same link types', browser.LINK_TYPES.join(',') === LINK_TYPES.join(','), browser.LINK_TYPES.join(','));
 check('the browser profile policy matches', ['html', 'email', 'plain'].every((m) => browser.linkTypesFor(m).join(',') === linkTypesFor(m).join(',')),
   ['html', 'email', 'plain'].map((m) => browser.linkTypesFor(m).join(',')).join(' / '));

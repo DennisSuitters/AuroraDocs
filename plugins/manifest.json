@@ -1,5 +1,5 @@
 {
-  "//": "Every file under plugins/, in its own folder with its own demo page: what it provides, and what must load before it. Load order matters: a plugin whose 'requires' names an entry must come after it. Keep this in step with the folders: test/plugin-manifest.mjs fails on a file with no entry and on an entry with no file. 'aliases' maps the pre-1.0 camelCase plugin names to their kebab-case names; loadPlugins() resolves them before reading the manifest.",
+  "//": "Every file under plugins/, in its own folder with its own demo page: what it provides, and what must load before it. Load order matters: a plugin whose 'requires' names an entry must come after it. Keep this in step with the folders: test/plugin-manifest.mjs fails on a file with no entry and on an entry with no file. 'aliases' maps the pre-1.0 camelCase plugin names to their kebab-case names; loadPlugins() resolves them before reading the manifest. 'csp' lists the Content-Security-Policy sources each entry needs beyond the base policy; node scripts/plugin-csp.mjs generates the docs table and examples/csp.html from it.",
   "aliases": {
     "themeSelect": "theme-select",
     "codeLang": "code-lang",
@@ -12,21 +12,24 @@
       "file": "markdown-core/aurora-markdown-core.js",
       "global": "AuroraMarkdown",
       "description": "The Markdown reader and writer shared by the Markdown and export plugins.",
-      "api": "markdown-plugin"
+      "api": "markdown-plugin",
+      "csp": {}
     },
     {
       "name": "forms-runtime",
       "file": "forms-runtime/aurora-forms-runtime.js",
       "global": "AuroraFormsRuntime",
       "description": "Applies a saved form's conditional fields and submit events on a published page, without the editor.",
-      "api": "forms-runtime"
+      "api": "forms-runtime",
+      "csp": {}
     },
     {
       "name": "content-index",
       "file": "content-index/aurora-content-index.js",
       "global": "AuroraContentIndex",
       "description": "Shared index loading, validation, search and element helpers for the CMS page-index plugins.",
-      "api": "content-index-module"
+      "api": "content-index-module",
+      "csp": {}
     }
   ],
   "plugins": [
@@ -35,28 +38,39 @@
       "file": "spreadsheet-paste/aurora-spreadsheet-paste.js",
       "requires": [],
       "description": "Turns a pasted spreadsheet grid into a table.",
-      "api": "spreadsheet-paste-plugin"
+      "api": "spreadsheet-paste-plugin",
+      "csp": {}
     },
     {
       "name": "office-paste",
       "file": "office-paste/aurora-office-paste.js",
       "requires": [],
       "description": "Converts Word and Google Docs paste into clean HTML, and handles dropped images.",
-      "api": "drag-and-drop-and-office-paste"
+      "api": "drag-and-drop-and-office-paste",
+      "csp": {
+        "connect-src": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ]
+      }
     },
     {
       "name": "class-menu",
       "file": "class-menu/aurora-class-menu.js",
       "requires": [],
       "description": "Assign and clear CSS classes on the current block.",
-      "api": "class-menu-plugin"
+      "api": "class-menu-plugin",
+      "csp": {}
     },
     {
       "name": "mention",
       "file": "mention/aurora-mention.js",
       "requires": [],
       "description": "Server-backed @mentions with a suggestion list.",
-      "api": "server-backed-mentions"
+      "api": "server-backed-mentions",
+      "csp": {}
     },
     {
       "name": "templates",
@@ -64,91 +78,108 @@
       "requires": [],
       "content": "templates/content",
       "description": "Thumbnail picker that inserts a filled HTML template: office documents, product emails and newsletters with product cards.",
-      "api": "templates-plugin"
+      "api": "templates-plugin",
+      "csp": {}
     },
     {
       "name": "example",
       "file": "example/aurora-example-full.js",
       "requires": [],
       "description": "A complete example plugin: command, dialog, settings and public API.",
-      "api": "example-plugin"
+      "api": "example-plugin",
+      "csp": {}
     },
     {
       "name": "theme-select",
       "file": "theme-select/aurora-theme-select.js",
       "requires": [],
       "description": "Pick the editor theme from the toolbar.",
-      "api": "theme-selector-plugin"
+      "api": "theme-selector-plugin",
+      "csp": {}
     },
     {
       "name": "code-lang",
       "file": "code-lang/aurora-code-lang.js",
       "requires": [],
       "description": "Set the language of a code block.",
-      "api": "code-block-language-plugin"
+      "api": "code-block-language-plugin",
+      "csp": {}
     },
     {
       "name": "cell-style",
       "file": "cell-style/aurora-cell-style.js",
       "requires": [],
       "description": "Background, alignment and styling for table cells.",
-      "api": "table-cell-styling-plugin"
+      "api": "table-cell-styling-plugin",
+      "csp": {}
     },
     {
       "name": "toc",
       "file": "toc/aurora-toc.js",
       "requires": [],
       "description": "Generate and update a table of contents from the headings.",
-      "api": "table-of-contents-plugin"
+      "api": "table-of-contents-plugin",
+      "csp": {}
     },
     {
       "name": "checklist",
       "file": "checklist/aurora-checklist.js",
       "requires": [],
       "description": "Insert a task list whose boxes a reader can tick.",
-      "api": "checklist-plugin"
+      "api": "checklist-plugin",
+      "csp": {}
     },
     {
       "name": "outline",
       "file": "outline/aurora-outline.js",
       "requires": [],
       "description": "A document outline panel that follows the headings.",
-      "api": "document-outline-and-offline-drafts"
+      "api": "document-outline-and-offline-drafts",
+      "csp": {}
     },
     {
       "name": "offline",
       "file": "offline/aurora-offline.js",
       "requires": [],
       "description": "A service-worker install for offline editing and drafts.",
-      "api": "document-outline-and-offline-drafts"
+      "api": "document-outline-and-offline-drafts",
+      "csp": {
+        "worker-src": [
+          "'self'"
+        ]
+      }
     },
     {
       "name": "revisions",
       "file": "revisions/aurora-revisions.js",
       "requires": [],
       "description": "Save and restore document revisions, locally or on a server.",
-      "api": "revisions-plugin"
+      "api": "revisions-plugin",
+      "csp": {}
     },
     {
       "name": "track-changes",
       "file": "track-changes/aurora-track-changes.js",
       "requires": [],
       "description": "Record insertions and deletions, then accept or reject them.",
-      "api": "track-changes-plugin"
+      "api": "track-changes-plugin",
+      "csp": {}
     },
     {
       "name": "comments",
       "file": "comments/aurora-comments.js",
       "requires": [],
       "description": "Threaded comments anchored to a text range.",
-      "api": "comments-plugin"
+      "api": "comments-plugin",
+      "csp": {}
     },
     {
       "name": "limit",
       "file": "limit/aurora-limit.js",
       "requires": [],
       "description": "A character limit with a counter and a hard stop.",
-      "api": "character-limit-plugin"
+      "api": "character-limit-plugin",
+      "csp": {}
     },
     {
       "name": "markdown",
@@ -157,35 +188,54 @@
         "markdown-core"
       ],
       "description": "Markdown import and export, plus live Markdown typing.",
-      "api": "markdown-plugin"
+      "api": "markdown-plugin",
+      "csp": {}
     },
     {
       "name": "docx",
       "file": "docx/aurora-docx.js",
       "requires": [],
       "description": "Import and export Word .docx documents.",
-      "api": "word-documents-printing-and-pdf"
+      "api": "word-documents-printing-and-pdf",
+      "csp": {
+        "connect-src": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ]
+      }
     },
     {
       "name": "collab",
       "file": "collab/aurora-collab.js",
       "requires": [],
       "description": "Real-time collaboration over a small server protocol.",
-      "api": "collaboration"
+      "api": "collaboration",
+      "csp": {
+        "connect-src": [
+          "ws:",
+          "wss:",
+          "https:",
+          "http:"
+        ]
+      }
     },
     {
       "name": "slash",
       "file": "slash/aurora-slash.js",
       "requires": [],
       "description": "Insert blocks and commands by typing / at the caret.",
-      "api": "slash-commands-plugin"
+      "api": "slash-commands-plugin",
+      "csp": {}
     },
     {
       "name": "spellcheck",
       "file": "spellcheck/aurora-spellcheck.js",
       "requires": [],
       "description": "Toggle the browser spellchecker and jump between flagged words.",
-      "api": "spell-check-plugin"
+      "api": "spell-check-plugin",
+      "csp": {}
     },
     {
       "name": "blocks",
@@ -193,7 +243,8 @@
       "requires": [],
       "note": "Block outlines: a toolbar toggle that outlines content blocks. This is not the Blocks picker. The block library in plugins/blocks/content/ is read by the snippets plugin (plugins/snippets/aurora-snippets.js), not by this one.",
       "description": "Block outlines: show each content block with the name of its type.",
-      "api": "blocks-plugin"
+      "api": "blocks-plugin",
+      "csp": {}
     },
     {
       "name": "snippets",
@@ -202,42 +253,55 @@
       "content": "blocks/content",
       "note": "This is the Blocks picker's source. Its block library - index.json, the block HTML and the icons - lives in plugins/blocks/content/, not in this folder. The plugin named blocks is Block outlines and does not read it.",
       "description": "The Blocks picker: insert reusable site blocks from a folder.",
-      "api": "blocks-plugin"
+      "api": "blocks-plugin",
+      "csp": {}
     },
     {
       "name": "map",
       "file": "map/aurora-map.js",
       "requires": [],
       "description": "Insert an OpenStreetMap location as an embed.",
-      "api": "openstreetmap-plugin"
+      "api": "openstreetmap-plugin",
+      "csp": {
+        "img-src": [
+          "https://tile.openstreetmap.org"
+        ],
+        "connect-src": [
+          "https://nominatim.openstreetmap.org"
+        ]
+      }
     },
     {
       "name": "seo",
       "file": "seo/aurora-seo.js",
       "requires": [],
       "description": "Inline checks for headings, alt text, link text and length.",
-      "api": "seo-check-plugin"
+      "api": "seo-check-plugin",
+      "csp": {}
     },
     {
       "name": "link-suggest",
       "file": "link-suggest/aurora-link-suggest.js",
       "requires": [],
       "description": "Suggest internal links while a link is typed.",
-      "api": "link-suggestions-plugin"
+      "api": "link-suggestions-plugin",
+      "csp": {}
     },
     {
       "name": "footnotes",
       "file": "footnotes/aurora-footnotes.js",
       "requires": [],
       "description": "Insert and renumber footnotes.",
-      "api": "footnotes-plugin"
+      "api": "footnotes-plugin",
+      "csp": {}
     },
     {
       "name": "math",
       "file": "math/aurora-math.js",
       "requires": [],
       "description": "Insert equations from a TeX subset, exported as OMML.",
-      "api": "equations-plugin"
+      "api": "equations-plugin",
+      "csp": {}
     },
     {
       "name": "link-check",
@@ -246,28 +310,44 @@
         "content-index"
       ],
       "description": "Check links for broken targets and unsafe schemes.",
-      "api": "link-checker-plugin"
+      "api": "link-checker-plugin",
+      "csp": {
+        "connect-src": [
+          "https:",
+          "http:"
+        ]
+      }
     },
     {
       "name": "a11y-check",
       "file": "a11y-check/aurora-a11y-check.js",
       "requires": [],
       "description": "Report accessibility problems in the document.",
-      "api": "accessibility-checker-plugin"
+      "api": "accessibility-checker-plugin",
+      "csp": {}
     },
     {
       "name": "direction",
       "file": "direction/aurora-direction.js",
       "requires": [],
       "description": "Set text direction (LTR/RTL) for the selection or block.",
-      "api": "text-direction-plugin"
+      "api": "text-direction-plugin",
+      "csp": {}
     },
     {
       "name": "google-fonts",
       "file": "google-fonts/aurora-google-fonts.js",
       "requires": [],
       "description": "Search Google Fonts and apply them to the document.",
-      "api": "google-fonts-plugin"
+      "api": "google-fonts-plugin",
+      "csp": {
+        "style-src": [
+          "https://fonts.googleapis.com"
+        ],
+        "font-src": [
+          "https://fonts.gstatic.com"
+        ]
+      }
     },
     {
       "name": "forms",
@@ -276,14 +356,16 @@
         "forms-runtime"
       ],
       "description": "Build and edit accessible HTML forms with a builder and quick field edits.",
-      "api": "forms-plugin"
+      "api": "forms-plugin",
+      "csp": {}
     },
     {
       "name": "content-meta",
       "file": "content-meta/aurora-content-meta.js",
       "requires": [],
       "description": "CMS page metadata: slug, excerpt, canonical and social URLs, and tags.",
-      "api": "content-metadata-and-taxonomy-plugin"
+      "api": "content-metadata-and-taxonomy-plugin",
+      "csp": {}
     },
     {
       "name": "media-library",
@@ -291,14 +373,16 @@
       "requires": [],
       "content": "media-library/content",
       "description": "A searchable media picker that inserts an image with its alt text and caption.",
-      "api": "media-library-plugin"
+      "api": "media-library-plugin",
+      "csp": {}
     },
     {
       "name": "workflow",
       "file": "workflow/aurora-workflow.js",
       "requires": [],
       "description": "Draft, review, scheduled and published states with an audit trail and a status badge.",
-      "api": "workflow-plugin"
+      "api": "workflow-plugin",
+      "csp": {}
     },
     {
       "name": "content-links",
@@ -307,7 +391,8 @@
         "content-index"
       ],
       "description": "Pick an internal page by title and insert a link to its current path.",
-      "api": "content-links-plugin"
+      "api": "content-links-plugin",
+      "csp": {}
     },
     {
       "name": "slug-history",
@@ -316,7 +401,8 @@
         "content-index"
       ],
       "description": "Record slug changes and list the redirects a host writes.",
-      "api": "slug-history-plugin"
+      "api": "slug-history-plugin",
+      "csp": {}
     },
     {
       "name": "translations",
@@ -325,7 +411,8 @@
         "content-index"
       ],
       "description": "Link the language versions of a page and keep them beside the body.",
-      "api": "translations-plugin"
+      "api": "translations-plugin",
+      "csp": {}
     },
     {
       "name": "relations",
@@ -334,7 +421,8 @@
         "content-index"
       ],
       "description": "Pick related pages from an index and store them with the document.",
-      "api": "relations-plugin"
+      "api": "relations-plugin",
+      "csp": {}
     },
     {
       "name": "publish-queue",
@@ -343,7 +431,8 @@
         "content-index"
       ],
       "description": "List scheduled documents, show which are due, and notify one endpoint.",
-      "api": "publish-queue-plugin"
+      "api": "publish-queue-plugin",
+      "csp": {}
     },
     {
       "name": "preview",
@@ -352,7 +441,8 @@
         "content-index"
       ],
       "description": "Show the saved page HTML in a sandboxed preview without the editor.",
-      "api": "preview-plugin"
+      "api": "preview-plugin",
+      "csp": {}
     },
     {
       "name": "media-files",
@@ -361,7 +451,8 @@
         "content-index"
       ],
       "description": "Insert PDF, video and audio assets from a media index.",
-      "api": "media-files-plugin"
+      "api": "media-files-plugin",
+      "csp": {}
     },
     {
       "name": "sitemap",
@@ -370,133 +461,159 @@
         "content-index"
       ],
       "description": "Build sitemap.xml and an RSS feed from a page index.",
-      "api": "sitemap-plugin"
+      "api": "sitemap-plugin",
+      "csp": {}
     },
     {
       "name": "version-compare",
       "file": "version-compare/aurora-version-compare.js",
       "requires": [],
       "description": "Save named versions, compare one with the current text, and restore it.",
-      "api": "version-compare-plugin"
+      "api": "version-compare-plugin",
+      "csp": {}
     },
     {
       "name": "cross-references",
       "file": "cross-references/aurora-cross-references.js",
       "requires": [],
       "description": "Number figures and tables, and insert references that stay correct after edits.",
-      "api": "cross-references-plugin"
+      "api": "cross-references-plugin",
+      "csp": {}
     },
     {
       "name": "section-numbers",
       "file": "section-numbers/aurora-section-numbers.js",
       "requires": [],
       "description": "Number headings and insert section references that stay correct after edits.",
-      "api": "section-numbers-plugin"
+      "api": "section-numbers-plugin",
+      "csp": {}
     },
     {
       "name": "citations",
       "file": "citations/aurora-citations.js",
       "requires": [],
       "description": "Insert numbered citations and build a reference list from the sources you enter.",
-      "api": "citations-plugin"
+      "api": "citations-plugin",
+      "csp": {}
     },
     {
       "name": "merge-fields",
       "file": "merge-fields/aurora-merge-fields.js",
       "requires": [],
       "description": "Insert {{fields}} and fill them from JSON or CSV data.",
-      "api": "merge-fields-plugin"
+      "api": "merge-fields-plugin",
+      "csp": {}
     },
     {
       "name": "ebook-export",
       "file": "ebook-export/aurora-ebook-export.js",
       "requires": [],
       "description": "Export the document as EPUB or ODT, with its pictures and headings.",
-      "api": "ebook-export-plugin"
+      "api": "ebook-export-plugin",
+      "csp": {
+        "connect-src": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ]
+      }
     },
     {
       "name": "callouts",
       "file": "callouts/aurora-callouts.js",
       "requires": [],
       "description": "Insert note, tip, warning and danger boxes that survive print and email.",
-      "api": "callouts-plugin"
+      "api": "callouts-plugin",
+      "csp": {}
     },
     {
       "name": "collapsible",
       "file": "collapsible/aurora-collapsible.js",
       "requires": [],
       "description": "Wrap a section in a details block that opens and closes in the saved page.",
-      "api": "collapsible-sections-plugin"
+      "api": "collapsible-sections-plugin",
+      "csp": {}
     },
     {
       "name": "chart",
       "file": "chart/aurora-chart.js",
       "requires": [],
       "description": "Draw a bar or line chart from a table or pasted numbers, as a saved image.",
-      "api": "chart-plugin"
+      "api": "chart-plugin",
+      "csp": {}
     },
     {
       "name": "glossary",
       "file": "glossary/aurora-glossary.js",
       "requires": [],
       "description": "Mark terms with their definitions and generate a glossary section.",
-      "api": "glossary-plugin"
+      "api": "glossary-plugin",
+      "csp": {}
     },
     {
       "name": "lorem-ipsum",
       "file": "lorem-ipsum/aurora-lorem-ipsum.js",
       "requires": [],
       "description": "Insert placeholder paragraphs, as many as you choose.",
-      "api": "lorem-ipsum-plugin"
+      "api": "lorem-ipsum-plugin",
+      "csp": {}
     },
     {
       "name": "code-highlight",
       "file": "code-highlight/aurora-code-highlight.js",
       "requires": [],
       "description": "Colour code blocks in the common languages without a library.",
-      "api": "code-highlight-plugin"
+      "api": "code-highlight-plugin",
+      "csp": {}
     },
     {
       "name": "document-properties",
       "file": "document-properties/aurora-document-properties.js",
       "requires": [],
       "description": "Insert and refresh the document title, author, date and other properties.",
-      "api": "document-properties-plugin"
+      "api": "document-properties-plugin",
+      "csp": {}
     },
     {
       "name": "style-check",
       "file": "style-check/aurora-style-check.js",
       "requires": [],
       "description": "Find long sentences, passive voice and wordy phrases, or ask a LanguageTool server.",
-      "api": "style-check-plugin"
+      "api": "style-check-plugin",
+      "csp": {}
     },
     {
       "name": "special-chars",
       "file": "special-chars/aurora-special-chars.js",
       "requires": [],
       "description": "Search and insert currency, arrows, math symbols, punctuation and common symbols.",
-      "api": "special-chars-plugin"
+      "api": "special-chars-plugin",
+      "csp": {}
     },
     {
       "name": "tabs",
       "file": "tabs/aurora-tabs.js",
       "requires": [],
       "description": "Insert a tabbed block with script-free panels for saved pages.",
-      "api": "tabs-plugin"
+      "api": "tabs-plugin",
+      "csp": {}
     },
     {
       "name": "document-index",
       "file": "document-index/aurora-document-index.js",
       "requires": [],
       "description": "Mark terms and build a sorted linked index for the document.",
-      "api": "document-index-plugin"
+      "api": "document-index-plugin",
+      "csp": {}
     },
     {
       "name": "table-of-figures",
       "file": "table-of-figures/aurora-table-of-figures.js",
       "requires": [],
       "description": "Build a linked list of figures and tables from their captions.",
-      "api": "table-of-figures-plugin"
+      "api": "table-of-figures-plugin",
+      "csp": {}
     },
     {
       "name": "gallery",
@@ -505,98 +622,119 @@
         "content-index"
       ],
       "description": "Pick several media entries and insert them as a captioned gallery.",
-      "api": "gallery-plugin"
+      "api": "gallery-plugin",
+      "csp": {}
     },
     {
       "name": "anchors",
       "file": "anchors/aurora-anchors.js",
       "requires": [],
       "description": "List anchor targets, insert anchor markers and add jump links.",
-      "api": "anchors-plugin"
+      "api": "anchors-plugin",
+      "csp": {}
     },
     {
       "name": "print-layout",
       "file": "print-layout/aurora-print-layout.js",
       "requires": [],
       "description": "Set page size, margins, headers, footers and page numbers for printing.",
-      "api": "print-layout-plugin"
+      "api": "print-layout-plugin",
+      "csp": {}
     },
     {
       "name": "watermark",
       "file": "watermark/aurora-watermark.js",
       "requires": [],
       "description": "Add a text watermark such as DRAFT over the editor and the saved document.",
-      "api": "watermark-plugin"
+      "api": "watermark-plugin",
+      "csp": {}
     },
     {
       "name": "qr-code",
       "file": "qr-code/aurora-qr-code.js",
       "requires": [],
       "description": "Make a QR code picture from a link or short text, with no network.",
-      "api": "qr-code-plugin"
+      "api": "qr-code-plugin",
+      "csp": {}
     },
     {
       "name": "timeline",
       "file": "timeline/aurora-timeline.js",
       "requires": [],
       "description": "Insert a vertical timeline from dated events.",
-      "api": "timeline-plugin"
+      "api": "timeline-plugin",
+      "csp": {}
     },
     {
       "name": "reading-time",
       "file": "reading-time/aurora-reading-time.js",
       "requires": [],
       "description": "Show an estimated reading time and word count under the editor.",
-      "api": "reading-time-plugin"
+      "api": "reading-time-plugin",
+      "csp": {}
     },
     {
       "name": "text-to-speech",
       "file": "text-to-speech/aurora-text-to-speech.js",
       "requires": [],
       "description": "Read the selection or the whole document aloud with the browser speech engine.",
-      "api": "text-to-speech-plugin"
+      "api": "text-to-speech-plugin",
+      "csp": {}
     },
     {
       "name": "sign-off",
       "file": "sign-off/aurora-sign-off.js",
       "requires": [],
       "description": "Insert a signature block with a name, role, date and optional note.",
-      "api": "sign-off-plugin"
+      "api": "sign-off-plugin",
+      "csp": {}
     },
     {
       "name": "table-of-authorities",
       "file": "table-of-authorities/aurora-table-of-authorities.js",
       "requires": [],
       "description": "Build a sorted linked table of authorities from citations and marked terms.",
-      "api": "table-of-authorities-plugin"
+      "api": "table-of-authorities-plugin",
+      "csp": {}
     },
     {
       "name": "dictation",
       "file": "dictation/aurora-dictation.js",
       "requires": [],
       "description": "Turn speech into text with the browser's speech recognition engine.",
-      "api": "dictation-plugin"
+      "api": "dictation-plugin",
+      "csp": {}
     },
     {
       "name": "data-table",
       "file": "data-table/aurora-data-table.js",
       "requires": [],
       "description": "Import CSV or JSON text or a file as an accessible table with an optional caption and header row.",
-      "api": "data-table-plugin"
+      "api": "data-table-plugin",
+      "csp": {}
     },
     {
       "name": "image-annotate",
       "file": "image-annotate/aurora-image-annotate.js",
       "requires": [],
       "description": "Add numbered callouts on a picture.",
-      "api": "image-annotation-plugin"
+      "api": "image-annotation-plugin",
+      "csp": {}
     },
     {
       "name": "audio-note",
       "file": "audio-note/aurora-audio-note.js",
       "requires": [],
       "description": "Record a short voice note with the microphone and insert it as a saved player with a caption or transcript.",
-      "api": "audio-note-plugin"
+      "api": "audio-note-plugin",
+      "csp": {
+        "media-src": [
+          "data:",
+          "blob:",
+          "https:",
+          "http:"
+        ]
+      }
     }
   ]
 }

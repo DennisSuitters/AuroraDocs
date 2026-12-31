@@ -7,6 +7,13 @@ All notable changes to AuroraDocs. The version number is in `package.json`, `VER
 First complete version. A plain JavaScript WYSIWYG editor with no `document.execCommand()`, multiple
 isolated instances, and a plugin API. Built up in these areas:
 
+### Security follow-up
+- The sanitiser CSS filter is property-aware and shared: `sanitizer/rules.json` carries a safe-value allowlist for every allowed property, and the browser, Node and PHP sanitisers apply the same rule. Comments, escapes, vendor prefixes and image-loading functions are refused while safe declarations stay. URL validation now uses one shared policy (`AuroraDocs.isSafeUrl()` in the browser, `isSafeUrl()` from `server/render.mjs` and `scripts/link-policy.mjs`, and the same scheme rules in PHP) with a common test corpus. `test/css-sanitize.mjs`, `test/url-policy.mjs`, `test/sanitizer-parity.mjs` and `test/sanitize-fuzz.mjs` cover CSS mutations, browser/Node/PHP round trips and malformed markup; PHP is required in CI instead of being skipped. Plugin preview, image and link checks use the shared URL policy.
+- `AuroraDocs.fetchImage()` streams the response body and cancels at `maxBytes`, so a false or missing `Content-Length` cannot bypass the image cap. A shared network helper (`AuroraDocs.request()`, `AuroraDocs.readResponse()`, `AuroraDocs.fetchText()` and the existing `fetchJson()`) centralises cookie-free defaults, explicit credential opt-in, allowed MIME checks, streamed size limits and URL validation; plugins and the file-manager UI use it. `test/capped-fetch.mjs` and `test/network-helper.mjs` cover the paths.
+- Plugins declare their Content-Security-Policy needs in the manifest `csp` field. `scripts/plugin-csp.mjs` generates the plugin reference table and `examples/csp.html` policy from it, `--check` keeps them current, and `test/plugin-csp.mjs` tests every distinct profile in a browser.
+- One server security conformance check (`test/server-security.mjs`) covers `scripts/serve.mjs`, `scripts/serve.php`, the CMS site server and the reference endpoints for headers, dot-file blocking, traversal and symlink escapes and demo gating. The reference endpoints now send the shared security headers, including a JSON `default-src 'none'` policy, and `scripts/serve.php` enforces GET and HEAD on static files.
+- Workflow checks reject untrusted expressions in `run:` scripts and require read-only, secret-free pull-request jobs; `size-report.yml` uses `github.token` for its PR checkout and justifies its write permission.
+- Added `SECURITY.md` with the reporting policy and deployment checklist, plus content-loss examples for the sanitiser in the saving guide and migration notes.
 
 ### Follow-up batch
 - Footprint and accessibility follow-up: plugin ES module twins are thin generated entries that import the core module and the classic script (the lazy-chunk `forms` and `templates` plugins keep their body inline for `import.meta.url`), and the shared `AuroraDocs.textNodesProbe()` and `AuroraFormsRuntime.attributes(form)` helpers replace plugin copies. Toolbar popup triggers declare `aria-haspopup="menu"` or `"dialog"` while grouped panels omit it, the command palette keeps `aria-expanded` in step with its results, the collaboration peer strip is a labelled group, chart SVG output carries a title, and docs, plugin docs, types and checks follow.
@@ -1772,8 +1779,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (114.8 KB
-  gzip against 120.2 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (354.1 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (117.6 KB
+  gzip against 123.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (357.7 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and

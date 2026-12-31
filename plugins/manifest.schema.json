@@ -36,21 +36,38 @@
       "pattern": "^[A-Za-z0-9_-]+/aurora-[A-Za-z0-9-]+\\.js$",
       "description": "The readable source, relative to plugins/: <folder>/aurora-<file>.js."
     },
+    "cspSource": {
+      "type": "string",
+      "pattern": "^(?:'(?:self|none|strict-dynamic)'|(?:https?|wss?|data|blob):|(?:https?|wss?):\\/\\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\\d{1,5})?(?:\\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?)$",
+      "description": "One CSP source expression: a host, a scheme or 'self'. Wildcards and unsafe keywords are not allowed."
+    },
+    "csp": {
+      "type": "object",
+      "description": "Extra Content-Security-Policy sources this entry needs beyond the base policy. Keys are directive names; values are non-empty source lists. Empty means the base policy is enough.",
+      "propertyNames": { "enum": ["default-src", "script-src", "style-src", "img-src", "font-src", "media-src", "frame-src", "connect-src", "worker-src", "child-src", "object-src", "base-uri", "form-action", "frame-ancestors"] },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/cspSource" }
+      }
+    },
     "module": {
       "type": "object",
-      "required": ["name", "file", "global", "description", "api"],
+      "required": ["name", "file", "global", "description", "api", "csp"],
       "additionalProperties": false,
       "properties": {
         "name": { "$ref": "#/$defs/name" },
         "file": { "$ref": "#/$defs/file" },
         "global": { "type": "string", "minLength": 1, "description": "The global the module defines." },
         "description": { "type": "string", "minLength": 1 },
-        "api": { "type": "string", "minLength": 1, "description": "Heading id in docs/API.md." }
+        "api": { "type": "string", "minLength": 1, "description": "Heading id in docs/API.md." },
+        "csp": { "$ref": "#/$defs/csp" }
       }
     },
     "plugin": {
       "type": "object",
-      "required": ["name", "file", "requires", "description", "api"],
+      "required": ["name", "file", "requires", "description", "api", "csp"],
       "additionalProperties": false,
       "properties": {
         "name": { "$ref": "#/$defs/name" },
@@ -67,7 +84,8 @@
           "pattern": "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$",
           "description": "A folder under plugins/ with an index.json the plugin fetches."
         },
-        "note": { "type": "string", "minLength": 1, "description": "A sentence for the plugin page when the name alone misleads." }
+        "note": { "type": "string", "minLength": 1, "description": "A sentence for the plugin page when the name alone misleads." },
+        "csp": { "$ref": "#/$defs/csp" }
       }
     }
   }

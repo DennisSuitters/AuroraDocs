@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { SECURITY_HEADERS, JSON_CSP } from '../../scripts/security-headers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = process.env.AURORA_SAVE_DIR || path.join(ROOT, 'filemanager', 'saved-node');
@@ -64,8 +65,9 @@ const checksum = (text) => 'sha256:' + crypto.createHash('sha256').update(text, 
 
 function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({
-    'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff'
-  }, headers || {}));
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Security-Policy': JSON_CSP
+  }, SECURITY_HEADERS, headers || {}));
   res.end(JSON.stringify(body));
 }
 

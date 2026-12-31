@@ -169,7 +169,7 @@ function writeHostFiles(pages) {
 function buildInputs() {
   // `plugins/manifest.json`, `icons/names.json` and everything under docs/, examples/, icons/,
   // plugins/ and scripts/ comes from the walk.
-  const files = ['README.md', 'CHANGELOG.md', 'SECURITY-NOTES.md', 'index.html', 'package.json',
+  const files = ['README.md', 'CHANGELOG.md', 'SECURITY.md', 'SECURITY-NOTES.md', 'index.html', 'package.json',
     'build-docs.mjs'];
   const walk = (rel) => {
     for (const entry of readdirSync(join(ROOT, rel), { withFileTypes: true })) {
@@ -300,6 +300,8 @@ function siteLink(href, source = '') {
     [/^docs\/DEVELOPING\.md(#.*)?$/, (m, hash) => 'developing.html' + (hash || '')],
     [/^\.\.\/SECURITY-NOTES\.md(#.*)?$/, (m, hash) => 'security.html' + (hash || '')],
     [/^SECURITY-NOTES\.md(#.*)?$/, (m, hash) => 'security.html' + (hash || '')],
+    [/^\.\.\/SECURITY\.md(#.*)?$/, (m, hash) => 'security-deployment.html' + (hash || '')],
+    [/^SECURITY\.md(#.*)?$/, (m, hash) => 'security-deployment.html' + (hash || '')],
     [/^\.\.\/CHANGELOG\.md(#.*)?$/, (m, hash) => 'changelog.html' + (hash || '')],
     [/^CHANGELOG\.md(#.*)?$/, (m, hash) => 'changelog.html' + (hash || '')],
     // docs/*.md links are written relative to docs/; the rendered page sits in the project root.

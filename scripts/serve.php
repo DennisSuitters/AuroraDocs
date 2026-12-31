@@ -4,6 +4,19 @@
 // server runs them as before.
 declare(strict_types=1);
 
+function aurora_require_static_method(): void
+{
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method !== 'GET' && $method !== 'HEAD') {
+        http_response_code(405);
+        header('Allow: GET, HEAD');
+        header('Content-Type: text/plain; charset=utf-8');
+        aurora_security_headers('txt');
+        echo "Method not allowed\n";
+        exit;
+    }
+}
+
 function aurora_security_headers(string $extension): void
 {
     header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -97,6 +110,7 @@ if (str_starts_with($pathname, $mount)) {
         exit;
     }
 
+    aurora_require_static_method();
     $relative = substr($pathname, strlen($mount));
     $file = realpath($toastsRoot . '/' . $relative);
     if ($file === false || !is_file($file) || !str_starts_with($file, $toastsRoot . DIRECTORY_SEPARATOR)) {
@@ -118,6 +132,8 @@ if (str_starts_with($pathname, $mount)) {
 if (str_ends_with(strtolower($pathname), '.php')) {
     return false;
 }
+
+aurora_require_static_method();
 
 $docroot = realpath(dirname(__DIR__));
 if ($docroot === false) {

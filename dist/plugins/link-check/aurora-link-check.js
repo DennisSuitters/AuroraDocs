@@ -108,6 +108,8 @@
     var href = (a.getAttribute('href') || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
     if (!href) return 'empty';
     if (/^(javascript|vbscript|data):/i.test(href)) return 'unsafe';
+    // The shared URL policy decides every other scheme; a value it rejects is reported as unsafe.
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(href)) return 'unsafe';
     if (href.charAt(0) === '#') {
       var target = decodeURIComponent(href.slice(1));
       return target && ids.indexOf(target) < 0 ? 'anchor' : null;
@@ -289,7 +291,10 @@
         function attempt(method) {
           var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
           var timer = setTimeout(function () { if (ctl) ctl.abort(); }, cfg.timeoutMs);
-          return fetch(url, { method: method, mode: 'cors', redirect: 'follow', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+          return AuroraDocs.request(url, {
+            method: method, mode: 'cors', redirect: 'follow', credentials: 'omit', ok: false,
+            signal: ctl ? ctl.signal : undefined
+          })
             .then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
         }
         // HEAD first, with no cookies. A same-origin link is never retried with GET, so checking it
@@ -300,6 +305,14 @@
             return r;
           }, function (e) { if (sameOrigin) throw e; return attempt('GET'); })
           .then(function (r) {
+            // The body is never needed for a link probe; cancel it so a GET fallback cannot
+            // download a large page just to read its status.
+            if (r.body && typeof r.body.cancel === 'function') {
+              try {
+                var bodyJob = r.body.cancel();
+                if (bodyJob && typeof bodyJob.catch === 'function') bodyJob.catch(function () {});
+              } catch (e) { /* an already-consumed body cannot be cancelled */ }
+            }
             if (r.status === 404 || r.status === 410) return 'broken';
             if (r.ok) return 'ok';
             return 'unknown';

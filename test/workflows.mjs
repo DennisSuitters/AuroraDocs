@@ -45,6 +45,114 @@ check('every workflow file parses as YAML', documents.length === files.length, f
 const asMap = (doc, key) => (doc && typeof doc === 'object' ? doc[key] ?? doc['true'] : undefined);
 const jobsOf = (doc) => Object.entries(doc.jobs || {});
 
+// Expressions interpolated into a `run:` script are shell text before anything executes. Only a
+// short list of GitHub-controlled values is safe there; anything from an event payload, a branch
+// name, a PR label, an issue, a comment or a dispatch input can carry shell syntax.
+const RUN_FUNCTIONS = new Set(['always', 'success', 'failure', 'cancelled', 'hashFiles', 'format',
+  'contains', 'startsWith', 'endsWith', 'join', 'toJSON', 'fromJSON']);
+const RUN_KEYWORDS = new Set(['true', 'false', 'null', 'NaN', 'Infinity']);
+const RUN_PATH_RULES = [
+  /^github\.(?:workspace|repository|repository_owner|sha|ref|ref_name|event_name|action|run_id|run_number|run_attempt|server_url|api_url|ref_type|workflow)$/,
+  /^github\.event\.before$/,
+  /^github\.event\.pull_request\.base\.sha$/,
+  /^github\.event\.repository\.default_branch$/,
+  /^steps\.[A-Za-z_][A-Za-z0-9_-]*\.outputs(?:\.[A-Za-z_][A-Za-z0-9_-]*)?$/,
+  /^needs\.[A-Za-z_][A-Za-z0-9_-]*\.outputs(?:\.[A-Za-z_][A-Za-z0-9_-]*)?$/,
+  /^matrix\.[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$/,
+  /^env\.[A-Za-z_][A-Za-z0-9_-]*$/,
+  /^runner\.(?:os|arch|name|temp|tool_cache|debug)$/
+];
+
+function runExpressionProblems(script) {
+  const problems = [];
+  const seen = new Set();
+  const re = /\$\{\{([\s\S]*?)\}\}/g;
+  let match;
+  while ((match = re.exec(script))) {
+    const expr = match[1];
+    const raw = '${{' + expr + '}}';
+    // Remove quoted text first: a literal word inside an expression is not a context reference.
+    const stripped = expr.replace(/'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"/g, "''");
+    if (/[\[\]]/.test(stripped)) {
+      if (!seen.has(raw)) { seen.add(raw); problems.push(raw.trim() + ' (indexed expression)'); }
+      continue;
+    }
+    const tokens = stripped.match(/[A-Za-z_][A-Za-z0-9_-]*(?:\s*\.\s*(?:[A-Za-z_][A-Za-z0-9_-]*|\*))*/g) || [];
+    for (const token of tokens) {
+      const path = token.replace(/\s+/g, '');
+      if (RUN_KEYWORDS.has(path)) continue;
+      if (RUN_FUNCTIONS.has(path) && new RegExp('\\b' + path + '\\s*\\(').test(stripped)) continue;
+      if (RUN_PATH_RULES.some((rule) => rule.test(path))) continue;
+      const label = raw.trim() + ' (' + path + ')';
+      if (!seen.has(label)) { seen.add(label); problems.push(label); }
+    }
+  }
+  return problems;
+}
+
+/** Every runnable script in a workflow, including steps of a composite action in another file. */
+function runScriptsOf(doc) {
+  const scripts = [];
+  const addSteps = (steps, where) => {
+    if (!Array.isArray(steps)) return;
+    steps.forEach((step, index) => {
+      if (!step || typeof step !== 'object') return;
+      if (typeof step.run === 'string') {
+        scripts.push({ where: where + ' step ' + (step.name || step.uses || index + 1), script: step.run });
+      }
+      if (Array.isArray(step.steps)) addSteps(step.steps, where + ' step ' + (step.name || index + 1));
+    });
+  };
+  for (const [id, job] of jobsOf(doc)) addSteps(job?.steps, 'job ' + id);
+  return scripts;
+}
+
+// A write permission is only accepted when the workflow states why it needs it, on a comment line
+// next to the declaration: `# least-privilege: <scope>=write — reason`.
+function writeJustification(fileText, scope) {
+  return new RegExp('least-privilege:[^\\n]*\\b' + scope + '=write\\b[^\\n]*(?:—|--|:)\\s*\\S').test(fileText);
+}
+
+/** Secrets anywhere in a job (or a reusable-workflow secrets block) must be visible to the check. */
+function secretReferences(value, at = '') {
+  const hits = [];
+  if (typeof value === 'string') {
+    if (/\bsecrets\s*(?:\.|\[)/.test(value) || /\btoJSON\s*\(\s*secrets\b/.test(value)) {
+      hits.push(at || 'value');
+    }
+    return hits;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => hits.push(...secretReferences(item, at + '[' + index + ']')));
+    return hits;
+  }
+  if (value && typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      const path = at ? at + '.' + key : key;
+      if (key === 'secrets' && child !== undefined && child !== null && child !== false) {
+        hits.push(path);
+        continue;
+      }
+      hits.push(...secretReferences(child, path));
+    }
+  }
+  return hits;
+}
+
+const triggerHas = (triggers, name) => {
+  if (typeof triggers === 'string') return triggers === name;
+  if (Array.isArray(triggers)) return triggers.includes(name);
+  return Boolean(triggers && typeof triggers === 'object' && Object.prototype.hasOwnProperty.call(triggers, name));
+};
+const conditionExcludes = (condition, eventName) => {
+  const cond = String(condition || '');
+  const escaped = eventName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp('github\\.event_name\\s*!=\\s*[\'"]' + escaped + '[\'"]').test(cond)) return true;
+  const other = ['push', 'schedule', 'workflow_dispatch', 'release', 'workflow_run', 'workflow_call'];
+  return other.some((name) => new RegExp('github\\.event_name\\s*==\\s*[\'"]' + name + '[\'"]').test(cond));
+};
+const effectivePermissions = (doc, job) => (job?.permissions !== undefined ? job.permissions : doc.permissions);
+
 for (const { file, doc } of documents) {
   const name = file;
   const triggers = asMap(doc, 'on');
@@ -97,6 +205,92 @@ for (const { file, doc } of documents) {
     const tracker = issueJobs.every(([, job]) => (job.steps || []).some((step) => /track-issue\.sh/.test(step.run || '')));
     check(name + ' writes issues through the tracker script', tracker,
       issueJobs.map(([id]) => id).join(', '));
+  }
+
+  // Run scripts are shell text: an expression naming an event field, PR head, label, issue,
+  // comment or dispatch input can break out of quoting and run arbitrary commands with the job
+  // token. The allowlist above names only trusted values that cannot carry shell syntax.
+  const runProblems = [];
+  for (const entry of runScriptsOf(doc)) {
+    for (const problem of runExpressionProblems(entry.script)) {
+      runProblems.push(entry.where + ': ' + problem);
+    }
+  }
+  check(name + ' run scripts keep untrusted expressions out', runProblems.length === 0,
+    runProblems.slice(0, 6).join('; ') || 'trusted contexts only');
+
+  const runsOnPr = triggerHas(triggers, 'pull_request') || triggerHas(triggers, 'pull_request_target');
+  if (runsOnPr) {
+    const workflowText = fs.readFileSync(file, 'utf8');
+    const prJobs = jobs.filter(([, job]) =>
+      (triggerHas(triggers, 'pull_request') && !conditionExcludes(job?.if, 'pull_request'))
+      || (triggerHas(triggers, 'pull_request_target') && !conditionExcludes(job?.if, 'pull_request_target')));
+    const permissionProblems = [];
+    for (const [id, job] of prJobs) {
+      const permissions = effectivePermissions(doc, job);
+      if (permissions === 'read-all') continue;
+      if (!permissions || typeof permissions !== 'object' || Array.isArray(permissions)) {
+        permissionProblems.push(id + ': no explicit read-only permissions');
+        continue;
+      }
+      if (permissions.contents !== 'read') {
+        permissionProblems.push(id + ': contents is not read');
+      }
+      for (const [scope, level] of Object.entries(permissions)) {
+        if (level === 'write' && !writeJustification(workflowText, scope)) {
+          permissionProblems.push(id + ': ' + scope + '=write is not justified');
+        } else if (level !== 'read' && level !== 'none' && level !== 'write') {
+          permissionProblems.push(id + ': ' + scope + '=' + level + ' is not a known level');
+        }
+      }
+    }
+    check(name + ' pull-request jobs have read-only token permissions unless justified',
+      permissionProblems.length === 0, permissionProblems.slice(0, 6).join('; ') || prJobs.length + ' jobs');
+
+    // A pull request from a fork never receives repository secrets, but a branch pull request does.
+    // No job that can run for a pull request may reference a secret: the PR code runs beside it.
+    const secretProblems = [];
+    const workflowEnvProblems = secretReferences(doc.env, 'env');
+    for (const [id, job] of prJobs) {
+      for (const hit of workflowEnvProblems) secretProblems.push(id + ': workflow ' + hit);
+      for (const hit of secretReferences(job, 'job ' + id)) secretProblems.push(hit);
+    }
+    check(name + ' pull-request jobs do not reference secrets', secretProblems.length === 0,
+      [...new Set(secretProblems)].slice(0, 6).join('; ') || prJobs.length + ' jobs');
+  }
+}
+
+// Composite actions carry their own run steps; scan them with the same expression allowlist.
+const actionsDir = path.join(ROOT, '.github', 'actions');
+if (fs.existsSync(actionsDir)) {
+  const actionFiles = fs.readdirSync(actionsDir, { recursive: true })
+    .map((entry) => path.join(actionsDir, String(entry)))
+    .filter((file) => /\.ya?ml$/.test(file) && fs.statSync(file).isFile());
+  if (actionFiles.length) {
+    const pyActions = `
+import json, sys, yaml
+out = []
+for f in sys.argv[1:]:
+    with open(f) as handle:
+        out.append({"file": f, "doc": yaml.safe_load(handle)})
+print(json.dumps(out))
+`;
+    const parsedActions = spawnSync('python3', ['-c', pyActions, ...actionFiles], { encoding: 'utf8' });
+    if (parsedActions.status === 0 && parsedActions.stdout) {
+      const actionProblems = [];
+      for (const { file, doc } of JSON.parse(parsedActions.stdout)) {
+        const steps = doc?.runs?.using === 'composite' ? doc.runs.steps : [];
+        for (const entry of runScriptsOf({ jobs: { action: { steps } } })) {
+          for (const problem of runExpressionProblems(entry.script)) {
+            actionProblems.push(path.basename(file) + ' ' + entry.where + ': ' + problem);
+          }
+        }
+      }
+      check('composite action run scripts keep untrusted expressions out', actionProblems.length === 0,
+        actionProblems.slice(0, 6).join('; ') || 'trusted contexts only');
+    } else {
+      check('composite actions parse as YAML', false, (parsedActions.stderr || 'python3 failed').split('\n')[0]);
+    }
   }
 }
 
@@ -240,10 +434,17 @@ for (const [file, ids] of Object.entries(toastJobs)) {
     const checkout = steps.find((step) => /^actions\/checkout@/.test(step.uses || '')
       && step.with?.path === 'AuroraToasts');
     const env = { ...(doc?.env || {}), ...(job?.env || {}) };
+    // A pull-request workflow must not reference a repository secret; its checkout uses the
+    // workflow token with the job's read-only permissions instead.
+    const docTriggers = asMap(doc, 'on');
+    const pullWorkflow = triggerHas(docTriggers, 'pull_request') || triggerHas(docTriggers, 'pull_request_target');
+    const token = checkout?.with?.token;
+    const tokenOk = token === '${{ secrets.AURORA_TOASTS_TOKEN || github.token }}'
+      || (pullWorkflow && token === '${{ github.token }}');
     check(file + ' job ' + id + ' checks out AuroraToasts and sets AURORA_TOASTS',
       Boolean(checkout)
         && checkout.with?.repository === "${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}"
-        && checkout.with?.token === '${{ secrets.AURORA_TOASTS_TOKEN || github.token }}'
+        && tokenOk
         && env.AURORA_TOASTS === '${{ github.workspace }}/AuroraToasts',
       'missing the toast checkout, repository/token or AURORA_TOASTS');
     const checkoutAt = checkout ? steps.indexOf(checkout) : -1;

@@ -441,11 +441,12 @@
       function loadSnapshot() {
         var url = endpointUrl();
         if (!url || typeof fetch !== 'function') return Promise.resolve();
-        return fetch(url, { credentials: 'same-origin', headers: headers() }).then(function (r) {
-          if (r.status === 404) return null;
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        }).then(function (data) {
+        return AuroraDocs.request(url, { credentials: 'same-origin', headers: headers(), ok: false })
+          .then(function (r) {
+            if (r.status === 404) return null;
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 4 * 1024 * 1024 });
+          }).then(function (data) {
           if (!data || typeof data.html !== 'string' || data.html === lastHtml) return;
           if (data.html.length > MAX_HTML_LENGTH || !isNonNegInt(data.rev) || data.rev < rev) return;
           var merge = mergeWithJournal(data.html, data.rev);
@@ -466,8 +467,8 @@
         }).catch(function () { /* the relay remains usable without durable snapshots */ });
       }
       function postSnapshot(url, baseRev, html, nextRev) {
-        return fetch(url, {
-          method: 'POST', credentials: 'same-origin', headers: headers(),
+        return AuroraDocs.request(url, {
+          method: 'POST', credentials: 'same-origin', headers: headers(), ok: false,
           body: JSON.stringify({ room: opts.room, rev: nextRev, baseRev: baseRev, html: html, markup: ed.markup, client: opts.client })
         });
       }
@@ -480,7 +481,8 @@
             if (r.status !== 409) return null;
             // The server has a newer revision: keep both sides by replaying local patches on
             // top of the server copy, then write that merged document with a fresh base revision.
-            return r.json().catch(function () { return null; }).then(function (data) {
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 4 * 1024 * 1024 })
+              .catch(function () { return null; }).then(function (data) {
               if (!data || typeof data.html !== 'string' || data.html.length > MAX_HTML_LENGTH) return null;
               // The server rejected the write, so every journalled local splice is still
               // unsaved. Replaying them keeps the writer's text; the server copy that was

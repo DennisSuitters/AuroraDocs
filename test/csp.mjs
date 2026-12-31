@@ -7,6 +7,7 @@ import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { chromium } from 'playwright-core';
+import { policyForAll } from '../scripts/plugin-csp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = process.env.AD_BASE || 'http://127.0.0.1:8765';
@@ -14,8 +15,8 @@ let ok = 0, total = 0;
 const check = (name, pass, detail) => { total++; if (pass) ok++; console.log((pass ? 'PASS ' : 'FAIL ') + name + (detail ? '  ' + detail : '')); };
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' };
-const POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-  + "media-src 'self'; frame-src 'self' https://www.youtube.com; connect-src 'self'; base-uri 'none'; object-src 'none'";
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', 'manifest.json'), 'utf8'));
+const POLICY = policyForAll(MANIFEST);
 const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'";
 
 const pageFile = path.join(ROOT, '_csp-test.html');
@@ -52,7 +53,11 @@ try {
     });
   });
   await p.goto('http://127.0.0.1:' + PORT + '/_csp-test.html', { waitUntil: 'load' });
-  check('the core loads from the same origin', await p.evaluate(() => typeof AuroraDocs === 'function'));
+  const example = fs.readFileSync(path.join(ROOT, 'examples', 'csp.html'), 'utf8');
+const exampleMeta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(example);
+check('examples/csp.html carries the policy generated from the plugin manifest',
+  Boolean(exampleMeta) && exampleMeta[1] === POLICY, exampleMeta ? exampleMeta[1] : 'meta tag missing');
+check('the core loads from the same origin', await p.evaluate(() => typeof AuroraDocs === 'function'));
   const ed = await p.evaluate(async () => {
     const e = await AuroraDocs.create('#host', {
       initialContent: '<p>Policy</p>', iconPath: '/icons/', langPath: '/lang/'

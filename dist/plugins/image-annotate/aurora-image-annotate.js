@@ -106,6 +106,7 @@
   function allowedSrc(value) {
     if (!value || /[\u0000-\u001f]/.test(value)) return false;
     if (/^data:/i.test(value)) return /^data:image\/(png|jpe?g|gif|webp|bmp);/i.test(value);
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(value)) return false;
     if (/^https?:\/\//i.test(value)) return true;
     if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
     return true;

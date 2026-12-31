@@ -4169,34 +4169,269 @@
   /** The editor's only HTML sink. */
   AuroraDocs.setHTML = function (el, value) { el.innerHTML = AuroraDocs.html(value); };
 
+  /* ---------- network helpers ---------- */
+
+  // A request URL must be relative or http(s). Data, blob, file and script schemes are never
+  // fetched by the shared helper; callers that accept an embedded data: image decode it first.
+  // When the sanitiser defines AuroraDocs.isSafeUrl (the one shared URL policy), it is consulted
+  // as well, so a URL the sanitiser rejects cannot reach a plugin request.
+  function safeRequestUrl(value, opts) {
+    var o = opts || {};
+    var text = String(value == null ? '' : value).trim();
+    if (!text || /[\u0000-\u001F\u007F]/.test(text)) return false;
+    var compact = text.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!compact) return false;
+    if (typeof AuroraDocs.isSafeUrl === 'function'
+        && !AuroraDocs.isSafeUrl(text, { allowData: !!o.allowData })) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(compact)) {
+      return /^https?:/i.test(compact) || (!!o.allowData && /^data:/i.test(compact));
+    }
+    return true;
+  }
+
+  function responseMime(response) {
+    var headers = response && response.headers;
+    if (!headers || typeof headers.get !== 'function') return '';
+    return String(headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  }
+
+  function cancelResponseBody(response) {
+    try {
+      if (response && response.body && typeof response.body.cancel === 'function') {
+        var job = response.body.cancel();
+        if (job && typeof job.catch === 'function') job.catch(function () {});
+      }
+    } catch (e) { /* a locked or already-read body cannot be cancelled */ }
+  }
+
+  function utf8Encode(text) {
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < text.length) {
+        var c2 = text.charCodeAt(++i);
+        var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+        out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      } else {
+        out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function utf8Decode(bytes) {
+    var decoder = typeof TextDecoder !== 'undefined' ? TextDecoder
+      : (typeof global.TextDecoder === 'function' ? global.TextDecoder : null);
+    if (decoder) {
+      try { return new decoder('utf-8').decode(bytes); } catch (e) { /* use the reader below */ }
+    }
+    var out = '';
+    for (var i = 0; i < bytes.length;) {
+      var b = bytes[i++];
+      if (b < 0x80) out += String.fromCharCode(b);
+      else if (b >= 0xC0 && b < 0xE0 && i < bytes.length) {
+        out += String.fromCharCode(((b & 0x1F) << 6) | (bytes[i++] & 0x3F));
+      } else if (b >= 0xE0 && b < 0xF0 && i + 1 < bytes.length) {
+        var c1 = bytes[i++], c2 = bytes[i++];
+        out += String.fromCharCode(((b & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F));
+      } else if (b >= 0xF0 && i + 2 < bytes.length) {
+        var d1 = bytes[i++], d2 = bytes[i++], d3 = bytes[i++];
+        var cp = (((b & 0x07) << 18) | ((d1 & 0x3F) << 12) | ((d2 & 0x3F) << 6) | (d3 & 0x3F)) - 0x10000;
+        out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
+      } else {
+        out += String.fromCharCode(0xFFFD);
+      }
+    }
+    return out;
+  }
+
+  function joinChunks(chunks, total) {
+    if (chunks.length === 1) return chunks[0];
+    var out = new Uint8Array(total);
+    var at = 0;
+    for (var i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], at);
+      at += chunks[i].length;
+    }
+    return out;
+  }
+
   /**
-   * One JSON read: a reply that is not ok rejects with 'HTTP ' + status, so a caller writes one
-   * then() for the data and one for the failure. Plugins that read a JSON file share this read.
+   * Reads a response body with a byte ceiling. Streams are read chunk by chunk, so a false or
+   * missing Content-Length cannot make the page buffer a huge reply: the reader is cancelled as
+   * soon as the next chunk would pass `maxBytes` and the promise resolves to null. A response
+   * without a browser stream falls back to arrayBuffer() with the same final size check.
    */
-  AuroraDocs.fetchJson = function (url, opts) {
-    return global.fetch(url, opts).then(function (response) {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
+  function readCapped(response, maxBytes) {
+    var max = maxBytes > 0 ? maxBytes : 0;
+    if (!response) return Promise.reject(new Error('no response'));
+    if (response.body && typeof response.body.getReader === 'function') {
+      var reader = response.body.getReader();
+      var chunks = [];
+      var total = 0;
+      function cancel() {
+        try {
+          var job = reader.cancel();
+          return job && typeof job.then === 'function' ? job.catch(function () {}) : Promise.resolve();
+        } catch (e) { return Promise.resolve(); }
+      }
+      return new Promise(function (resolve, reject) {
+        function step() {
+          reader.read().then(function (part) {
+            if (part && part.done) { resolve(joinChunks(chunks, total)); return; }
+            var raw = part ? part.value : null;
+            if (!raw) { step(); return; }
+            var chunk = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+            if (!chunk.length) { step(); return; }
+            if (max > 0 && total + chunk.length > max) {
+              cancel().then(function () { resolve(null); });
+              return;
+            }
+            chunks.push(chunk);
+            total += chunk.length;
+            step();
+          }, function (err) {
+            cancel().then(function () { reject(err); });
+          });
+        }
+        step();
+      });
+    }
+    if (typeof response.arrayBuffer === 'function') {
+      return response.arrayBuffer().then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (max > 0 && bytes.length > max) return null;
+        return bytes;
+      });
+    }
+    return Promise.reject(new Error('response has no readable body'));
+  }
+
+  /**
+   * The one network request helper plugins use. It validates the URL (relative or http(s)), sends
+   * no cookies unless `credentials` asks for them ('same-origin' or 'include'), checks the
+   * response type when `types` is given, and throws 'HTTP <status>' on a non-2xx reply unless
+   * `ok: false` asks for the raw response. Recognised options: the fetch init fields, plus `types`,
+   * `ok` and `maxBytes` (used by readResponse()).
+   */
+  AuroraDocs.request = function (url, opts) {
+    var o = opts || {};
+    if (!safeRequestUrl(url, o)) return Promise.reject(new Error('unsafe URL'));
+    if (typeof global.fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'));
+    var init = { credentials: o.credentials || 'omit' };
+    ['method', 'headers', 'body', 'mode', 'redirect', 'cache', 'referrerPolicy', 'integrity', 'keepalive', 'signal']
+      .forEach(function (key) { if (o[key] !== undefined) init[key] = o[key]; });
+    return global.fetch(url, init).then(function (response) {
+      if (!response) throw new Error('no response');
+      if (o.ok !== false && !response.ok) {
+        cancelResponseBody(response);
+        throw new Error('HTTP ' + response.status);
+      }
+      if (o.types) {
+        var mime = responseMime(response);
+        var ok = false;
+        try { o.types.lastIndex = 0; ok = o.types.test(mime); } catch (e) { ok = false; }
+        if (!ok) {
+          cancelResponseBody(response);
+          throw new Error('unsupported response type');
+        }
+      }
+      return response;
+    });
+  };
+
+  /**
+   * Reads a response as 'bytes' (default), 'text' or 'json', with a streaming byte ceiling.
+   * Rejects with 'response too large' when the body is over `maxBytes`; an HTTP error must be
+   * handled before this call (request() throws by default). Mocks without a stream fall back to
+   * json()/text().
+   */
+  AuroraDocs.readResponse = function (response, opts) {
+    var o = opts || {};
+    var as = o.as || 'bytes';
+    var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
+    if (!(max > 0)) max = 0;
+    if (!response) return Promise.reject(new Error('no response'));
+    var stream = !!(response.body && typeof response.body.getReader === 'function');
+    if (as === 'json' && !stream && typeof response.arrayBuffer !== 'function'
+        && typeof response.json === 'function') {
       return response.json();
+    }
+    if (as === 'text' && !stream && typeof response.arrayBuffer !== 'function'
+        && typeof response.text === 'function') {
+      return response.text().then(function (text) {
+        if (max > 0 && utf8Encode(text).length > max) throw new Error('response too large');
+        return text;
+      });
+    }
+    return readCapped(response, max).then(function (bytes) {
+      if (bytes === null) throw new Error('response too large');
+      if (as === 'bytes') return bytes;
+      var text = utf8Decode(bytes);
+      if (as === 'text') return text;
+      if (as === 'json') return JSON.parse(text);
+      throw new Error('unknown response mode');
+    });
+  };
+
+  /**
+   * One text read with the shared request rules. Rejects with 'response too large' when the
+   * response is over `maxBytes`; a bad URL, HTTP error or missing allowed type also rejects.
+   */
+  AuroraDocs.fetchText = function (url, opts) {
+    var o = opts || {};
+    return AuroraDocs.request(url, o).then(function (response) {
+      return AuroraDocs.readResponse(response, { as: 'text', maxBytes: o.maxBytes });
+    });
+  };
+
+  /**
+   * One JSON read with the shared request rules: a reply that is not ok rejects with 'HTTP ' +
+   * status, and a bad, malformed or over-cap reply rejects. Plugins that read a JSON file share
+   * this read. Existing callers pass RequestInit options; `types` and `maxBytes` are optional.
+   */
+  /** Shared MIME matchers for plugin JSON and HTML reads. */
+  AuroraDocs.JSON_TYPES = /^(?:application|text)\/(?:[\w.+-]+\+)?json$/i;
+  AuroraDocs.HTML_TYPES = /^(?:text\/(?:html|plain)|application\/xhtml\+xml)$/i;
+
+  AuroraDocs.fetchJson = function (url, opts) {
+    var o = opts || {};
+    return AuroraDocs.request(url, o).then(function (response) {
+      return AuroraDocs.readResponse(response, { as: 'json', maxBytes: o.maxBytes });
     });
   };
 
   /**
    * One image read without cookies: resolves { bytes, mime }, or null when the image is over
-   * `maxBytes`. A failed request, a non-image response or an empty image rejects.
+   * `maxBytes`. A failed request, a non-image response or an empty image rejects. The body is
+   * streamed, so a chunked or mislabelled length cannot bypass the cap.
    */
   AuroraDocs.fetchImage = function (url, opts) {
     var o = opts || {};
     var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
-    return global.fetch(url, { credentials: 'omit' }).then(function (response) {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      var mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!(o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/).test(mime)) throw new Error('unsupported image type');
-      var length = Number(response.headers.get('content-length'));
-      if (max > 0 && Number.isFinite(length) && length > max) return null;
-      return response.arrayBuffer().then(function (buffer) {
-        var bytes = new Uint8Array(buffer);
+    if (!(max > 0)) max = 0;
+    var types = o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/i;
+    return AuroraDocs.request(url, { credentials: 'omit', signal: o.signal }).then(function (response) {
+      var mime = responseMime(response);
+      var matched = false;
+      try { types.lastIndex = 0; matched = types.test(mime); } catch (e) { matched = false; }
+      if (!matched) {
+        cancelResponseBody(response);
+        throw new Error('unsupported image type');
+      }
+      var headers = response.headers;
+      var lengthHeader = headers && typeof headers.get === 'function' ? headers.get('content-length') : null;
+      var length = Number(lengthHeader);
+      if (max > 0 && lengthHeader !== null && lengthHeader !== undefined && lengthHeader !== ''
+          && Number.isFinite(length) && length > max) {
+        cancelResponseBody(response);
+        return null;
+      }
+      return readCapped(response, max).then(function (bytes) {
+        if (bytes === null) return null;
         if (!bytes.length) throw new Error('empty image');
-        if (max > 0 && bytes.length > max) return null;
         return { bytes: bytes, mime: mime };
       });
     });
@@ -4514,8 +4749,47 @@
     "dataAttrPattern": "^data-(mention|mention-id|figure-caption|note|page-break|ad-show-if|ad-(?:name|subject|preheader|lang|qr(?:-level)?))$",
     "classPattern": "^[\\w-]{1,64}$",
     "classPrefixDeny": "aurora-",
-    "styleValueDeny": "url\\s*\\(|image-set\\s*\\(|expression\\s*\\(|javascript:|@import|\\\\",
-    "transformPattern": "^rotate\\(\\s*-?\\d{1,3}(\\.\\d+)?deg\\s*\\)$",
+    "styleValues": {
+      "color": "^(?:(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "background-color": "^(?:(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "font-family": "^(?:(?:inherit|\"(?:[a-z0-9 ._-]{1,64})\"|'(?:[a-z0-9 ._-]{1,64})'|[a-z][a-z0-9 -]{1,63})(?: *, *(?:inherit|\"(?:[a-z0-9 ._-]{1,64})\"|'(?:[a-z0-9 ._-]{1,64})'|[a-z][a-z0-9 -]{1,63}))*)$",
+      "font-size": "^(?:(?:xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large|smaller|larger|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "font-weight": "^(?:(?:normal|bold|bolder|lighter|inherit|[1-9]00|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "font-style": "^(?:(?:normal|italic|oblique|inherit))$",
+      "line-height": "^(?:(?:normal|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "letter-spacing": "^(?:(?:normal|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "word-spacing": "^(?:(?:normal|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "text-indent": "^(?:(?:inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "text-decoration": "^(?:(?:none|underline|overline|line-through|inherit)(?: (?:underline|overline|line-through))*)$",
+      "text-align": "^(?:(?:left|right|center|justify|start|end|inherit))$",
+      "text-decoration-line": "^(?:(?:none|underline|overline|line-through|inherit)(?: (?:underline|overline|line-through))*)$",
+      "width": "^(?:(?:auto|none|fit-content|min-content|max-content|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "height": "^(?:(?:auto|none|fit-content|min-content|max-content|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "max-width": "^(?:(?:auto|none|fit-content|min-content|max-content|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "margin": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "margin-left": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "margin-right": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "margin-top": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "margin-bottom": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "padding": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "padding-left": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|auto|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "border": "^(?:(?:0|none|(?:thin|medium|thick|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)))|(?:none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)|(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))(?: (?:(?:thin|medium|thick|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)))|(?:none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)|(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))){0,3})$",
+      "vertical-align": "^(?:(?:baseline|sub|super|top|middle|bottom|text-top|text-bottom|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "display": "^(?:(?:none|block|inline|inline-block|flex|inline-flex|grid|inline-grid|table|table-cell|table-row|contents|list-item|flow-root|inherit))$",
+      "float": "^(?:(?:left|right|none|inline-start|inline-end|inherit))$",
+      "transform": "^(?:rotate\\(\\s*-?\\d{1,3}(?:\\.\\d+)?deg\\s*\\))$",
+      "left": "^(?:(?:auto|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "top": "^(?:(?:auto|inherit|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "break-before": "^(?:(?:auto|always|avoid|left|right|recto|verso|page|column|region|avoid-page|avoid-column|avoid-region|inherit))$",
+      "break-after": "^(?:(?:auto|always|avoid|left|right|recto|verso|page|column|region|avoid-page|avoid-column|avoid-region|inherit))$",
+      "break-inside": "^(?:(?:auto|avoid|avoid-page|avoid-column|avoid-region|inherit))$",
+      "page-break-before": "^(?:(?:auto|always|avoid|left|right|recto|verso|page|column|region|avoid-page|avoid-column|avoid-region|inherit))$",
+      "page-break-after": "^(?:(?:auto|always|avoid|left|right|recto|verso|page|column|region|avoid-page|avoid-column|avoid-region|inherit))$",
+      "page-break-inside": "^(?:(?:auto|avoid|avoid-page|avoid-column|avoid-region|inherit))$",
+      "list-style": "^(?:(?:none|disc|circle|square|decimal|decimal-leading-zero|lower-roman|upper-roman|lower-alpha|upper-alpha|lower-latin|upper-latin|lower-greek|inside|outside|inherit)(?: (?:disc|circle|square|decimal|decimal-leading-zero|lower-roman|upper-roman|lower-alpha|upper-alpha|lower-latin|upper-latin|lower-greek|inside|outside)){0,2})$",
+      "opacity": "^(?:(?:0(?:\\.\\d+)?|1(?:\\.0+)?|\\.\\d+|[0-9]{1,3}%|inherit|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)))$",
+      "default": "^(?:(?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)|auto|none|inherit|normal)(?: (?:(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+))|(?:0|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax))|(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|rgba|hsl|hsla)\\(\\s*[0-9.%+\\-, ]{1,80}\\)|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\))|var\\(\\s*--[a-z0-9-]{1,64}(?:\\s*,\\s*(?:#[0-9a-f]{3,8}|[a-z]{3,20}|-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:%|px|em|rem|pt|pc|cm|mm|in|ex|ch|vw|vh|vmin|vmax)?))?\\s*\\)|auto|none)){0,3})$"
+    },
     "youtubeEmbed": "^https://www.youtube-nocookie.com/embed/[A-Za-z0-9_-]{11}$",
     "youtubeAttrs": [
       "src",
@@ -4549,14 +4823,17 @@
   // run in an image, and shipped templates carry an inline SVG logo. A link to an SVG data: URL is
   // refused, because a URL that can be navigated to is the form that matters. Inline <svg> markup is
   // dropped as an active-content vector in every case.
+  var SAFE_HREF = new RegExp(RULES.schemes.href, 'i');
   var SAFE_SCHEME = new RegExp(RULES.schemes.default, 'i');
   var SAFE_SCHEME_IMG = new RegExp(RULES.schemes.img, 'i');
   var DROP_WITH_CONTENT = new RegExp(RULES.dropWithContent, 'i');
   var DATA_ATTR = new RegExp(RULES.dataAttrPattern);
   var CLASS_PATTERN = new RegExp(RULES.classPattern);
   var CLASS_PREFIX_DENY = RULES.classPrefixDeny;
-  var STYLE_VALUE_DENY = new RegExp(RULES.styleValueDeny, 'i');
-  var TRANSFORM_OK = new RegExp(RULES.transformPattern, 'i');
+  var STYLE_VALUES = {};
+  Object.keys(RULES.styleValues).forEach(function (prop) {
+    STYLE_VALUES[prop] = new RegExp(RULES.styleValues[prop], 'i');
+  });
 
   function mergeAllowed(custom) {
     if (!custom) return DEFAULT_ALLOWED;
@@ -4589,14 +4866,31 @@
     });
   }
 
-  function safeUrl(value, allowSvgData) {
-    var v = String(value || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
-    if (!v) return false;
+  /**
+   * The one URL policy shared with scripts/link-policy.mjs, server/render.mjs and PHP.
+   * Options: allowData (default false), allowSvg (only with allowData), allowContact (default true).
+   * A data: URL never passes unless allowData is true. Backslashes are refused so a URL parser
+   * cannot treat them as a path separator or a scheme escape.
+   */
+  function isSafeUrlPolicy(value, opts) {
+    var o = opts || {};
+    var v = String(value == null ? '' : value).replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!v || v.indexOf('\\') >= 0) return false;
     if (/^(javascript|vbscript|livescript):/i.test(v)) return false;
-    var scheme = allowSvgData ? SAFE_SCHEME_IMG : SAFE_SCHEME;
-    if (/^data:/i.test(v)) return scheme.test(v);
-    return /^(https?:|mailto:|tel:|sms:|#|\/|\.|[^:]*$)/i.test(v) || scheme.test(v);
+    if (/^data:/i.test(v)) {
+      if (!o.allowData) return false;
+      return (o.allowSvg ? SAFE_SCHEME_IMG : SAFE_SCHEME).test(v);
+    }
+    if (o.allowContact === false && /^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:/i.test(v)) return false;
+    return SAFE_HREF.test(v);
   }
+
+  /** Content sanitising keeps data: images and media and adds SVG data for an <img> source. */
+  function safeUrl(value, allowSvgData) {
+    return isSafeUrlPolicy(value, { allowData: true, allowSvg: !!allowSvgData });
+  }
+
+  AuroraDocs.isSafeUrl = isSafeUrlPolicy;
 
   // srcset is a comma-separated list of URLs with descriptors, so safeUrl cannot check it as one
   // string. Each candidate's URL must be relative or http(s): never data:, javascript: or another
@@ -4632,11 +4926,11 @@
       var prop = decl.slice(0, idx).trim().toLowerCase();
       var val = decl.slice(idx + 1).trim();
       if (allowedProps.indexOf(prop) < 0) return;
-      // no url(), expression(), or escapes that could hide them
-      if (STYLE_VALUE_DENY.test(val)) return;
-      if (!val) return;
-      // transform is kept only as one rotate(<angle>) with a plain number and deg, nothing else.
-      if (prop === 'transform' && !TRANSFORM_OK.test(val)) return;
+      if (!val || /[\u0000-\u001F\u007F<>]/.test(val)) return;
+      val = val.replace(/\s+/g, ' ');
+      // Each property has its own allowlist pattern in rules.json; custom properties use default.
+      var pattern = STYLE_VALUES[prop] || STYLE_VALUES.default;
+      if (!pattern || !pattern.test(val)) return;
       kept.push(prop + ': ' + val);
     });
     return kept.join('; ');
@@ -12383,8 +12677,10 @@
       // and cache it per endpoint for the next uploads.
       var ready = cfg.token ? Promise.resolve() : fmConfigToken(endpoint).then(function (token) { if (token) fd.append('token', token); });
       ready.then(function () {
-        return fetch(endpoint + sep + 'action=upload', { method: 'POST', body: fd, credentials: 'same-origin' })
-          .then(function (r) { return r.text().then(function (t) {
+        return AuroraDocs.request(endpoint + sep + 'action=upload', {
+          method: 'POST', body: fd, credentials: 'same-origin', ok: false
+        }).then(function (r) { return AuroraDocs.readResponse(r, { as: 'text', maxBytes: 512 * 1024 }).then(function (t) {
+            if (t === null) throw new Error('Upload failed: the reply is too large');
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Upload failed: server did not return JSON (is the fm.php backend running?)'); }
             if (!j.ok) throw new Error(j.error || 'Upload failed');
             return j;
@@ -12411,8 +12707,13 @@
   function fmConfigToken(endpoint) {
     if (!fmTokenCache[endpoint]) {
       var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
-      fmTokenCache[endpoint] = fetch(endpoint + sep + 'action=config', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.json(); })
+      fmTokenCache[endpoint] = AuroraDocs.request(endpoint + sep + 'action=config', {
+        credentials: 'same-origin', headers: { 'Accept': 'application/json' }, ok: false
+      })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 128 * 1024 });
+        })
         .then(function (j) { return (j && j.ok && j.csrf) ? j.csrf : ''; })
         .catch(function () { return ''; });
     }
@@ -17143,6 +17444,25 @@
   'use strict';
 
   var ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+  var JSON_TYPE = /^(?:application|text)\/(?:[\w.+-]+\+)?json$/i;
+  var MAX_JSON_BYTES = 4 * 1024 * 1024;
+  var MAX_SEARCH_BYTES = 2 * 1024 * 1024;
+
+  // The editor loads this module with the core's shared helpers. A standalone test that only
+  // stubs AuroraDocs.make/escapeText keeps working through these small fallbacks.
+  function requestShared(url, opts) {
+    if (typeof AuroraDocs.request === 'function') return AuroraDocs.request(url, opts);
+    return fetch(url, opts).then(function (r) {
+      if (opts && opts.ok !== false && !r.ok) throw new Error('HTTP ' + r.status);
+      return r;
+    });
+  }
+  function readShared(response, opts) {
+    if (typeof AuroraDocs.readResponse === 'function') return AuroraDocs.readResponse(response, opts);
+    if (opts && opts.as === 'json') return response.json();
+    if (opts && opts.as === 'text') return response.text();
+    return response.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
 
   /** The core's element builder, with the third text argument the CMS plugins pass. */
   function make(tag, attrs, text) {
@@ -17215,13 +17535,14 @@
    * a wrong browser clock from the server's time; it is 0 when the header is missing.
    */
   function read(url) {
-    return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
+    return requestShared(url, { credentials: 'same-origin', cache: 'no-cache', types: JSON_TYPE, ok: false })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         var at = Date.now();
-        var header = response.headers.get('date');
+        var header = response.headers && typeof response.headers.get === 'function'
+          ? response.headers.get('date') : '';
         var serverAt = header ? Date.parse(header) : NaN;
-        return response.json().then(function (data) {
+        return readShared(response, { as: 'json', maxBytes: MAX_JSON_BYTES }).then(function (data) {
           return { data: data, at: at, serverAt: isNaN(serverAt) ? 0 : serverAt };
         });
       })
@@ -17364,10 +17685,13 @@
       if (remoteCtl) remoteCtl.abort();
       remoteCtl = typeof AbortController === 'function' ? new AbortController() : null;
       if (opts.searchingKey) state(opts.searchingKey);
-      fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: remoteCtl ? remoteCtl.signal : undefined })
+      requestShared(url, {
+        credentials: 'same-origin', cache: 'no-store',
+        signal: remoteCtl ? remoteCtl.signal : undefined, types: JSON_TYPE, ok: false
+      })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
-          return response.json();
+          return readShared(response, { as: 'json', maxBytes: MAX_SEARCH_BYTES });
         })
         .then(function (data) {
           if (mine !== ticket) return;
@@ -18459,7 +18783,10 @@
       /** Asks the server for matches. Resolves to a list, which is empty on any failure. */
       function searchServer(q) {
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        return AuroraDocs.fetchJson(url, {
+          credentials: 'same-origin', headers: { Accept: 'application/json' },
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(validPerson).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }
@@ -19678,8 +20005,10 @@
         if (code === 'en' || langFiles[code]) return Promise.resolve(list);
         var url = indexUrl.replace(/index\.json(\?.*)?$/i, 'index.' + code + '.json');
         if (url === indexUrl) { langFiles[code] = true; return Promise.resolve(list); }
-        return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (r) { return r.ok ? r.json() : null; })
+        return AuroraDocs.fetchJson(url, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .catch(function () { return null; })
           .then(function (map) {
             langFiles[code] = true;
@@ -19703,8 +20032,10 @@
         }
         // Revalidate rather than trust an HTTP cache entry: a template added to the list since
         // the last visit must be there the next time the picker opens.
-        loading = fetch(indexUrl, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        loading = AuroraDocs.fetchJson(indexUrl, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .then(function (list) {
             if (!Array.isArray(list)) throw new Error('index is not a list');
             var base = cfg.base || indexUrl;
@@ -19720,12 +20051,44 @@
         return loading;
       }
 
+      /** Decodes a data:text/html template body; it is template source, not a network URL. */
+      function inlineDataText(url) {
+        var match = /^data:([^,]*),([\s\S]*)$/i.exec(url);
+        if (!match) throw new Error('unsupported template data URL');
+        var meta = match[1].toLowerCase();
+        if (!/^text\/html(?:;charset=[^;,]+)?(?:;base64)?$/.test(meta)) {
+          throw new Error('unsupported template data URL');
+        }
+        if (/;base64$/.test(meta)) {
+          var binary = atob(match[2]);
+          if (typeof TextDecoder !== 'undefined') {
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return new TextDecoder('utf-8').decode(bytes);
+          }
+          var pct = '';
+          for (var j = 0; j < binary.length; j++) {
+            var hex = binary.charCodeAt(j).toString(16);
+            pct += '%' + (hex.length < 2 ? '0' + hex : hex);
+          }
+          return decodeURIComponent(pct);
+        }
+        return decodeURIComponent(match[2]);
+      }
+
       /** Fetches one template's HTML, or returns the saved HTML for a custom template. */
       function loadFile(tpl) {
         if (tpl.custom) return Promise.resolve(tpl.html || '');
-        return fetch(forLang(tpl).file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
+        var file = forLang(tpl).file;
+        if (/^data:/i.test(file)) {
+          try { return Promise.resolve(inlineDataText(file)); }
+          catch (e) { return Promise.reject(e); }
+        }
+        return AuroraDocs.fetchText(file, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.HTML_TYPES, maxBytes: 2 * 1024 * 1024
+        }).then(function (html) {
+          return html;
         });
       }
 
@@ -21474,12 +21837,17 @@
       function sync() {
         if (!opts.endpoint || !record) return Promise.resolve(false);
         var payload = { html: record.html, at: record.at, id: ed.options.id, baseRev: record.rev || 0 };
-        return fetch(opts.endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        return AuroraDocs.request(opts.endpoint, {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload), ok: false
+        })
           .then(function (r) {
             if (r.status === 409) {
               // The server moved on. Keep this copy (never discard the writer's text), record
               // the new revision and let the caller decide with resolveSync().
-              return r.json().catch(function () { return {}; }).then(function (data) {
+              return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 1024 * 1024 })
+                .catch(function () { return {}; }).then(function (data) {
+                if (!data) data = {};
                 conflictOpen = true;
                 record.rev = typeof data.rev === 'number' ? data.rev + 1 : (record.rev || 0) + 1;
                 record.pending = true; pending = true;
@@ -21795,10 +22163,14 @@
         body.append('a', action);
         var headers = Object.assign({}, srv.headers);
         if (srv.token) headers['X-Revisions-Token'] = srv.token;
-        return fetch(srv.url, { method: 'POST', body: body, credentials: 'same-origin', headers: headers })
+        return AuroraDocs.request(srv.url, {
+          method: 'POST', body: body, credentials: 'same-origin', headers: headers, ok: false
+        })
           .then(function (r) {
-            return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; })
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 8 * 1024 * 1024 })
+              .catch(function () { return { ok: false, error: 'HTTP ' + r.status }; })
               .then(function (data) {
+                if (!data) data = { ok: false, error: 'HTTP ' + r.status };
                 if (!r.ok || !data.ok) throw new Error(data.error || ('HTTP ' + r.status));
                 return data;
               });
@@ -25999,11 +26371,12 @@
       function loadSnapshot() {
         var url = endpointUrl();
         if (!url || typeof fetch !== 'function') return Promise.resolve();
-        return fetch(url, { credentials: 'same-origin', headers: headers() }).then(function (r) {
-          if (r.status === 404) return null;
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        }).then(function (data) {
+        return AuroraDocs.request(url, { credentials: 'same-origin', headers: headers(), ok: false })
+          .then(function (r) {
+            if (r.status === 404) return null;
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 4 * 1024 * 1024 });
+          }).then(function (data) {
           if (!data || typeof data.html !== 'string' || data.html === lastHtml) return;
           if (data.html.length > MAX_HTML_LENGTH || !isNonNegInt(data.rev) || data.rev < rev) return;
           var merge = mergeWithJournal(data.html, data.rev);
@@ -26024,8 +26397,8 @@
         }).catch(function () { /* the relay remains usable without durable snapshots */ });
       }
       function postSnapshot(url, baseRev, html, nextRev) {
-        return fetch(url, {
-          method: 'POST', credentials: 'same-origin', headers: headers(),
+        return AuroraDocs.request(url, {
+          method: 'POST', credentials: 'same-origin', headers: headers(), ok: false,
           body: JSON.stringify({ room: opts.room, rev: nextRev, baseRev: baseRev, html: html, markup: ed.markup, client: opts.client })
         });
       }
@@ -26038,7 +26411,8 @@
             if (r.status !== 409) return null;
             // The server has a newer revision: keep both sides by replaying local patches on
             // top of the server copy, then write that merged document with a fresh base revision.
-            return r.json().catch(function () { return null; }).then(function (data) {
+            return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 4 * 1024 * 1024 })
+              .catch(function () { return null; }).then(function (data) {
               if (!data || typeof data.html !== 'string' || data.html.length > MAX_HTML_LENGTH) return null;
               // The server rejected the write, so every journalled local splice is still
               // unsaved. Replaying them keeps the writer's text; the server copy that was
@@ -26744,7 +27118,11 @@
         if (list) return Promise.resolve(list);
         if (cfg.blocks) { list = normalise(cfg.blocks, ''); return Promise.resolve(list); }
         if (loading) return loading;
-        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin' }).then(function (data) {
+        loading = AuroraDocs.fetchJson(cfg.index, {
+          credentials: 'same-origin',
+          types: AuroraDocs.JSON_TYPES,
+          maxBytes: 2 * 1024 * 1024
+        }).then(function (data) {
           list = normalise(data, folderOf(cfg.index));
           return list;
         }).catch(function () {
@@ -26770,9 +27148,10 @@
 
       function loadFile(b) {
         if (fileCache[b.id] !== undefined) return Promise.resolve(fileCache[b.id]);
-        return fetch(b.file, { credentials: 'same-origin' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
+        return AuroraDocs.fetchText(b.file, {
+          credentials: 'same-origin',
+          types: AuroraDocs.HTML_TYPES,
+          maxBytes: 2 * 1024 * 1024
         }).then(function (html) {
           fileCache[b.id] = html;
           return html;
@@ -27072,7 +27451,10 @@
         var url = cfg.searchUrl + '?format=json&limit=6&q=' + encodeURIComponent(q);
         var headers = { Accept: 'application/json' };
         if (cfg.language) headers['Accept-Language'] = cfg.language;
-        return AuroraDocs.fetchJson(url, { headers: headers, credentials: 'omit' })
+        return AuroraDocs.fetchJson(url, {
+          headers: headers, credentials: 'omit',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 1024 * 1024
+        })
           .then(function (list) {
             return (Array.isArray(list) ? list : []).map(function (p) {
               return { name: String(p.display_name || '').slice(0, 200), lat: parseFloat(p.lat), lon: parseFloat(p.lon) };
@@ -27979,7 +28361,10 @@
           }).slice(0, cfg.max));
         }
         var url = cfg.endpoint + (cfg.endpoint.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(q);
-        return AuroraDocs.fetchJson(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        return AuroraDocs.fetchJson(url, {
+          credentials: 'same-origin', headers: { Accept: 'application/json' },
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .then(function (list) { return (Array.isArray(list) ? list : []).map(safePage).filter(Boolean).slice(0, cfg.max); })
           .catch(function () { return []; });
       }
@@ -29191,6 +29576,8 @@
     var href = (a.getAttribute('href') || '').replace(/[\u0000-\u001F\u007F\s]+/g, '');
     if (!href) return 'empty';
     if (/^(javascript|vbscript|data):/i.test(href)) return 'unsafe';
+    // The shared URL policy decides every other scheme; a value it rejects is reported as unsafe.
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(href)) return 'unsafe';
     if (href.charAt(0) === '#') {
       var target = decodeURIComponent(href.slice(1));
       return target && ids.indexOf(target) < 0 ? 'anchor' : null;
@@ -29372,7 +29759,10 @@
         function attempt(method) {
           var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
           var timer = setTimeout(function () { if (ctl) ctl.abort(); }, cfg.timeoutMs);
-          return fetch(url, { method: method, mode: 'cors', redirect: 'follow', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+          return AuroraDocs.request(url, {
+            method: method, mode: 'cors', redirect: 'follow', credentials: 'omit', ok: false,
+            signal: ctl ? ctl.signal : undefined
+          })
             .then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
         }
         // HEAD first, with no cookies. A same-origin link is never retried with GET, so checking it
@@ -29383,6 +29773,14 @@
             return r;
           }, function (e) { if (sameOrigin) throw e; return attempt('GET'); })
           .then(function (r) {
+            // The body is never needed for a link probe; cancel it so a GET fallback cannot
+            // download a large page just to read its status.
+            if (r.body && typeof r.body.cancel === 'function') {
+              try {
+                var bodyJob = r.body.cancel();
+                if (bodyJob && typeof bodyJob.catch === 'function') bodyJob.catch(function () {});
+              } catch (e) { /* an already-consumed body cannot be cancelled */ }
+            }
             if (r.status === 404 || r.status === 410) return 'broken';
             if (r.ok) return 'ok';
             return 'unknown';
@@ -31759,8 +32157,14 @@
       var optionTerms = termsOf(cfg.terms);
       if (!storedTerms().length && optionTerms && optionTerms.length) setTerms(optionTerms);
       if (!storedTerms().length && cfg.termsUrl) {
-        fetch(String(cfg.termsUrl), { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (response) { return response.ok ? response.json() : null; })
+        AuroraDocs.request(String(cfg.termsUrl), {
+          credentials: 'same-origin', cache: 'no-cache', ok: false,
+          types: AuroraDocs.JSON_TYPES
+        })
+          .then(function (response) {
+            if (!response.ok) return null;
+            return AuroraDocs.readResponse(response, { as: 'json', maxBytes: 1024 * 1024 });
+          })
           .then(function (data) {
             if (!storedTerms().length) setTerms(data && data.terms);
           })
@@ -32186,7 +32590,10 @@
       function load() {
         if (list) return Promise.resolve(list);
         if (loading) return loading;
-        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin', cache: 'no-cache' })
+        loading = AuroraDocs.fetchJson(cfg.index, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 4 * 1024 * 1024
+        })
           .then(function (data) {
             list = normalise(data, folderOf(cfg.index));
             return list;
@@ -33494,11 +33901,10 @@
 
           function fail() { head.textContent = t('translationsCompareFail'); }
 
-          fetch(row.url, { credentials: 'same-origin', cache: 'no-store' })
-            .then(function (response) {
-              if (!response.ok) throw new Error('HTTP ' + response.status);
-              return response.text();
-            })
+          AuroraDocs.fetchText(row.url, {
+            credentials: 'same-origin', cache: 'no-store',
+            types: AuroraDocs.HTML_TYPES, maxBytes: 4 * 1024 * 1024
+          })
             .then(function (html) {
               if (typeof AuroraDocs.diffHTML !== 'function') throw new Error('no diff');
               var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -34316,7 +34722,7 @@
             ? { noticeId: noticeId, ids: dueItems.map(function (item) { return item.id; }),
               total: dueItems.length, compact: true }
             : { due: dueItems, noticeId: noticeId };
-          return fetch(cfg.endpoint, {
+          return AuroraDocs.request(cfg.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
@@ -34990,7 +35396,9 @@
   function safeUrl(value) {
     var text = String(value == null ? '' : value).trim();
     if (!text) return '';
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(text)) return '';
     var compact = text.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!compact) return '';
     if (/^[a-z][a-z0-9+.-]*:/i.test(compact) && !/^https?:/i.test(compact)) return '';
     return text;
   }
@@ -42445,8 +42853,11 @@
         var map = globalMap();
         return AuroraDocs.fetchJson(opts.endpoint, {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: map.text, language: opts.language || 'en' })
+          body: JSON.stringify({ text: map.text, language: opts.language || 'en' }),
+          types: AuroraDocs.JSON_TYPES,
+          maxBytes: 2 * 1024 * 1024
         }).then(function (data) {
           var matches = data && data.matches || [], out = [], i;
           for (i = 0; i < matches.length; i++) {
@@ -44786,7 +45197,9 @@
     if (value == null) return null;
     var v = String(value).trim();
     if (!v || v.length > MAX_IMAGE_LENGTH) return null;
-    if (!IMAGE_DATA.test(v) && !IMAGE_URL.test(v)) return null;
+    if (IMAGE_DATA.test(v)) return v;
+    if (!IMAGE_URL.test(v)) return null;
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(v)) return null;
     return v;
   }
 
@@ -49696,6 +50109,7 @@
   function allowedSrc(value) {
     if (!value || /[\u0000-\u001f]/.test(value)) return false;
     if (/^data:/i.test(value)) return /^data:image\/(png|jpe?g|gif|webp|bmp);/i.test(value);
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(value)) return false;
     if (/^https?:\/\//i.test(value)) return true;
     if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return false;
     return true;

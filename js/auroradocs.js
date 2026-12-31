@@ -4160,34 +4160,269 @@
   /** The editor's only HTML sink. */
   AuroraDocs.setHTML = function (el, value) { el.innerHTML = AuroraDocs.html(value); };
 
+  /* ---------- network helpers ---------- */
+
+  // A request URL must be relative or http(s). Data, blob, file and script schemes are never
+  // fetched by the shared helper; callers that accept an embedded data: image decode it first.
+  // When the sanitiser defines AuroraDocs.isSafeUrl (the one shared URL policy), it is consulted
+  // as well, so a URL the sanitiser rejects cannot reach a plugin request.
+  function safeRequestUrl(value, opts) {
+    var o = opts || {};
+    var text = String(value == null ? '' : value).trim();
+    if (!text || /[\u0000-\u001F\u007F]/.test(text)) return false;
+    var compact = text.replace(/[\u0000-\u001F\u007F\s]+/g, '');
+    if (!compact) return false;
+    if (typeof AuroraDocs.isSafeUrl === 'function'
+        && !AuroraDocs.isSafeUrl(text, { allowData: !!o.allowData })) return false;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(compact)) {
+      return /^https?:/i.test(compact) || (!!o.allowData && /^data:/i.test(compact));
+    }
+    return true;
+  }
+
+  function responseMime(response) {
+    var headers = response && response.headers;
+    if (!headers || typeof headers.get !== 'function') return '';
+    return String(headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  }
+
+  function cancelResponseBody(response) {
+    try {
+      if (response && response.body && typeof response.body.cancel === 'function') {
+        var job = response.body.cancel();
+        if (job && typeof job.catch === 'function') job.catch(function () {});
+      }
+    } catch (e) { /* a locked or already-read body cannot be cancelled */ }
+  }
+
+  function utf8Encode(text) {
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 0x3F));
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < text.length) {
+        var c2 = text.charCodeAt(++i);
+        var cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+        out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+      } else {
+        out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 0x3F), 0x80 | (c & 0x3F));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function utf8Decode(bytes) {
+    var decoder = typeof TextDecoder !== 'undefined' ? TextDecoder
+      : (typeof global.TextDecoder === 'function' ? global.TextDecoder : null);
+    if (decoder) {
+      try { return new decoder('utf-8').decode(bytes); } catch (e) { /* use the reader below */ }
+    }
+    var out = '';
+    for (var i = 0; i < bytes.length;) {
+      var b = bytes[i++];
+      if (b < 0x80) out += String.fromCharCode(b);
+      else if (b >= 0xC0 && b < 0xE0 && i < bytes.length) {
+        out += String.fromCharCode(((b & 0x1F) << 6) | (bytes[i++] & 0x3F));
+      } else if (b >= 0xE0 && b < 0xF0 && i + 1 < bytes.length) {
+        var c1 = bytes[i++], c2 = bytes[i++];
+        out += String.fromCharCode(((b & 0x0F) << 12) | ((c1 & 0x3F) << 6) | (c2 & 0x3F));
+      } else if (b >= 0xF0 && i + 2 < bytes.length) {
+        var d1 = bytes[i++], d2 = bytes[i++], d3 = bytes[i++];
+        var cp = (((b & 0x07) << 18) | ((d1 & 0x3F) << 12) | ((d2 & 0x3F) << 6) | (d3 & 0x3F)) - 0x10000;
+        out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
+      } else {
+        out += String.fromCharCode(0xFFFD);
+      }
+    }
+    return out;
+  }
+
+  function joinChunks(chunks, total) {
+    if (chunks.length === 1) return chunks[0];
+    var out = new Uint8Array(total);
+    var at = 0;
+    for (var i = 0; i < chunks.length; i++) {
+      out.set(chunks[i], at);
+      at += chunks[i].length;
+    }
+    return out;
+  }
+
   /**
-   * One JSON read: a reply that is not ok rejects with 'HTTP ' + status, so a caller writes one
-   * then() for the data and one for the failure. Plugins that read a JSON file share this read.
+   * Reads a response body with a byte ceiling. Streams are read chunk by chunk, so a false or
+   * missing Content-Length cannot make the page buffer a huge reply: the reader is cancelled as
+   * soon as the next chunk would pass `maxBytes` and the promise resolves to null. A response
+   * without a browser stream falls back to arrayBuffer() with the same final size check.
    */
-  AuroraDocs.fetchJson = function (url, opts) {
-    return global.fetch(url, opts).then(function (response) {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
+  function readCapped(response, maxBytes) {
+    var max = maxBytes > 0 ? maxBytes : 0;
+    if (!response) return Promise.reject(new Error('no response'));
+    if (response.body && typeof response.body.getReader === 'function') {
+      var reader = response.body.getReader();
+      var chunks = [];
+      var total = 0;
+      function cancel() {
+        try {
+          var job = reader.cancel();
+          return job && typeof job.then === 'function' ? job.catch(function () {}) : Promise.resolve();
+        } catch (e) { return Promise.resolve(); }
+      }
+      return new Promise(function (resolve, reject) {
+        function step() {
+          reader.read().then(function (part) {
+            if (part && part.done) { resolve(joinChunks(chunks, total)); return; }
+            var raw = part ? part.value : null;
+            if (!raw) { step(); return; }
+            var chunk = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+            if (!chunk.length) { step(); return; }
+            if (max > 0 && total + chunk.length > max) {
+              cancel().then(function () { resolve(null); });
+              return;
+            }
+            chunks.push(chunk);
+            total += chunk.length;
+            step();
+          }, function (err) {
+            cancel().then(function () { reject(err); });
+          });
+        }
+        step();
+      });
+    }
+    if (typeof response.arrayBuffer === 'function') {
+      return response.arrayBuffer().then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (max > 0 && bytes.length > max) return null;
+        return bytes;
+      });
+    }
+    return Promise.reject(new Error('response has no readable body'));
+  }
+
+  /**
+   * The one network request helper plugins use. It validates the URL (relative or http(s)), sends
+   * no cookies unless `credentials` asks for them ('same-origin' or 'include'), checks the
+   * response type when `types` is given, and throws 'HTTP <status>' on a non-2xx reply unless
+   * `ok: false` asks for the raw response. Recognised options: the fetch init fields, plus `types`,
+   * `ok` and `maxBytes` (used by readResponse()).
+   */
+  AuroraDocs.request = function (url, opts) {
+    var o = opts || {};
+    if (!safeRequestUrl(url, o)) return Promise.reject(new Error('unsafe URL'));
+    if (typeof global.fetch !== 'function') return Promise.reject(new Error('fetch is unavailable'));
+    var init = { credentials: o.credentials || 'omit' };
+    ['method', 'headers', 'body', 'mode', 'redirect', 'cache', 'referrerPolicy', 'integrity', 'keepalive', 'signal']
+      .forEach(function (key) { if (o[key] !== undefined) init[key] = o[key]; });
+    return global.fetch(url, init).then(function (response) {
+      if (!response) throw new Error('no response');
+      if (o.ok !== false && !response.ok) {
+        cancelResponseBody(response);
+        throw new Error('HTTP ' + response.status);
+      }
+      if (o.types) {
+        var mime = responseMime(response);
+        var ok = false;
+        try { o.types.lastIndex = 0; ok = o.types.test(mime); } catch (e) { ok = false; }
+        if (!ok) {
+          cancelResponseBody(response);
+          throw new Error('unsupported response type');
+        }
+      }
+      return response;
+    });
+  };
+
+  /**
+   * Reads a response as 'bytes' (default), 'text' or 'json', with a streaming byte ceiling.
+   * Rejects with 'response too large' when the body is over `maxBytes`; an HTTP error must be
+   * handled before this call (request() throws by default). Mocks without a stream fall back to
+   * json()/text().
+   */
+  AuroraDocs.readResponse = function (response, opts) {
+    var o = opts || {};
+    var as = o.as || 'bytes';
+    var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
+    if (!(max > 0)) max = 0;
+    if (!response) return Promise.reject(new Error('no response'));
+    var stream = !!(response.body && typeof response.body.getReader === 'function');
+    if (as === 'json' && !stream && typeof response.arrayBuffer !== 'function'
+        && typeof response.json === 'function') {
       return response.json();
+    }
+    if (as === 'text' && !stream && typeof response.arrayBuffer !== 'function'
+        && typeof response.text === 'function') {
+      return response.text().then(function (text) {
+        if (max > 0 && utf8Encode(text).length > max) throw new Error('response too large');
+        return text;
+      });
+    }
+    return readCapped(response, max).then(function (bytes) {
+      if (bytes === null) throw new Error('response too large');
+      if (as === 'bytes') return bytes;
+      var text = utf8Decode(bytes);
+      if (as === 'text') return text;
+      if (as === 'json') return JSON.parse(text);
+      throw new Error('unknown response mode');
+    });
+  };
+
+  /**
+   * One text read with the shared request rules. Rejects with 'response too large' when the
+   * response is over `maxBytes`; a bad URL, HTTP error or missing allowed type also rejects.
+   */
+  AuroraDocs.fetchText = function (url, opts) {
+    var o = opts || {};
+    return AuroraDocs.request(url, o).then(function (response) {
+      return AuroraDocs.readResponse(response, { as: 'text', maxBytes: o.maxBytes });
+    });
+  };
+
+  /**
+   * One JSON read with the shared request rules: a reply that is not ok rejects with 'HTTP ' +
+   * status, and a bad, malformed or over-cap reply rejects. Plugins that read a JSON file share
+   * this read. Existing callers pass RequestInit options; `types` and `maxBytes` are optional.
+   */
+  /** Shared MIME matchers for plugin JSON and HTML reads. */
+  AuroraDocs.JSON_TYPES = /^(?:application|text)\/(?:[\w.+-]+\+)?json$/i;
+  AuroraDocs.HTML_TYPES = /^(?:text\/(?:html|plain)|application\/xhtml\+xml)$/i;
+
+  AuroraDocs.fetchJson = function (url, opts) {
+    var o = opts || {};
+    return AuroraDocs.request(url, o).then(function (response) {
+      return AuroraDocs.readResponse(response, { as: 'json', maxBytes: o.maxBytes });
     });
   };
 
   /**
    * One image read without cookies: resolves { bytes, mime }, or null when the image is over
-   * `maxBytes`. A failed request, a non-image response or an empty image rejects.
+   * `maxBytes`. A failed request, a non-image response or an empty image rejects. The body is
+   * streamed, so a chunked or mislabelled length cannot bypass the cap.
    */
   AuroraDocs.fetchImage = function (url, opts) {
     var o = opts || {};
     var max = o.maxBytes === undefined ? 0 : Number(o.maxBytes);
-    return global.fetch(url, { credentials: 'omit' }).then(function (response) {
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      var mime = String(response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!(o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/).test(mime)) throw new Error('unsupported image type');
-      var length = Number(response.headers.get('content-length'));
-      if (max > 0 && Number.isFinite(length) && length > max) return null;
-      return response.arrayBuffer().then(function (buffer) {
-        var bytes = new Uint8Array(buffer);
+    if (!(max > 0)) max = 0;
+    var types = o.types || /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml)$/i;
+    return AuroraDocs.request(url, { credentials: 'omit', signal: o.signal }).then(function (response) {
+      var mime = responseMime(response);
+      var matched = false;
+      try { types.lastIndex = 0; matched = types.test(mime); } catch (e) { matched = false; }
+      if (!matched) {
+        cancelResponseBody(response);
+        throw new Error('unsupported image type');
+      }
+      var headers = response.headers;
+      var lengthHeader = headers && typeof headers.get === 'function' ? headers.get('content-length') : null;
+      var length = Number(lengthHeader);
+      if (max > 0 && lengthHeader !== null && lengthHeader !== undefined && lengthHeader !== ''
+          && Number.isFinite(length) && length > max) {
+        cancelResponseBody(response);
+        return null;
+      }
+      return readCapped(response, max).then(function (bytes) {
+        if (bytes === null) return null;
         if (!bytes.length) throw new Error('empty image');
-        if (max > 0 && bytes.length > max) return null;
         return { bytes: bytes, mime: mime };
       });
     });

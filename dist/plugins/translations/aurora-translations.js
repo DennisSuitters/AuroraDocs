@@ -266,11 +266,10 @@
 
           function fail() { head.textContent = t('translationsCompareFail'); }
 
-          fetch(row.url, { credentials: 'same-origin', cache: 'no-store' })
-            .then(function (response) {
-              if (!response.ok) throw new Error('HTTP ' + response.status);
-              return response.text();
-            })
+          AuroraDocs.fetchText(row.url, {
+            credentials: 'same-origin', cache: 'no-store',
+            types: AuroraDocs.HTML_TYPES, maxBytes: 4 * 1024 * 1024
+          })
             .then(function (html) {
               if (typeof AuroraDocs.diffHTML !== 'function') throw new Error('no diff');
               var doc = new DOMParser().parseFromString(html, 'text/html');

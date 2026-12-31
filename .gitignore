@@ -41,6 +41,7 @@ revisions/*.sqlite-journal
 /changelog.html
 /changelog-*.html
 /security.html
+/security-deployment.html
 /developing.html
 /search.html
 /search-index.json

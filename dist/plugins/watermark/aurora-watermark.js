@@ -94,7 +94,9 @@
     if (value == null) return null;
     var v = String(value).trim();
     if (!v || v.length > MAX_IMAGE_LENGTH) return null;
-    if (!IMAGE_DATA.test(v) && !IMAGE_URL.test(v)) return null;
+    if (IMAGE_DATA.test(v)) return v;
+    if (!IMAGE_URL.test(v)) return null;
+    if (typeof AuroraDocs.isSafeUrl === 'function' && !AuroraDocs.isSafeUrl(v)) return null;
     return v;
   }
 

@@ -13,7 +13,6 @@ local Apache vhost. Nothing is published online.
 This file is the guide: install, options, build, dialogs. The method, event, command and plugin
 reference is in [docs/API.md](docs/API.md).
 
-
 ## Features
 
 **Editing**
@@ -152,10 +151,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1188.9 KB, 354.1 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1207.6 KB, 357.7 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (387.9 KB, 114.8 KB gzip, against 120.2 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (404.6 KB, 117.6 KB gzip, against 123.0 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -329,8 +328,8 @@ pages. There is no online documentation site.
 `cms-operations.html` (the run and publish jobs),
 `examples.html` (the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`,
 `compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
-`translating.html`, `changelog.html`, `security.html`, `developing.html`,
-`icons.html` (the full icon set), `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
+`translating.html`, `changelog.html`, `security.html`, `security-deployment.html`,
+`developing.html`, `icons.html` (the full icon set), `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
 links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
 filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`, `dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web
 server: open `docs.html` through your existing Apache 2 and PHP setup, for example
@@ -575,7 +574,7 @@ editor beside an always-visible one, with buttons to pin, unpin and show the too
 
 The editor sanitises content in the browser, on load and before a save. That protects the page
 the editor runs in, not your server: **sanitising saved HTML on the backend is up to you**, in PHP,
-Node or whatever receives it. See [Security](docs/API.md#security) and `SECURITY-NOTES.md`.
+Node or whatever receives it. See [Security](docs/API.md#security), [the security policy and deployment checklist](SECURITY.md) and `SECURITY-NOTES.md`.
 
 Two working reference endpoints show the server side:
 
@@ -587,31 +586,42 @@ Two working reference endpoints show the server side:
 Both are posted the payloads that used to bypass the demo's regex step, by
 `test/save-endpoints.mjs`. Copy one, replace the write with your storage, and keep the sanitising.
 [Saving and serving](docs/SAVE-ENDPOINTS.md) has the request contract, both endpoints in full,
-and the deployment checklist (body limits, id allow-list, where to write, how to serve).
+the content the sanitiser removes and the deployment checklist (body limits, id allow-list, where
+to write, how to serve). [SECURITY.md](SECURITY.md) collects the reporting policy and the full
+before-launch deployment checklist.
 
 ## Content Security Policy
 
 The editor's own interface writes styles through CSSOM, which CSP does not police, so it starts
-and runs under a policy without `'unsafe-inline'` for styles (`test/csp.mjs` checks this). A
-policy needs to allow more only for what your content and plugins use:
+and runs under a policy without `'unsafe-inline'` for styles (`test/csp.mjs` checks this). Every
+page needs this base policy; add only the sources the plugins loaded on that page declare:
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+  img-src 'self' data:; media-src 'self'; frame-src 'self' https://www.youtube.com;
+  connect-src 'self'; object-src 'none'; base-uri 'none'
+```
 
 | Directive | Needed for |
 |---|---|
 | `script-src 'self'` | The core and the plugins. No inline script is generated. |
 | `style-src 'self' 'unsafe-inline'` | Saved `style="…"` attributes, which the sanitiser keeps, and the print and preview document's inline stylesheet. Add it when your writers paste styled HTML or you use print preview. |
-| `img-src 'self' data: https:` | Dropped and pasted images are `data:` URLs until they are uploaded; remote images need their host. |
-| `frame-src https://www.youtube.com` | YouTube embeds that arrive from pasted content or the file manager. |
-| `connect-src 'self' https://nominatim.openstreetmap.org` | The map plugin's place search. The link checker needs the hosts it checks. |
-| `font-src 'self' data: https://fonts.gstatic.com` | Google Fonts, when the plugin is used. |
+| `img-src 'self' data:` | Dropped and pasted images are `data:` URLs until they are uploaded. |
+| `frame-src 'self' https://www.youtube.com` | YouTube embeds that arrive from pasted content or the file manager. |
+| `connect-src 'self'` | Same-origin plugin reads and the link checker's default. The map plugin also needs `https://nominatim.openstreetmap.org`; the link checker needs the hosts it checks. |
 
-```http
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-  img-src 'self' data: https:; frame-src https://www.youtube.com;
-  connect-src 'self' https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'none'
-```
+Each entry in [`plugins/manifest.json`](plugins/manifest.json) records the extra sources it needs in
+its `csp` field. The generated table is in the [plugin reference](docs/PLUGIN-REFERENCE.md#plugin-content-security-policy),
+and `node scripts/plugin-csp.mjs --check` keeps that table and `examples/csp.html` in step with the
+manifest. For example, the map plugin adds `img-src https://tile.openstreetmap.org` and
+`connect-src https://nominatim.openstreetmap.org`; Google Fonts adds `style-src https://fonts.googleapis.com`
+and `font-src https://fonts.gstatic.com`; the collaboration plugin adds `ws:` and `wss:` to
+`connect-src`. When the page also enforces Trusted Types, add
+`require-trusted-types-for 'script'; trusted-types auroradocs`.
 
-`examples/csp.html` is a page served under that policy; `test/csp.mjs` serves it with real
-headers and fails on any `securitypolicyviolation`.
+`examples/csp.html` is a page served under a policy built from that metadata; `test/csp.mjs` and
+`test/plugin-csp.mjs` serve the policies with real headers and fail on any
+`securitypolicyviolation`.
 
 ## Translations
 

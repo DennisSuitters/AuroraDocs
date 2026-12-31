@@ -1089,8 +1089,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         if (code === 'en' || langFiles[code]) return Promise.resolve(list);
         var url = indexUrl.replace(/index\.json(\?.*)?$/i, 'index.' + code + '.json');
         if (url === indexUrl) { langFiles[code] = true; return Promise.resolve(list); }
-        return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (r) { return r.ok ? r.json() : null; })
+        return AuroraDocs.fetchJson(url, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .catch(function () { return null; })
           .then(function (map) {
             langFiles[code] = true;
@@ -1114,8 +1116,10 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         }
         // Revalidate rather than trust an HTTP cache entry: a template added to the list since
         // the last visit must be there the next time the picker opens.
-        loading = fetch(indexUrl, { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        loading = AuroraDocs.fetchJson(indexUrl, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 2 * 1024 * 1024
+        })
           .then(function (list) {
             if (!Array.isArray(list)) throw new Error('index is not a list');
             var base = cfg.base || indexUrl;
@@ -1131,12 +1135,44 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         return loading;
       }
 
+      /** Decodes a data:text/html template body; it is template source, not a network URL. */
+      function inlineDataText(url) {
+        var match = /^data:([^,]*),([\s\S]*)$/i.exec(url);
+        if (!match) throw new Error('unsupported template data URL');
+        var meta = match[1].toLowerCase();
+        if (!/^text\/html(?:;charset=[^;,]+)?(?:;base64)?$/.test(meta)) {
+          throw new Error('unsupported template data URL');
+        }
+        if (/;base64$/.test(meta)) {
+          var binary = atob(match[2]);
+          if (typeof TextDecoder !== 'undefined') {
+            var bytes = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return new TextDecoder('utf-8').decode(bytes);
+          }
+          var pct = '';
+          for (var j = 0; j < binary.length; j++) {
+            var hex = binary.charCodeAt(j).toString(16);
+            pct += '%' + (hex.length < 2 ? '0' + hex : hex);
+          }
+          return decodeURIComponent(pct);
+        }
+        return decodeURIComponent(match[2]);
+      }
+
       /** Fetches one template's HTML, or returns the saved HTML for a custom template. */
       function loadFile(tpl) {
         if (tpl.custom) return Promise.resolve(tpl.html || '');
-        return fetch(forLang(tpl).file, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
+        var file = forLang(tpl).file;
+        if (/^data:/i.test(file)) {
+          try { return Promise.resolve(inlineDataText(file)); }
+          catch (e) { return Promise.reject(e); }
+        }
+        return AuroraDocs.fetchText(file, {
+          credentials: 'same-origin', cache: 'no-cache',
+          types: AuroraDocs.HTML_TYPES, maxBytes: 2 * 1024 * 1024
+        }).then(function (html) {
+          return html;
         });
       }
 

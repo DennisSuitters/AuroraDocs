@@ -2465,6 +2465,16 @@ export interface AuroraPlugin {
   destroy?(this: AuroraPlugin): void;
 }
 
+/** Options for the shared network helpers. `types` checks the response MIME type, `ok: false`
+ * returns non-2xx responses instead of rejecting, and `maxBytes` caps a read body. Cookies are
+ * sent only when `credentials` asks for them (`'same-origin'` or `'include'`). */
+export interface AuroraRequestOptions extends RequestInit {
+  types?: RegExp;
+  ok?: boolean;
+  maxBytes?: number;
+  allowData?: boolean;
+}
+
 export interface AuroraDocsStatic {
   new (target: string | HTMLElement, options?: AuroraDocsOptions): AuroraDocs;
   /**
@@ -2542,13 +2552,28 @@ export interface AuroraDocsStatic {
   setHTML(el: Element, value: string): Element;
   /** Set false before creating an editor to skip the 'auroradocs' policy. */
   trustedTypes: boolean;
+  /** The shared URL policy: relative and http(s) by default, contact schemes optional, data: only on request. */
+  isSafeUrl(value: any, opts?: { allowData?: boolean; allowSvg?: boolean; allowContact?: boolean }): boolean;
   /** Defines <aurora-docs> (or another tag) from adapters/element.js. */
   defineElement?(name?: string): string;
   make(tag: string, attrs?: Record<string, any> | null, children?: Node[]): HTMLElement;
-  /** Reads JSON; a reply that is not ok rejects with `HTTP <status>`. */
-  fetchJson(url: string, opts?: RequestInit): Promise<any>;
+  /**
+   * The shared plugin request: checks the URL (relative or http(s)), sends no cookies unless
+   * `credentials` asks for them, checks `types` when given, and rejects with `HTTP <status>` on a
+   * non-2xx reply unless `ok: false` returns the response. */
+  request(url: string, opts?: AuroraRequestOptions): Promise<Response>;
+  /** MIME matcher for plugin JSON replies. */
+  JSON_TYPES: RegExp;
+  /** MIME matcher for plugin HTML and plain-text files. */
+  HTML_TYPES: RegExp;
+  /** Reads a response as bytes (default), text or JSON, streaming at most `maxBytes`; rejects over the cap. */
+  readResponse(response: Response, opts?: { as?: 'bytes' | 'text' | 'json'; maxBytes?: number }): Promise<any>;
+  /** Reads text with the shared request rules; rejects with 'response too large' over `maxBytes`. */
+  fetchText(url: string, opts?: AuroraRequestOptions): Promise<string>;
+  /** Reads JSON with the shared request rules; rejects with `HTTP <status>` or over `maxBytes`. */
+  fetchJson(url: string, opts?: AuroraRequestOptions): Promise<any>;
   /** Fetches an image without cookies; resolves null over `maxBytes`, rejects on a bad response. */
-  fetchImage(url: string, opts?: { maxBytes?: number; types?: RegExp }): Promise<{ bytes: Uint8Array; mime: string } | null>;
+  fetchImage(url: string, opts?: { maxBytes?: number; types?: RegExp; signal?: AbortSignal }): Promise<{ bytes: Uint8Array; mime: string } | null>;
   /** Escapes `&`, `<`, `>` and `"` for an HTML attribute or a text node. */
   escapeText(value: any): string;
   /** Loads one lazy plugin chunk once and resolves the global it registers; failed or timed-out loads can retry. */

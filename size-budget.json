@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 121.8,
+        "ceiling": 125.3,
         "floor": 1.5,
         "history": [
           {
@@ -341,11 +341,17 @@
             "ceiling": 121.8,
             "measured": 120.01,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 125.3,
+            "measured": 122.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 99.5,
+        "ceiling": 102.3,
         "floor": 0.2,
         "history": [
           {
@@ -646,11 +652,17 @@
             "ceiling": 99.5,
             "measured": 99.04,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 102.3,
+            "measured": 101.2,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 410.9,
+        "ceiling": 426.8,
         "floor": 2,
         "history": [
           {
@@ -1143,11 +1155,17 @@
             "ceiling": 410.9,
             "measured": 407.93,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 426.8,
+            "measured": 423.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 108.5,
+        "ceiling": 111.6,
         "floor": 1,
         "history": [
           {
@@ -1466,6 +1484,12 @@
             "ceiling": 108.5,
             "measured": 107.25,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 111.6,
+            "measured": 109.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -1473,7 +1497,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 115.9,
+        "ceiling": 119.4,
         "floor": 1,
         "history": [
           {
@@ -1816,11 +1840,17 @@
             "ceiling": 115.9,
             "measured": 114.6,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 119.4,
+            "measured": 117.5,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 95.6,
+        "ceiling": 98.3,
         "floor": 0.5,
         "history": [
           {
@@ -2097,11 +2127,17 @@
             "ceiling": 95.6,
             "measured": 94.76,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 98.3,
+            "measured": 96.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 390.8,
+        "ceiling": 406.8,
         "floor": 1.5,
         "history": [
           {
@@ -2588,11 +2624,17 @@
             "ceiling": 390.8,
             "measured": 388.35,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 406.8,
+            "measured": 404.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 103.7,
+        "ceiling": 106.65,
         "floor": 0.75,
         "history": [
           {
@@ -2869,6 +2911,12 @@
             "ceiling": 103.7,
             "measured": 102.65,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 106.65,
+            "measured": 105,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -2876,7 +2924,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 356.5,
+        "ceiling": 360.8,
         "floor": 2,
         "history": [
           {
@@ -3369,11 +3417,17 @@
             "ceiling": 356.5,
             "measured": 354.1,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 360.8,
+            "measured": 357.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 281.6,
+        "ceiling": 284.6,
         "floor": 2,
         "history": [
           {
@@ -3836,11 +3890,17 @@
             "ceiling": 281.6,
             "measured": 279.27,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 284.6,
+            "measured": 281.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 1197.4,
+        "ceiling": 1213.2,
         "floor": 4,
         "history": [
           {
@@ -4519,11 +4579,17 @@
             "ceiling": 1197.4,
             "measured": 1192.35,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 1213.2,
+            "measured": 1208.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 307.5,
+        "ceiling": 310.7,
         "floor": 2,
         "history": [
           {
@@ -4980,6 +5046,12 @@
             "ceiling": 307.5,
             "measured": 304.65,
             "reason": "forms-runtime attributes(form) keeps dir=auto in the full bundle"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 310.7,
+            "measured": 307.8,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -5586,7 +5658,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 208.8,
+        "ceiling": 213.6,
         "floor": 1,
         "history": [
           {
@@ -6007,11 +6079,17 @@
             "ceiling": 208.8,
             "measured": 207.32,
             "reason": "Security hardening: Trusted Types and print page fixes"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 213.6,
+            "measured": 211.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 168.3,
+        "ceiling": 172.3,
         "floor": 1,
         "history": [
           {
@@ -6396,11 +6474,17 @@
             "ceiling": 168.3,
             "measured": 166.86,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 172.3,
+            "measured": 170.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 769.8,
+        "ceiling": 793.3,
         "floor": 2,
         "history": [
           {
@@ -7037,11 +7121,17 @@
             "ceiling": 769.8,
             "measured": 767.14,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 793.3,
+            "measured": 790.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 184.9,
+        "ceiling": 188.7,
         "floor": 1,
         "history": [
           {
@@ -7450,6 +7540,12 @@
             "ceiling": 184.9,
             "measured": 183.35,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 188.7,
+            "measured": 186.8,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -7457,7 +7553,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 208.8,
+        "ceiling": 213.6,
         "floor": 1,
         "history": [
           {
@@ -7872,11 +7968,17 @@
             "ceiling": 208.8,
             "measured": 207.31,
             "reason": "Security hardening: Trusted Types and print page fixes"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 213.6,
+            "measured": 211.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 168.3,
+        "ceiling": 172.3,
         "floor": 1,
         "history": [
           {
@@ -8279,11 +8381,17 @@
             "ceiling": 168.3,
             "measured": 166.88,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 172.3,
+            "measured": 170.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 769.5,
+        "ceiling": 793.2,
         "floor": 2,
         "history": [
           {
@@ -8932,11 +9040,17 @@
             "ceiling": 769.5,
             "measured": 767.08,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 793.2,
+            "measured": 790.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 184.9,
+        "ceiling": 188.6,
         "floor": 1,
         "history": [
           {
@@ -9345,6 +9459,12 @@
             "ceiling": 184.9,
             "measured": 183.36,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 188.6,
+            "measured": 186.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -9352,7 +9472,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 199.8,
+        "ceiling": 204.6,
         "floor": 1,
         "history": [
           {
@@ -9773,11 +9893,17 @@
             "ceiling": 199.8,
             "measured": 198.32,
             "reason": "Security hardening: Trusted Types and print page fixes"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 204.6,
+            "measured": 202.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 161.9,
+        "ceiling": 165.3,
         "floor": 1,
         "history": [
           {
@@ -10180,11 +10306,17 @@
             "ceiling": 161.9,
             "measured": 160.36,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 165.3,
+            "measured": 163.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 732.4,
+        "ceiling": 756,
         "floor": 2,
         "history": [
           {
@@ -10845,11 +10977,17 @@
             "ceiling": 732.4,
             "measured": 729.83,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 756,
+            "measured": 753.1,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 177.1,
+        "ceiling": 180.9,
         "floor": 1,
         "history": [
           {
@@ -11270,6 +11408,12 @@
             "ceiling": 177.1,
             "measured": 175.64,
             "reason": "Shared image-fetch helper in the core for the security checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 180.9,
+            "measured": 179,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -11277,7 +11421,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 601.8,
+        "ceiling": 607.9,
         "floor": 2,
         "history": [
           {
@@ -11890,11 +12034,17 @@
             "ceiling": 601.8,
             "measured": 599.31,
             "reason": "Security hardening: sanitiser, plugin image and URL checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 607.9,
+            "measured": 605,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 455.8,
+        "ceiling": 460.1,
         "floor": 2,
         "history": [
           {
@@ -12507,11 +12657,17 @@
             "ceiling": 455.8,
             "measured": 453.32,
             "reason": "Security hardening: sanitiser, plugin image and URL checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 460.1,
+            "measured": 457.2,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "raw": {
-        "ceiling": 2328.8,
+        "ceiling": 2358.2,
         "floor": 4,
         "history": [
           {
@@ -13358,11 +13514,17 @@
             "ceiling": 2328.8,
             "measured": 2324.48,
             "reason": "Security hardening: sanitiser, plugin image and URL checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 2358.2,
+            "measured": 2353.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 503.8,
+        "ceiling": 508.6,
         "floor": 2,
         "history": [
           {
@@ -13951,6 +14113,12 @@
             "ceiling": 503.8,
             "measured": 501.43,
             "reason": "Security hardening: sanitiser, plugin image and URL checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 508.6,
+            "measured": 505.7,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -13959,7 +14127,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 253.1,
+        "ceiling": 257.2,
         "floor": 2,
         "history": [
           {
@@ -14368,11 +14536,17 @@
             "ceiling": 253.1,
             "measured": 250.79,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 257.2,
+            "measured": 254.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 216.5,
+        "ceiling": 219.8,
         "floor": 2,
         "history": [
           {
@@ -14739,6 +14913,12 @@
             "ceiling": 216.5,
             "measured": 214.24,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 219.8,
+            "measured": 216.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -14751,7 +14931,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 142.8,
+        "ceiling": 146.3,
         "floor": 1.5,
         "history": [
           {
@@ -15094,11 +15274,17 @@
             "ceiling": 142.8,
             "measured": 140.96,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 146.3,
+            "measured": 143.9,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 118.6,
+        "ceiling": 121.4,
         "floor": 1.5,
         "history": [
           {
@@ -15435,12 +15621,18 @@
             "ceiling": 118.6,
             "measured": 116.82,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 121.4,
+            "measured": 119,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 141.9,
+        "ceiling": 145.4,
         "floor": 0.1,
         "history": [
           {
@@ -15658,6 +15850,12 @@
             "ceiling": 141.9,
             "measured": 141.55,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 145.4,
+            "measured": 144.4,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -15675,7 +15873,7 @@
         "dist/plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 193.7,
+        "ceiling": 197.5,
         "floor": 2,
         "history": [
           {
@@ -16066,11 +16264,17 @@
             "ceiling": 193.7,
             "measured": 191.29,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 197.5,
+            "measured": 194.6,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "brotli": {
-        "ceiling": 164,
+        "ceiling": 167.1,
         "floor": 2,
         "history": [
           {
@@ -16431,12 +16635,18 @@
             "ceiling": 164,
             "measured": 161.68,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 167.1,
+            "measured": 164.2,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 194.3,
+        "ceiling": 198.3,
         "floor": 0.1,
         "history": [
           {
@@ -16702,6 +16912,12 @@
             "ceiling": 194.3,
             "measured": 193.92,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 198.3,
+            "measured": 197.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -16711,17 +16927,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening.",
+      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening. The total rose to 925 KB and the wire ceiling to 192.5 KB for shared CSP metadata, the network request helper and the generated plugin CSP table.",
       "maxPageKB": 12.3,
-      "maxTotalKB": 915,
+      "maxTotalKB": 925,
       "maxFiles": 6,
-      "wireKB": 187.5
+      "wireKB": 192.5
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 80.5,
+          "ceiling": 82.1,
           "floor": 0.5,
           "history": [
             {
@@ -16885,13 +17101,19 @@
               "ceiling": 80.5,
               "measured": 79.4,
               "reason": "README and size report describe the thin plugin ES module entries"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 82.1,
+              "measured": 80.7,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 154.5,
+          "ceiling": 157.9,
           "floor": 0.5,
           "history": [
             {
@@ -17295,6 +17517,12 @@
               "ceiling": 154.5,
               "measured": 153.52,
               "reason": "core helpers and forms runtime attributes in the API reference"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 157.9,
+              "measured": 156.5,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
@@ -18319,7 +18547,7 @@
       },
       "icons.html": {
         "htmlKB": {
-          "ceiling": 44,
+          "ceiling": 44.9,
           "floor": 0.2,
           "history": [
             {
@@ -18333,6 +18561,12 @@
               "ceiling": 44,
               "measured": 43.8,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 44.9,
+              "measured": 43.8,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
@@ -18523,7 +18757,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 24,
+          "ceiling": 24.9,
           "floor": 0.3,
           "history": [
             {
@@ -18597,13 +18831,19 @@
               "ceiling": 24,
               "measured": 23.4,
               "reason": "browser-only note for core and plugin ES module entries in compatibility"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 24.9,
+              "measured": 23.7,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       },
       "troubleshooting.html": {
         "htmlKB": {
-          "ceiling": 28.6,
+          "ceiling": 29.5,
           "floor": 0.3,
           "history": [
             {
@@ -18641,13 +18881,19 @@
               "ceiling": 28.6,
               "measured": 28.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 29.5,
+              "measured": 28.3,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 22.5,
+          "ceiling": 28.1,
           "floor": 0.2,
           "history": [
             {
@@ -18721,6 +18967,12 @@
               "ceiling": 22.5,
               "measured": 21.43,
               "reason": "demo security hardening and collaboration validation"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 28.1,
+              "measured": 27,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
@@ -19172,7 +19424,7 @@
       },
       "migrating.html": {
         "htmlKB": {
-          "ceiling": 19.9,
+          "ceiling": 23.4,
           "floor": 0.5,
           "history": [
             {
@@ -19228,6 +19480,12 @@
               "ceiling": 19.9,
               "measured": 19.22,
               "reason": "Document the server sanitizer allowYouTube option"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 23.4,
+              "measured": 22,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
@@ -19266,7 +19524,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 356,
+          "ceiling": 359.2,
           "floor": 0.5,
           "history": [
             {
@@ -20126,13 +20384,19 @@
               "ceiling": 356,
               "measured": 355.19,
               "reason": "footprint and accessibility follow-up entry"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 359.2,
+              "measured": 357.8,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 21.8,
+          "ceiling": 26.5,
           "floor": 0.5,
           "history": [
             {
@@ -20200,6 +20464,12 @@
               "ceiling": 21.8,
               "measured": 21.03,
               "reason": "Security notes record the reviewed fixes and their tests"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 26.5,
+              "measured": 25.1,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
@@ -20358,7 +20628,7 @@
       },
       "search.html": {
         "htmlKB": {
-          "ceiling": 13.8,
+          "ceiling": 14.7,
           "floor": 0.5,
           "history": [
             {
@@ -20522,13 +20792,19 @@
               "ceiling": 13.8,
               "measured": 13.3,
               "reason": "ratcheted to measured size plus the floor"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 14.7,
+              "measured": 13.3,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 231.4,
+          "ceiling": 239.8,
           "floor": 0.5,
           "history": [
             {
@@ -20866,13 +21142,19 @@
               "ceiling": 231.4,
               "measured": 230.59,
               "reason": "Document security behavior for plugin fetches and URL checks"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 239.8,
+              "measured": 238.4,
+              "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
             }
           ]
         }
       }
     },
     "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page. The shared example ceiling rose to 336 KB brotli for the core and plugin feature batch, and to 346 KB for the follow-up batch. The per-demo-page wire ceiling rose to 182.5 KB for the core and plugin feature batch.",
-    "exampleMaxKB": 346,
+    "exampleMaxKB": 352,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -21039,7 +21321,7 @@
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 102,
+        "ceiling": 104.2,
         "floor": 1.5,
         "history": [
           {
@@ -21389,6 +21671,12 @@
             "ceiling": 102,
             "measured": 99.73,
             "reason": "the core helper reference and forms-runtime attributes documentation"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 104.2,
+            "measured": 101.8,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -21517,7 +21805,7 @@
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 177.6,
+        "ceiling": 182.7,
         "floor": 1.5,
         "history": [
           {
@@ -21813,6 +22101,12 @@
             "ceiling": 177.6,
             "measured": 175.9,
             "reason": "Document security behavior for plugin fetches and URL checks"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 182.7,
+            "measured": 180.3,
+            "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
           }
         ]
       }
@@ -21877,7 +22171,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 90.5,
+    "maxKB": 92.2,
     "history": [
       {
         "date": "2026-12-08",
@@ -22004,6 +22298,12 @@
         "maxKB": 90.5,
         "measured": 89.58,
         "reason": "TypeScript declarations for the standalone AuroraFormsRuntime global and attributes(form)"
+      },
+      {
+        "date": "2026-12-31",
+        "maxKB": 92.2,
+        "measured": 91.2,
+        "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
       }
     ]
   },

@@ -26,7 +26,7 @@ const rules = JSON.parse(fs.readFileSync(RULES, 'utf8'));
 
 // The keys the sanitiser reads, and nothing else, so a typo in the JSON fails here.
 const KEYS = ['tags', 'attrs', 'styles', 'urlAttrs', 'schemes', 'dropWithContent', 'dataAttrPattern',
-  'classPattern', 'classPrefixDeny', 'styleValueDeny', 'transformPattern', 'youtubeEmbed', 'youtubeAttrs'];
+  'classPattern', 'classPrefixDeny', 'styleValues', 'youtubeEmbed', 'youtubeAttrs'];
 const missing = KEYS.filter(k => rules[k] === undefined);
 if (missing.length) {
   console.error('build-sanitize: sanitizer/rules.json is missing: ' + missing.join(', '));
@@ -34,10 +34,17 @@ if (missing.length) {
 }
 
 // Validate the regex sources now: a broken policy should fail the build, not the browser.
-const REGEX_KEYS = ['dropWithContent', 'dataAttrPattern', 'classPattern', 'styleValueDeny', 'transformPattern', 'youtubeEmbed'];
+const REGEX_KEYS = ['dropWithContent', 'dataAttrPattern', 'classPattern', 'youtubeEmbed'];
 try {
   REGEX_KEYS.forEach(k => new RegExp(rules[k]));
-  new RegExp(rules.schemes.default); new RegExp(rules.schemes.img);
+  new RegExp(rules.schemes.default); new RegExp(rules.schemes.img); new RegExp(rules.schemes.href);
+  if (!rules.styleValues || typeof rules.styleValues !== 'object' || !rules.styleValues.default) {
+    throw new Error('styleValues must map each allowed style property to a value pattern and include default');
+  }
+  rules.styles.forEach((prop) => {
+    if (typeof rules.styleValues[prop] !== 'string') throw new Error('styleValues has no pattern for ' + prop);
+  });
+  Object.keys(rules.styleValues).forEach((prop) => new RegExp(rules.styleValues[prop]));
 } catch (e) {
   console.error('build-sanitize: invalid regular expression in sanitizer/rules.json: ' + e.message);
   process.exit(1);

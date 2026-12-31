@@ -137,7 +137,11 @@
         if (list) return Promise.resolve(list);
         if (cfg.blocks) { list = normalise(cfg.blocks, ''); return Promise.resolve(list); }
         if (loading) return loading;
-        loading = AuroraDocs.fetchJson(cfg.index, { credentials: 'same-origin' }).then(function (data) {
+        loading = AuroraDocs.fetchJson(cfg.index, {
+          credentials: 'same-origin',
+          types: AuroraDocs.JSON_TYPES,
+          maxBytes: 2 * 1024 * 1024
+        }).then(function (data) {
           list = normalise(data, folderOf(cfg.index));
           return list;
         }).catch(function () {
@@ -163,9 +167,10 @@
 
       function loadFile(b) {
         if (fileCache[b.id] !== undefined) return Promise.resolve(fileCache[b.id]);
-        return fetch(b.file, { credentials: 'same-origin' }).then(function (r) {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.text();
+        return AuroraDocs.fetchText(b.file, {
+          credentials: 'same-origin',
+          types: AuroraDocs.HTML_TYPES,
+          maxBytes: 2 * 1024 * 1024
         }).then(function (html) {
           fileCache[b.id] = html;
           return html;

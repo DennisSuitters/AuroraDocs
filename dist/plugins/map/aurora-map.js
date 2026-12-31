@@ -96,7 +96,10 @@
         var url = cfg.searchUrl + '?format=json&limit=6&q=' + encodeURIComponent(q);
         var headers = { Accept: 'application/json' };
         if (cfg.language) headers['Accept-Language'] = cfg.language;
-        return AuroraDocs.fetchJson(url, { headers: headers, credentials: 'omit' })
+        return AuroraDocs.fetchJson(url, {
+          headers: headers, credentials: 'omit',
+          types: AuroraDocs.JSON_TYPES, maxBytes: 1024 * 1024
+        })
           .then(function (list) {
             return (Array.isArray(list) ? list : []).map(function (p) {
               return { name: String(p.display_name || '').slice(0, 200), lat: parseFloat(p.lat), lon: parseFloat(p.lon) };

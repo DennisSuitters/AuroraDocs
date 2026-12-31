@@ -214,8 +214,14 @@
       var optionTerms = termsOf(cfg.terms);
       if (!storedTerms().length && optionTerms && optionTerms.length) setTerms(optionTerms);
       if (!storedTerms().length && cfg.termsUrl) {
-        fetch(String(cfg.termsUrl), { credentials: 'same-origin', cache: 'no-cache' })
-          .then(function (response) { return response.ok ? response.json() : null; })
+        AuroraDocs.request(String(cfg.termsUrl), {
+          credentials: 'same-origin', cache: 'no-cache', ok: false,
+          types: AuroraDocs.JSON_TYPES
+        })
+          .then(function (response) {
+            if (!response.ok) return null;
+            return AuroraDocs.readResponse(response, { as: 'json', maxBytes: 1024 * 1024 });
+          })
           .then(function (data) {
             if (!storedTerms().length) setTerms(data && data.terms);
           })

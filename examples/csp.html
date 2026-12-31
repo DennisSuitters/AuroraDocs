@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- A policy in a meta tag cannot use frame-ancestors or report-to, but it is enough to show
      the editor running under one in a static page. For real headers see test/csp.mjs. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src 'self' https://www.youtube.com; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://tile.openstreetmap.org; font-src https://fonts.gstatic.com; media-src 'self' data: blob: https: http:; frame-src 'self' https://www.youtube.com; connect-src 'self' https: http: data: blob: ws: wss: https://nominatim.openstreetmap.org; worker-src 'self'; object-src 'none'; base-uri 'none'">
 <title>AuroraDocs under CSP</title>
 <link rel="stylesheet" href="../dist/auroradocs.min.css">
 <link rel="stylesheet" href="../examples/shell.css">
@@ -29,6 +29,29 @@
 </main>
 <script src="../dist/auroradocs.min.js"></script>
 <script src="csp-demo.js"></script>
+
+<!-- plugin-csp:start -->
+<h2 id="plugin-csp">Plugin CSP needs</h2>
+<p>This table is generated from <code>plugins/manifest.json</code> by <code>scripts/plugin-csp.mjs</code>.
+Plugins not listed need no sources beyond the policy in this page's meta tag.</p>
+<table>
+<caption>Additional sources each plugin needs</caption>
+<thead><tr><th>Plugin</th><th>Additional CSP sources</th></tr></thead>
+<tbody>
+<tr><td>`office-paste`</td><td>`connect-src https: http: data: blob:`</td></tr>
+<tr><td>`offline`</td><td>`worker-src 'self'`</td></tr>
+<tr><td>`docx`</td><td>`connect-src https: http: data: blob:`</td></tr>
+<tr><td>`collab`</td><td>`connect-src ws: wss: https: http:`</td></tr>
+<tr><td>`map`</td><td>`img-src https://tile.openstreetmap.org`<br>`connect-src https://nominatim.openstreetmap.org`</td></tr>
+<tr><td>`link-check`</td><td>`connect-src https: http:`</td></tr>
+<tr><td>`google-fonts`</td><td>`style-src https://fonts.googleapis.com`<br>`font-src https://fonts.gstatic.com`</td></tr>
+<tr><td>`ebook-export`</td><td>`connect-src https: http: data: blob:`</td></tr>
+<tr><td>`audio-note`</td><td>`media-src data: blob: https: http:`</td></tr>
+</tbody>
+</table>
+<p>The full policy in the meta tag merges the base policy with every plugin's sources. A page
+that loads only a few plugins can use the base policy plus those rows.</p>
+<!-- plugin-csp:end -->
 
 <h2 id="setup">Setup code</h2>
 <p>The policy forbids inline script, so the setup is the whole of <code>csp-demo.js</code>:</p>

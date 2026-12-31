@@ -21,6 +21,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SECURITY_HEADERS, JSON_CSP } from '../../scripts/security-headers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = Number(process.env.PORT || 8098);
@@ -68,8 +69,8 @@ function send(res, status, body, headers) {
   res.writeHead(status, Object.assign({
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff'
-  }, headers || {}));
+    'Content-Security-Policy': JSON_CSP
+  }, SECURITY_HEADERS, headers || {}));
   res.end(JSON.stringify(body));
 }
 

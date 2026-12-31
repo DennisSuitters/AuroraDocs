@@ -216,6 +216,7 @@ refuses a manifest with a repeated target, a missing source, or an old address t
 | `translating.html` | `docs/TRANSLATING.md` |
 | `changelog.html` | `CHANGELOG.md` |
 | `security.html` | `SECURITY-NOTES.md` |
+| `security-deployment.html` | `SECURITY.md` |
 | `developing.html` | `docs/DEVELOPING.md` (this page) |
 | `icons.html` | `icons/names.json` and `icons/*.svg` |
 | `search.html` | the search index collected while building the other pages |

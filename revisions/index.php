@@ -28,7 +28,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/../sanitizer/sanitize.php';
 
 header('Content-Type: application/json; charset=utf-8');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
 header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'");
 header('Cache-Control: no-store');
 
 function rv_fail(string $message, int $status = 400): void {

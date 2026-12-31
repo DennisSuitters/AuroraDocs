@@ -27,19 +27,27 @@ check('the generated sanitiser files match sanitizer/rules.json', upToDate, note
 // 2. The JSON is valid and carries the keys the sanitiser reads.
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'sanitizer/rules.json'), 'utf8'));
 const required = ['tags', 'attrs', 'styles', 'urlAttrs', 'schemes', 'dropWithContent', 'dataAttrPattern',
-  'classPattern', 'classPrefixDeny', 'styleValueDeny', 'transformPattern', 'youtubeEmbed', 'youtubeAttrs'];
+  'classPattern', 'classPrefixDeny', 'styleValues', 'youtubeEmbed', 'youtubeAttrs'];
 const missing = required.filter(k => rules[k] === undefined);
 check('sanitizer/rules.json has every required key', missing.length === 0, missing.join(', '));
 
-// 3. Every regex in the policy compiles.
+// 3. Every regex in the policy compiles, and every allowed style property has a value pattern.
 let bad = [];
-for (const k of ['dropWithContent', 'dataAttrPattern', 'classPattern', 'styleValueDeny', 'transformPattern', 'youtubeEmbed']) {
+for (const k of ['dropWithContent', 'dataAttrPattern', 'classPattern', 'youtubeEmbed']) {
   try { new RegExp(rules[k]); } catch (e) { bad.push(k); }
 }
-for (const k of ['default', 'img']) {
+for (const k of ['href', 'default', 'img']) {
   try { new RegExp(rules.schemes[k]); } catch (e) { bad.push('schemes.' + k); }
 }
+const styleMissing = rules.styles.filter((prop) => typeof rules.styleValues[prop] !== 'string');
+check('every allowed style property has its own value pattern', styleMissing.length === 0, styleMissing.join(', '));
+check('the style value policy has a conservative default for custom properties',
+  typeof rules.styleValues.default === 'string' && rules.styleValues.default.length > 0);
+for (const k of Object.keys(rules.styleValues || {})) {
+  try { new RegExp(rules.styleValues[k]); } catch (e) { bad.push('styleValues.' + k); }
+}
 check('every policy pattern compiles', bad.length === 0, bad.join(', '));
+check('the old global CSS deny regex is gone', rules.styleValueDeny === undefined && rules.transformPattern === undefined);
 
 // 4. The PHP file returns the same data as the JSON.
 let php = null;

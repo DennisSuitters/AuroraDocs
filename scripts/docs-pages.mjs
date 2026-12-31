@@ -34,6 +34,7 @@ export const DOC_PAGES = [
   { target: 'translating.html', source: 'docs/TRANSLATING.md', title: 'Translating', label: 'Translating', menu: 'More' },
   { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog', menu: 'More' },
   { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security', menu: 'More' },
+  { target: 'security-deployment.html', source: 'SECURITY.md', title: 'Security policy and deployment', label: 'Deployment security', menu: 'More' },
   { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More', tableNote: 'this page' },
   { target: 'icons.html', title: 'Icons', label: 'Icons', menu: 'More', from: '`icons/names.json` and `icons/*.svg`', note: 'the full icon set',
     description: 'Browse every editor and plugin icon, its name, owner and right-to-left mirror flag.' },

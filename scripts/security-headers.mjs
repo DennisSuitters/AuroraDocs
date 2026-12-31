@@ -10,6 +10,8 @@ export const SECURITY_HEADERS = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'X-Content-Type-Options': 'nosniff'
 };
+/** The policy for JSON, API and other non-document responses. */
+export const JSON_CSP = "default-src 'none'";
 export function securityHeaders(extension) {
   return {
     ...SECURITY_HEADERS,

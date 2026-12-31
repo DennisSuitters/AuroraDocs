@@ -13,6 +13,114 @@ plugin's own section below covers its options and API; [writing a plugin](#writi
 authors; [revision diff](#revision-diff) and
 [phones and small screens](#phones-and-small-screens) cover the cross-cutting pieces.
 
+## Plugin Content Security Policy
+
+The base policy and each plugin's additional sources are recorded in `plugins/manifest.json`.
+Pages that use a plugin add only the sources its row lists to the policy from the guide.
+
+<!-- plugin-csp:start -->
+The table below is generated from the `csp` fields in `plugins/manifest.json`. An entry
+with **None** needs no sources beyond the base policy. Add the listed sources to a page's
+policy only when that plugin is loaded. Run `node scripts/plugin-csp.mjs` after changing the
+manifest; `node scripts/plugin-csp.mjs --check` fails when this table or `examples/csp.html`
+is out of date.
+
+| Entry | Kind | Additional CSP sources |
+| --- | --- | --- |
+| `markdown-core` | module | None |
+| `forms-runtime` | module | None |
+| `content-index` | module | None |
+| `spreadsheet-paste` | plugin | None |
+| `office-paste` | plugin | `connect-src https: http: data: blob:` |
+| `class-menu` | plugin | None |
+| `mention` | plugin | None |
+| `templates` | plugin | None |
+| `example` | plugin | None |
+| `theme-select` | plugin | None |
+| `code-lang` | plugin | None |
+| `cell-style` | plugin | None |
+| `toc` | plugin | None |
+| `checklist` | plugin | None |
+| `outline` | plugin | None |
+| `offline` | plugin | `worker-src 'self'` |
+| `revisions` | plugin | None |
+| `track-changes` | plugin | None |
+| `comments` | plugin | None |
+| `limit` | plugin | None |
+| `markdown` | plugin | None |
+| `docx` | plugin | `connect-src https: http: data: blob:` |
+| `collab` | plugin | `connect-src ws: wss: https: http:` |
+| `slash` | plugin | None |
+| `spellcheck` | plugin | None |
+| `blocks` | plugin | None |
+| `snippets` | plugin | None |
+| `map` | plugin | `img-src https://tile.openstreetmap.org`<br>`connect-src https://nominatim.openstreetmap.org` |
+| `seo` | plugin | None |
+| `link-suggest` | plugin | None |
+| `footnotes` | plugin | None |
+| `math` | plugin | None |
+| `link-check` | plugin | `connect-src https: http:` |
+| `a11y-check` | plugin | None |
+| `direction` | plugin | None |
+| `google-fonts` | plugin | `style-src https://fonts.googleapis.com`<br>`font-src https://fonts.gstatic.com` |
+| `forms` | plugin | None |
+| `content-meta` | plugin | None |
+| `media-library` | plugin | None |
+| `workflow` | plugin | None |
+| `content-links` | plugin | None |
+| `slug-history` | plugin | None |
+| `translations` | plugin | None |
+| `relations` | plugin | None |
+| `publish-queue` | plugin | None |
+| `preview` | plugin | None |
+| `media-files` | plugin | None |
+| `sitemap` | plugin | None |
+| `version-compare` | plugin | None |
+| `cross-references` | plugin | None |
+| `section-numbers` | plugin | None |
+| `citations` | plugin | None |
+| `merge-fields` | plugin | None |
+| `ebook-export` | plugin | `connect-src https: http: data: blob:` |
+| `callouts` | plugin | None |
+| `collapsible` | plugin | None |
+| `chart` | plugin | None |
+| `glossary` | plugin | None |
+| `lorem-ipsum` | plugin | None |
+| `code-highlight` | plugin | None |
+| `document-properties` | plugin | None |
+| `style-check` | plugin | None |
+| `special-chars` | plugin | None |
+| `tabs` | plugin | None |
+| `document-index` | plugin | None |
+| `table-of-figures` | plugin | None |
+| `gallery` | plugin | None |
+| `anchors` | plugin | None |
+| `print-layout` | plugin | None |
+| `watermark` | plugin | None |
+| `qr-code` | plugin | None |
+| `timeline` | plugin | None |
+| `reading-time` | plugin | None |
+| `text-to-speech` | plugin | None |
+| `sign-off` | plugin | None |
+| `table-of-authorities` | plugin | None |
+| `dictation` | plugin | None |
+| `data-table` | plugin | None |
+| `image-annotate` | plugin | None |
+| `audio-note` | plugin | `media-src data: blob: https: http:` |
+
+Base policy for the core alone:
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; frame-src 'self' https://www.youtube.com; connect-src 'self'; object-src 'none'; base-uri 'none'
+```
+
+Policy when every plugin is loaded:
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https://tile.openstreetmap.org; font-src https://fonts.gstatic.com; media-src 'self' data: blob: https: http:; frame-src 'self' https://www.youtube.com; connect-src 'self' https: http: data: blob: ws: wss: https://nominatim.openstreetmap.org; worker-src 'self'; object-src 'none'; base-uri 'none'
+```
+<!-- plugin-csp:end -->
+
 ## Plugins
 
 `index.d.ts` types the per-plugin API as well as the options: `editor.getPlugin('revisions')`

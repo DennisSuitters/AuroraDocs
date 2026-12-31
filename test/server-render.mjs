@@ -31,6 +31,15 @@ for (const tag of Object.keys(rules.attrs)) {
 check('the server attribute allowlist matches the browser policy', attrDrift.length === 0, JSON.stringify(attrDrift));
 check('the server style allowlist matches the browser policy',
   JSON.stringify(rules.styles.slice().sort()) === JSON.stringify(server.ALLOWED_STYLES.slice().sort()));
+check('the server CSS value allowlists match sanitizer/rules.json',
+  JSON.stringify(server.STYLE_VALUE_SOURCES) === JSON.stringify(rules.styleValues),
+  JSON.stringify(Object.keys(server.STYLE_VALUE_SOURCES || {})));
+check('the server URL policy matches the browser and PHP corpus rules',
+  server.isSafeUrl('https://example.com/a') === true
+    && server.isSafeUrl('javascript:alert(1)') === false
+    && server.isSafeUrl('data:image/png;base64,AAAA') === false
+    && server.isSafeUrl('data:image/png;base64,AAAA', { allowData: true }) === true
+    && server.isSafeUrl('mailto:a@b.example', { allowContact: false }) === false);
 
 /* ---------- hostile input ---------- */
 
@@ -84,6 +93,10 @@ check('CSS with url() is dropped but the other declarations stay', !/url\(/.test
 const styleSet = server.sanitize('<p style="color:red;list-style:image-set(\'https://evil.example/a.png\' 1x)">x</p>');
 check('CSS image-set() is dropped but the other declarations stay',
   !/image-set/i.test(styleSet) && /color:\s*red/.test(styleSet), styleSet);
+const styleProperty = server.sanitize('<p style="color:image-set(x 1x);width:expression(alert(1));display:flex;padding:8px 12px">x</p>');
+check('CSS values are checked per property',
+  !/image-set|expression/i.test(styleProperty) && /display: flex/.test(styleProperty)
+    && /padding: 8px 12px/.test(styleProperty), styleProperty);
 check('equations and footnotes survive', /class="math"/.test(doc) && /data-note="Note"/.test(doc), doc);
 check('tables keep their structure and attributes', /<th scope="col">A<\/th>/.test(doc) && /<td colspan="2">B<\/td>/.test(doc), doc);
 

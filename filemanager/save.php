@@ -11,6 +11,11 @@
  */
 declare(strict_types=1);
 
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'");
+
 // This is a demo endpoint, not a production API: it has no authentication, no authorisation and no
 // CSRF protection (see SECURITY-NOTES.md). It refuses every request unless the operator opts in,
 // so copying this folder onto a server does not publish an open write endpoint by accident.

@@ -483,6 +483,12 @@ These static helpers live on `AuroraDocs` so plugins and host pages share one co
 | `AuroraDocs.textNodesInRange(range)` | Splits text nodes at the range edges and returns the text nodes inside the range. |
 | `AuroraDocs.loadChunk(url, globalName, timeout?)` | Loads one lazy plugin chunk once and resolves the global it registers. Concurrent calls for the same URL share one script. A failed load, a missing global or no reply within `timeout` milliseconds (default `15000`) removes the script, rejects, and lets a later call retry the same URL. An existing global fetches nothing. |
 | `AuroraDocs.dialog` | The dialog helpers plugins share: `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button`, `foot`, `clean`, `readTextFile`, `hint` and `focus`. |
+| `AuroraDocs.isSafeUrl(value, opts?)` | Checks a URL against the shared scheme policy: relative and `http(s)` links pass; script schemes, backslashes and control characters fail. `data:` passes only with `allowData: true` (SVG data only with `allowData` and `allowSvg`), and `allowContact: false` rejects `mailto:`, `tel:` and `sms:`. The same policy is exported by `server/render.mjs` and `scripts/link-policy.mjs`. |
+| `AuroraDocs.request(url, opts?)` | Shared plugin request. Validates the URL, omits cookies by default (`credentials: 'same-origin'` or `'include'` opts in), checks `types` when given, supports the usual fetch options and rejects with `HTTP <status>` unless `ok: false`. `maxBytes` is used by `readResponse()`. |
+| `AuroraDocs.readResponse(response, opts?)` | Reads a response as `bytes` (default), `text` or `json`, streaming the body and rejecting with `response too large` over `maxBytes`. |
+| `AuroraDocs.fetchText(url, opts?)` | Reads text with the shared request rules; supports `types` and `maxBytes` and rejects over the cap. |
+| `AuroraDocs.fetchJson(url, opts?)` | Reads JSON with the shared request rules; supports `types` and `maxBytes` and rejects over the cap. `AuroraDocs.JSON_TYPES` and `AuroraDocs.HTML_TYPES` are the shared MIME matchers for plugin files. |
+| `AuroraDocs.fetchImage(url, opts?)` | Fetches an image without cookies, streams the body and cancels at `maxBytes`; resolves `{ bytes, mime }` or `null` over the cap and rejects a failed response, disallowed MIME type or empty image. |
 
 ## Commands
 
@@ -1026,9 +1032,12 @@ const summary = toText(storedHtml);
 It reads the same allowlists as `sanitizer/rules.json` minus `iframe`, which it removes by default.
   Pass `{ allowYouTube: true }` to `sanitize()` to keep a bare youtube-nocookie embed, with fixed
   attributes and no children, when storing editor HTML; `render()` keeps that embed only for the
-  `html` profile. `test/server-render.mjs` compares both policies so they cannot drift. `render()`
+  `html` profile. `isSafeUrl(value, opts?)` applies the same URL policy as the browser and PHP
+  sanitisers. `test/server-render.mjs` compares both policies so they cannot drift. `render()`
   reports what it removed; `toText()` returns readable plain text. Do not import the editor or its
-  plugin ES module entries in server code: they need `window` and a DOM.
+  plugin ES module entries in server code: they need `window` and a DOM. The saving guide lists
+  [what the sanitiser removes](SAVE-ENDPOINTS.md#what-the-sanitiser-removes), with before-and-after
+  examples.
 
 ## Built-in text and image tools
 
@@ -1506,7 +1515,7 @@ The shipped endpoints do this with the reference sanitiser rather than regular e
 Neither endpoint is a complete application: they have no authentication, no authorisation and no
   CSRF protection. Add those (or put the editor behind your existing session layer) before exposing
   either one. `SECURITY-NOTES.md` records the remaining review points, including the unverified PHP
-  ones.
+  ones; [SECURITY.md](../SECURITY.md) holds the reporting policy and the deployment checklist.
 
 ## Browser support
 

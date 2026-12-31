@@ -1179,8 +1179,10 @@
       // and cache it per endpoint for the next uploads.
       var ready = cfg.token ? Promise.resolve() : fmConfigToken(endpoint).then(function (token) { if (token) fd.append('token', token); });
       ready.then(function () {
-        return fetch(endpoint + sep + 'action=upload', { method: 'POST', body: fd, credentials: 'same-origin' })
-          .then(function (r) { return r.text().then(function (t) {
+        return AuroraDocs.request(endpoint + sep + 'action=upload', {
+          method: 'POST', body: fd, credentials: 'same-origin', ok: false
+        }).then(function (r) { return AuroraDocs.readResponse(r, { as: 'text', maxBytes: 512 * 1024 }).then(function (t) {
+            if (t === null) throw new Error('Upload failed: the reply is too large');
             var j; try { j = JSON.parse(t); } catch (e) { throw new Error('Upload failed: server did not return JSON (is the fm.php backend running?)'); }
             if (!j.ok) throw new Error(j.error || 'Upload failed');
             return j;
@@ -1207,8 +1209,13 @@
   function fmConfigToken(endpoint) {
     if (!fmTokenCache[endpoint]) {
       var sep = endpoint.indexOf('?') >= 0 ? '&' : '?';
-      fmTokenCache[endpoint] = fetch(endpoint + sep + 'action=config', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.json(); })
+      fmTokenCache[endpoint] = AuroraDocs.request(endpoint + sep + 'action=config', {
+        credentials: 'same-origin', headers: { 'Accept': 'application/json' }, ok: false
+      })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 128 * 1024 });
+        })
         .then(function (j) { return (j && j.ok && j.csrf) ? j.csrf : ''; })
         .catch(function () { return ''; });
     }

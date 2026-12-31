@@ -138,12 +138,17 @@
       function sync() {
         if (!opts.endpoint || !record) return Promise.resolve(false);
         var payload = { html: record.html, at: record.at, id: ed.options.id, baseRev: record.rev || 0 };
-        return fetch(opts.endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        return AuroraDocs.request(opts.endpoint, {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload), ok: false
+        })
           .then(function (r) {
             if (r.status === 409) {
               // The server moved on. Keep this copy (never discard the writer's text), record
               // the new revision and let the caller decide with resolveSync().
-              return r.json().catch(function () { return {}; }).then(function (data) {
+              return AuroraDocs.readResponse(r, { as: 'json', maxBytes: 1024 * 1024 })
+                .catch(function () { return {}; }).then(function (data) {
+                if (!data) data = {};
                 conflictOpen = true;
                 record.rev = typeof data.rev === 'number' ? data.rev + 1 : (record.rev || 0) + 1;
                 record.pending = true; pending = true;

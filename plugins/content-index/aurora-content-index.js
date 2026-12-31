@@ -33,6 +33,25 @@
   'use strict';
 
   var ID = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+  var JSON_TYPE = /^(?:application|text)\/(?:[\w.+-]+\+)?json$/i;
+  var MAX_JSON_BYTES = 4 * 1024 * 1024;
+  var MAX_SEARCH_BYTES = 2 * 1024 * 1024;
+
+  // The editor loads this module with the core's shared helpers. A standalone test that only
+  // stubs AuroraDocs.make/escapeText keeps working through these small fallbacks.
+  function requestShared(url, opts) {
+    if (typeof AuroraDocs.request === 'function') return AuroraDocs.request(url, opts);
+    return fetch(url, opts).then(function (r) {
+      if (opts && opts.ok !== false && !r.ok) throw new Error('HTTP ' + r.status);
+      return r;
+    });
+  }
+  function readShared(response, opts) {
+    if (typeof AuroraDocs.readResponse === 'function') return AuroraDocs.readResponse(response, opts);
+    if (opts && opts.as === 'json') return response.json();
+    if (opts && opts.as === 'text') return response.text();
+    return response.arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
 
   /** The core's element builder, with the third text argument the CMS plugins pass. */
   function make(tag, attrs, text) {
@@ -105,13 +124,14 @@
    * a wrong browser clock from the server's time; it is 0 when the header is missing.
    */
   function read(url) {
-    return fetch(url, { credentials: 'same-origin', cache: 'no-cache' })
+    return requestShared(url, { credentials: 'same-origin', cache: 'no-cache', types: JSON_TYPE, ok: false })
       .then(function (response) {
         if (!response.ok) throw new Error('HTTP ' + response.status);
         var at = Date.now();
-        var header = response.headers.get('date');
+        var header = response.headers && typeof response.headers.get === 'function'
+          ? response.headers.get('date') : '';
         var serverAt = header ? Date.parse(header) : NaN;
-        return response.json().then(function (data) {
+        return readShared(response, { as: 'json', maxBytes: MAX_JSON_BYTES }).then(function (data) {
           return { data: data, at: at, serverAt: isNaN(serverAt) ? 0 : serverAt };
         });
       })
@@ -254,10 +274,13 @@
       if (remoteCtl) remoteCtl.abort();
       remoteCtl = typeof AbortController === 'function' ? new AbortController() : null;
       if (opts.searchingKey) state(opts.searchingKey);
-      fetch(url, { credentials: 'same-origin', cache: 'no-store', signal: remoteCtl ? remoteCtl.signal : undefined })
+      requestShared(url, {
+        credentials: 'same-origin', cache: 'no-store',
+        signal: remoteCtl ? remoteCtl.signal : undefined, types: JSON_TYPE, ok: false
+      })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
-          return response.json();
+          return readShared(response, { as: 'json', maxBytes: MAX_SEARCH_BYTES });
         })
         .then(function (data) {
           if (mine !== ticket) return;

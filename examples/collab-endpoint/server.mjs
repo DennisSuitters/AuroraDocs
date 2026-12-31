@@ -23,6 +23,7 @@
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { SECURITY_HEADERS, JSON_CSP } from '../../scripts/security-headers.mjs';
 
 const HOST = (process.env.HOST || '127.0.0.1').trim();
 const PORT = Number(process.env.PORT || 8097);
@@ -56,8 +57,9 @@ const rooms = new Map();
 function sendJson(res, status, body) {
   const text = JSON.stringify(body);
   res.writeHead(status, {
+    ...SECURITY_HEADERS,
     'Content-Type': 'application/json; charset=utf-8',
-    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': JSON_CSP,
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(text)
   });
@@ -87,7 +89,10 @@ function rejectUpgrade(socket, status, message) {
     'HTTP/1.1 ' + status + ' ' + (STATUS[status] || 'Error') + '\r\n' +
     'Connection: close\r\n' +
     'Content-Type: text/plain; charset=utf-8\r\n' +
+    'Referrer-Policy: strict-origin-when-cross-origin\r\n' +
+    'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()\r\n' +
     'X-Content-Type-Options: nosniff\r\n' +
+    "Content-Security-Policy: default-src 'none'\r\n" +
     'Content-Length: ' + Buffer.byteLength(body) + '\r\n\r\n' + body
   );
 }

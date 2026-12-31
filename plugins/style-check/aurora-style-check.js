@@ -401,8 +401,11 @@
         var map = globalMap();
         return AuroraDocs.fetchJson(opts.endpoint, {
           method: 'POST',
+          credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: map.text, language: opts.language || 'en' })
+          body: JSON.stringify({ text: map.text, language: opts.language || 'en' }),
+          types: AuroraDocs.JSON_TYPES,
+          maxBytes: 2 * 1024 * 1024
         }).then(function (data) {
           var matches = data && data.matches || [], out = [], i;
           for (i = 0; i < matches.length; i++) {

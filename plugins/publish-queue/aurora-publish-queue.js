@@ -375,7 +375,7 @@
             ? { noticeId: noticeId, ids: dueItems.map(function (item) { return item.id; }),
               total: dueItems.length, compact: true }
             : { due: dueItems, noticeId: noticeId };
-          return fetch(cfg.endpoint, {
+          return AuroraDocs.request(cfg.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },

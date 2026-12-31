@@ -49,7 +49,9 @@ at 5 MB (including chunked multipart saves), and resolves site paths against the
 so a symlink cannot escape it. Stored HTML keeps a bare YouTube embed (the same embed the editor
 allows); other iframes, scripts and event handlers are removed. Content can be lost during a save:
 the renderer sanitiser removes elements such as SVG and any iframe other than that bare YouTube
-embed, and drops unknown tags. Review the stored HTML if the page uses custom markup.
+embed, and drops unknown tags. See [what the sanitiser removes](SAVE-ENDPOINTS.md#what-the-sanitiser-removes)
+for before-and-after examples. Review the stored HTML if the page uses custom markup, and complete
+the [deployment security checklist](../SECURITY.md#deployment-checklist) before exposing the host.
 
 ```bash
 node examples/cms/server.mjs --root ./cms-data --port 8820

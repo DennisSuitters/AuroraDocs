@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
-          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          token: ${{ github.token }}
           path: AuroraToasts
           persist-credentials: false
       - name: Explain a missing AuroraToasts checkout
@@ -129,7 +129,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
-          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          token: ${{ github.token }}
           path: AuroraToasts
           persist-credentials: false
       - name: Explain a missing AuroraToasts checkout
@@ -195,7 +195,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
-          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          token: ${{ github.token }}
           path: AuroraToasts
           persist-credentials: false
       - name: Explain a missing AuroraToasts checkout
@@ -229,6 +229,15 @@ jobs:
         run: |
           path=$(find "$HOME/.cache/ms-playwright" -type f -path '*chrome-linux*/chrome' | head -1)
           echo "path=$path" >> "$GITHUB_OUTPUT"
+      # The sanitiser parity and fuzz checks fail when PHP is missing in CI instead of skipping.
+      - name: Ensure PHP CLI is available
+        if: matrix.browser == 'chromium'
+        run: |
+          if ! php -v >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y php-cli
+          fi
+          php -v | head -1
       # The trends compare like with like: the previous successful measurement from the default
       # branch, never the committed baseline, which was recorded on a developer machine.
       - name: Find the previous CI measurements
@@ -429,6 +438,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      # least-privilege: issues=write — closes the weekly workflow tracking issue on a push to the default branch.
       issues: write
     steps:
       - name: Fail if a needed job failed or was cancelled

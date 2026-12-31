@@ -8,6 +8,7 @@ on: pull_request
 
 permissions:
   contents: read
+  # least-privilege: pull-requests=write — posts the size report comment on the pull request.
   pull-requests: write
 
 env:
@@ -32,7 +33,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ vars.AURORA_TOASTS_REPOSITORY || format('{0}/AuroraToasts', github.repository_owner) }}
-          token: ${{ secrets.AURORA_TOASTS_TOKEN || github.token }}
+          # A pull-request job must not reference a repository secret; read-only contents is enough.
+          token: ${{ github.token }}
           path: AuroraToasts
           persist-credentials: false
       - name: Explain a missing AuroraToasts checkout

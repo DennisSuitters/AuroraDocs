@@ -20,7 +20,10 @@ function aurora_json(array $payload, int $status = 200): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'");
     header('Cache-Control: no-store');
     echo json_encode($payload, JSON_UNESCAPED_SLASHES);
 }

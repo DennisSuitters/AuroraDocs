@@ -65,7 +65,7 @@ function aurora_sanitize_url(string $value, bool $allowSvgData = false): bool
 {
     $rules = aurora_sanitize_rules();
     $v = preg_replace('/[\x00-\x1F\x7F\s]+/', '', $value) ?? '';
-    if ($v === '') {
+    if ($v === '' || str_contains($v, '\\')) {
         return false;
     }
     if (preg_match('/^(javascript|vbscript|livescript):/i', $v)) {
@@ -75,14 +75,14 @@ function aurora_sanitize_url(string $value, bool $allowSvgData = false): bool
     if (preg_match('/^data:/i', $v)) {
         return (bool)preg_match('~' . $scheme . '~i', $v);
     }
-    return (bool)preg_match('~^(https?:|mailto:|tel:|sms:|#|/|\.|[^:]*$)~i', $v)
-        || (bool)preg_match('~' . $scheme . '~i', $v);
+    return (bool)preg_match('~' . $rules['schemes']['href'] . '~i', $v);
 }
 
-/** Keeps the allowlisted CSS declarations, dropping url(), expression() and escapes. */
+/** Keeps the allowlisted CSS declarations whose value matches that property's safe pattern. */
 function aurora_sanitize_style(string $css, array $allowed): string
 {
     $rules = aurora_sanitize_rules();
+    $values = $rules['styleValues'];
     $kept = [];
     foreach (explode(';', $css) as $decl) {
         $idx = strpos($decl, ':');
@@ -94,13 +94,12 @@ function aurora_sanitize_style(string $css, array $allowed): string
         if (!in_array($prop, $allowed, true)) {
             continue;
         }
-        if (preg_match('~' . $rules['styleValueDeny'] . '~i', $val)) {
+        if ($val === '' || preg_match('/[\x00-\x1F\x7F<>]/', $val)) {
             continue;
         }
-        if ($val === '') {
-            continue;
-        }
-        if ($prop === 'transform' && !preg_match('~' . $rules['transformPattern'] . '~i', $val)) {
+        $val = preg_replace('/\s+/', ' ', $val) ?? '';
+        $pattern = $values[$prop] ?? $values['default'] ?? null;
+        if ($pattern === null || !preg_match('~' . $pattern . '~i', $val)) {
             continue;
         }
         $kept[] = $prop . ': ' . $val;
