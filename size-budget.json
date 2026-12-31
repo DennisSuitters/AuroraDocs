@@ -15452,7 +15452,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 121.4,
+        "ceiling": 121.6,
         "floor": 1.5,
         "history": [
           {
@@ -15795,6 +15795,12 @@
             "ceiling": 121.4,
             "measured": 119,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 121.6,
+            "measured": 120.05,
+            "reason": "Release 1.0.1: the version banner and regenerated metadata compress 0.2 KB larger under brotli."
           }
         ]
       },
@@ -16454,7 +16460,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 167.1,
+        "ceiling": 167.3,
         "floor": 2,
         "history": [
           {
@@ -16821,6 +16827,12 @@
             "ceiling": 167.1,
             "measured": 164.2,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 167.3,
+            "measured": 165.11,
+            "reason": "Release 1.0.1: the version banner and regenerated metadata compress 0.2 KB larger under brotli."
           }
         ]
       },

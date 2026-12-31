@@ -8,14 +8,14 @@
 
 /* ===== auroradocs.js ===== */
 /*!
- * AuroraDocs 1.0.0 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
+ * AuroraDocs 1.0.1 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
  * No document.execCommand(): every edit is a DOM/Range operation. This file holds the
  * class and lifecycle; the other core files are listed in build-core.js.
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var instanceCounter = 0;
   var pluginRegistry = Object.create(null);
   // Icon markup by source. Only successful fetches are cached, so a failure can be retried.

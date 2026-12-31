@@ -54,7 +54,7 @@
 <ol><li>Build the queue from the page index, and check it in the dialog.</li><li>Run the worker once with <code>--dry-run</code> and read its lines; nothing is sent.</li><li>Run <code>--audit</code>: exit <code>1</code> means the job has a problem. It names the row.</li><li>Put the worker on a timer with <code>--update-queue</code> and a <code>--state</code> file on a disk the next run keeps.</li><li>After a <code>STOP</code>, fix the page, then run <code>--resume &lt;id&gt;</code> and let the next run send it.</li></ol>
 <p>Keep the queue and the state file on the worker's host. Alarm on exit <code>3</code> and <code>4</code>: they mean an abandoned post and a queue write that failed, not a temporary network error.</p>
 <nav class="prev-next" aria-label="Documentation pages"><a rel="prev" href="cms.html"><span>Previous</span>Build a CMS</a><a rel="next" class="next" href="examples.html"><span>Next</span>Examples</a></nav>
-<footer class="doc-meta">AuroraDocs v1.0.0 · generated from docs/CMS-OPERATIONS.md</footer>
+<footer class="doc-meta">AuroraDocs v1.0.1 · generated from docs/CMS-OPERATIONS.md</footer>
 </main>
 </body>
 </html>

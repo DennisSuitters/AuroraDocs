@@ -17,6 +17,7 @@ import { DOC_PAGES, navigation, pageProblems, pluginPage } from '../scripts/docs
 import { hostFileContents } from '../scripts/docs-host-files.mjs';
 import { descriptionOf, descriptionProblems } from '../scripts/docs-descriptions.mjs';
 import { pageListProblems } from '../scripts/docs-page-list.mjs';
+import { splitReleases } from '../scripts/changelog-pages.mjs';
 import { fileURLToPath } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -677,12 +678,15 @@ try {
   const copyUrls = [...copySitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   const copyManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins/manifest.json'), 'utf8'));
   const pluginCount = (copyManifest.modules || []).concat(copyManifest.plugins || []).length;
+  // Each older changelog release gets its own page, so the sitemap holds those addresses too.
+  const releasePages = splitReleases(fs.readFileSync(path.join(digestCopy, 'CHANGELOG.md'), 'utf8')).releases.length - 1;
+  const expectedUrls = DOC_PAGES.length - 1 + pluginCount + releasePages;
   check('a tree with no git history still writes every sitemap address, and says why the dates are missing',
     /no git history here/.test(withOrigin.stdout)
-      && copyUrls.length === DOC_PAGES.length - 1 + pluginCount
+      && copyUrls.length === expectedUrls
       && copyUrls.every((url) => url.startsWith(TEST_ORIGIN + '/'))
       && !/<lastmod>/.test(copySitemap),
-    copyUrls.length + ' addresses for ' + (DOC_PAGES.length - 1 + pluginCount) + ' pages; '
+    copyUrls.length + ' addresses for ' + expectedUrls + ' pages; '
       + (withOrigin.stdout.includes('no git history here') ? 'the note is there' : 'no note'));
 } catch (err) {
   digestProblem = err.message;

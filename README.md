@@ -3,7 +3,7 @@
 AuroraDocs is a plain-JavaScript WYSIWYG editor. It has no build step and no dependencies,
 and it never calls `document.execCommand()`: every edit is a DOM and Range operation.
 
-Version 1.0.0. MIT licensed. The documentation lives in this repository: the guide below, the
+Version 1.0.1. MIT licensed. The documentation lives in this repository: the guide below, the
 complete [features](docs/FEATURES.md), every [option](docs/OPTIONS.md) and the API reference. Run
 `npm run docs` to write them as HTML pages in the project root, then open `docs.html` through your
 local Apache vhost. Nothing is published online.
