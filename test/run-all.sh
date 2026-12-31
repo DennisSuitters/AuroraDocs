@@ -308,6 +308,7 @@ run content-links        node content-links.mjs
 run content-index        node content-index.mjs
 run revisions            node revisions.mjs
 run cms-contract         node cms-contract.mjs
+run cms-meta             node cms-meta.mjs
 run cms-e2e              node cms-e2e.mjs
 run cms-save-demo        node cms-save-demo.mjs
 run cms-index            node cms-index.mjs
@@ -410,6 +411,7 @@ run build-variants       node build-variants.mjs
 run image-keys           node image-resize-keys.mjs
 run csp                  node csp.mjs
 run plugin-csp           node plugin-csp.mjs
+run plugin-csp-drift     node plugin-csp-drift.mjs
 run server-security      node server-security.mjs
 run touch                node touch.mjs
 run types                node types.mjs
@@ -454,6 +456,7 @@ run print-layout-pdf     node print-layout-pdf.mjs
 run print-preview         node print-preview.mjs
 run web-component        node web-component.mjs
 run trusted-types        node trusted-types.mjs
+run trusted-types-full   node trusted-types-full.mjs
 run i18n-preflight       node i18n-preflight.mjs
 run i18n-coverage        node i18n-coverage.mjs
 run plugins-markup       node plugins-markup.mjs
@@ -484,6 +487,9 @@ if command -v php >/dev/null 2>&1; then
   run save-endpoints     node save-endpoints.mjs
   run revisions-php      node revisions-php.mjs
   run demo-flags         node demo-flags.mjs
+  run production-backend node production-backend.mjs
+  run endpoint-contract  node endpoint-contract.mjs
+  run security-preflight node security-preflight.mjs
 else
   skip save-endpoints "php CLI not found"
 fi
@@ -497,6 +503,10 @@ run version              node version.mjs
 run sanitize-rules       node sanitize-rules.mjs
 run sanitize-corpus      node sanitize-corpus.mjs
 run sanitize-fuzz        node sanitize-fuzz.mjs
+run sanitize-report      node sanitize-report.mjs
+run sanitize-migrate     node sanitize-migrate.mjs
+run safe-fetch           node safe-fetch.mjs
+run url-fuzz             node url-fuzz.mjs
 run lifecycle            node lifecycle.mjs
 run dialog-centre        node dialog-centre.mjs
 run i18n-keys            node i18n-keys.mjs

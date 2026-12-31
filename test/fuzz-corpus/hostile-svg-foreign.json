@@ -1,0 +1,5 @@
+{
+  "kind": "hostile",
+  "html": "<svg><foreignObject><p onclick=\"alert(1)\">z</p></foreignObject></svg>",
+  "custom": null
+}

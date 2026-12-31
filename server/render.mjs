@@ -127,6 +127,25 @@ const FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
 const MAX_DEPTH = 200;
 const MAX_LENGTH = 5 * 1024 * 1024;
 const MARKUP_MODES = ['html', 'plain', 'email'];
+/** The shared policy version and digest from sanitizer/rules.json, checked by test/sanitize-report.mjs. */
+export const POLICY_VERSION = 1;
+export const POLICY_HASH = 'sha256:321d26b18bc0b573ce925ec91e413feb89f0772bc15974314627b67348a303f2';
+
+function newReport() {
+  return {
+    policyVersion: POLICY_VERSION,
+    policyHash: POLICY_HASH,
+    changed: false,
+    counts: { tags: 0, unwrapped: 0, attributes: 0, styles: 0, urls: 0, values: 0 },
+    reasons: []
+  };
+}
+function note(report, kind, target, reason) {
+  if (!report) return;
+  report.counts[kind] += 1;
+  report.reasons.push({ kind, target: String(target), reason });
+  report.changed = true;
+}
 
 /** The profile in a render call. Unknown or missing values keep the rich-HTML default. */
 export function normalizeMarkup(value) {
@@ -197,26 +216,48 @@ function safeShowIf(value) {
     /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}(?:(?:!=|~=|\^=|\$=|=)[^&|]{0,160})?$/.test(term.trim())));
 }
 
-function cleanStyle(css, styles = STYLE_SET) {
+function cleanStyle(css, styles = STYLE_SET, report = null, tag = '') {
   const kept = [];
   for (const decl of String(css || '').split(';')) {
+    if (!decl.trim()) continue;
     const idx = decl.indexOf(':');
-    if (idx < 0) continue;
+    if (idx < 0) {
+      note(report, 'styles', tag + '@' + (decl.trim().slice(0, 40) || 'style'), 'malformed style declaration');
+      continue;
+    }
     const prop = decl.slice(0, idx).trim().toLowerCase();
     let val = decl.slice(idx + 1).trim();
-    if (!styles.has(prop) || !val) continue;
-    if (/[\u0000-\u001F\u007F<>]/.test(val)) continue;
+    if (!styles.has(prop)) {
+      note(report, 'styles', tag + '@' + (prop || 'style'), 'style property not allowed');
+      continue;
+    }
+    if (!val) {
+      note(report, 'styles', tag + '@' + prop, 'unsafe style value');
+      continue;
+    }
+    if (/[\u0000-\u001F\u007F<>]/.test(val)) {
+      note(report, 'styles', tag + '@' + prop, 'unsafe style value');
+      continue;
+    }
     val = val.replace(/\s+/g, ' ');
     const pattern = STYLE_VALUE_PATTERNS[prop] || STYLE_VALUE_PATTERNS.default;
-    if (!pattern || !pattern.test(val)) continue;
+    if (!pattern || !pattern.test(val)) {
+      note(report, 'styles', tag + '@' + prop, 'unsafe style value');
+      continue;
+    }
     kept.push(prop + ': ' + val);
   }
   return kept.join('; ');
 }
 
-function cleanClass(value) {
+function cleanClass(value, report = null, tag = '') {
   return String(value || '').split(/\s+/)
-    .filter((c) => CLASS_PATTERN.test(c) && !c.startsWith('aurora-'))
+    .filter((c) => {
+      if (!c) return false;
+      const ok = CLASS_PATTERN.test(c) && !c.startsWith('aurora-');
+      if (!ok) note(report, 'values', tag + '@class', 'unsafe class token');
+      return ok;
+    })
     .join(' ');
 }
 
@@ -241,47 +282,65 @@ function ensureRelAttrs(attrs) {
   else attrs[at] = ['rel', tokens.join(' ')];
 }
 
-function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
+function cleanAttrs(tag, rawAttrs, issues, opts = {}, report = null) {
   const allowed = (ALLOWED_ATTRS['*'] || []).concat(ALLOWED_ATTRS[tag] || []);
   const out = [];
   for (const [name, value] of rawAttrs) {
     const an = name.toLowerCase();
-    if (an.indexOf('on') === 0) { issues.push({ level: 'warning', message: 'dropped event handler ' + an }); continue; }
-    if (!allowed.includes(an) && !DATA_ATTR.test(an)) continue;
+    const at = tag + '@' + an;
+    if (an.indexOf('on') === 0) {
+      note(report, 'attributes', at, 'event handler not allowed');
+      issues.push({ level: 'warning', message: 'dropped event handler ' + an });
+      continue;
+    }
+    if (!allowed.includes(an) && !DATA_ATTR.test(an)) {
+      note(report, 'attributes', at, 'attribute not allowed');
+      continue;
+    }
     if (an === 'data-ad-show-if' && !safeShowIf(value)) {
+      note(report, 'values', at, 'invalid conditional expression');
       issues.push({ level: 'warning', message: 'dropped invalid ' + an });
       continue;
     }
     if (an === 'contenteditable' && String(value).toLowerCase() !== 'false') {
+      note(report, 'values', at, 'invalid contenteditable value');
       issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
       continue;
     }
     if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(value).trim())) {
+      note(report, 'values', at, 'invalid aria-hidden value');
       issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
       continue;
     }
     if (an === 'style') {
-      const st = cleanStyle(value);
+      if (!String(value).trim()) {
+        note(report, 'attributes', at, 'empty style');
+        continue;
+      }
+      const st = cleanStyle(value, STYLE_SET, report, tag);
       if (st) out.push(['style', st]);
       continue;
     }
     if (URL_ATTRS.has(an) && !isSafeUrl(value, { allowData: true, allowSvg: an === 'src' && tag === 'img' })) {
+      note(report, 'urls', at, 'unsafe URL');
       issues.push({ level: 'warning', message: 'dropped unsafe ' + an });
       continue;
     }
     if (an === 'href' && tag === 'a' && opts.markup) {
       const type = typeOfHref(value);
       if (type && !linkTypesFor(opts.markup).includes(type)) {
+        note(report, 'urls', at, 'link type not allowed in ' + opts.markup + ' profile');
         issues.push({ level: 'warning', message: 'dropped ' + type + ' link outside the ' + opts.markup + ' profile' });
         continue;
       }
     }
     if (an === 'srcset' && !isSafeSrcset(value)) {
+      note(report, 'urls', at, 'unsafe srcset');
       issues.push({ level: 'warning', message: 'dropped unsafe srcset' });
       continue;
     }
     if (an === 'class') {
-      const cls = cleanClass(value);
+      const cls = cleanClass(value, report, tag);
       if (cls) out.push(['class', cls]);
       continue;
     }
@@ -290,7 +349,10 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
   if (tag === 'a') {
     for (let i = out.length - 1; i >= 0; i--) {
       const value = out[i][1];
-      if (out[i][0] === 'target' && value !== '' && value !== '_blank' && value !== '_self') out.splice(i, 1);
+      if (out[i][0] === 'target' && value !== '' && value !== '_blank' && value !== '_self') {
+        note(report, 'values', 'a@target', 'target not allowed');
+        out.splice(i, 1);
+      }
     }
     if (allowed.includes('rel') && out.some(([name]) => name === 'target')) ensureRelAttrs(out);
   }
@@ -300,27 +362,29 @@ function cleanAttrs(tag, rawAttrs, issues, opts = {}) {
   if (!isForm) return out;
   const kept = [];
   for (const [name, value] of out) {
-    if (name === 'method' && tag === 'form' && !/^(get|post)$/i.test(value)) continue;
-    if (name === 'method' && tag !== 'form') continue;
-    if (name === 'target' && (tag === 'form' || tag === 'button') && !['_self', '_blank', '_parent', '_top'].includes(value)) continue;
-    if (name === 'enctype' && tag === 'form' && !FORM_ENCTYPES.has(value.toLowerCase())) continue;
-    if (name === 'enctype' && tag !== 'form') continue;
-    if (name === 'formmethod' && !/^(get|post)$/i.test(value)) continue;
-    if (name === 'formtarget' && !['_self', '_blank', '_parent', '_top'].includes(value)) continue;
-    if (name === 'formenctype' && !FORM_ENCTYPES.has(value.toLowerCase())) continue;
-    if (name === 'type' && tag === 'input' && !INPUT_TYPES.has(value.toLowerCase())) continue;
+    const at = tag + '@' + name;
+    const drop = (reason) => note(report, 'values', at, reason);
+    if (name === 'method' && tag === 'form' && !/^(get|post)$/i.test(value)) { drop('invalid form value'); continue; }
+    if (name === 'method' && tag !== 'form') { drop('invalid form value'); continue; }
+    if (name === 'target' && (tag === 'form' || tag === 'button') && !['_self', '_blank', '_parent', '_top'].includes(value)) { drop('target not allowed'); continue; }
+    if (name === 'enctype' && tag === 'form' && !FORM_ENCTYPES.has(value.toLowerCase())) { drop('invalid form value'); continue; }
+    if (name === 'enctype' && tag !== 'form') { drop('invalid form value'); continue; }
+    if (name === 'formmethod' && !/^(get|post)$/i.test(value)) { drop('invalid form value'); continue; }
+    if (name === 'formtarget' && !['_self', '_blank', '_parent', '_top'].includes(value)) { drop('target not allowed'); continue; }
+    if (name === 'formenctype' && !FORM_ENCTYPES.has(value.toLowerCase())) { drop('invalid form value'); continue; }
+    if (name === 'type' && tag === 'input' && !INPUT_TYPES.has(value.toLowerCase())) { drop('invalid form value'); continue; }
     if (name === 'type' && tag === 'input') { kept.push([name, value.toLowerCase()]); continue; }
-    if (name === 'type' && tag === 'button' && !/^(submit|reset|button)$/i.test(value)) continue;
-    if (name === 'name' && (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button') && !FORM_NAME.test(value)) continue;
-    if (name === 'for' && tag === 'label' && !FORM_NAME.test(value)) continue;
-    if (name === 'list' && tag === 'input' && !FORM_NAME.test(value)) continue;
+    if (name === 'type' && tag === 'button' && !/^(submit|reset|button)$/i.test(value)) { drop('invalid form value'); continue; }
+    if (name === 'name' && (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'button') && !FORM_NAME.test(value)) { drop('invalid form value'); continue; }
+    if (name === 'for' && tag === 'label' && !FORM_NAME.test(value)) { drop('invalid form value'); continue; }
+    if (name === 'list' && tag === 'input' && !FORM_NAME.test(value)) { drop('invalid form value'); continue; }
     if (['rows', 'cols', 'size', 'minlength', 'maxlength'].includes(name)) {
       const n = Number(value);
-      if (!Number.isFinite(n) || n < 0 || n > 10000) continue;
+      if (!Number.isFinite(n) || n < 0 || n > 10000) { drop('invalid form value'); continue; }
       kept.push([name, String(Math.floor(n))]); continue;
     }
-    if (['min', 'max', 'step'].includes(name) && (value.length > 40 || /[\u0000-\u001F\u007F<>]/.test(value))) continue;
-    if (name === 'pattern' && (value.length > 200 || /[\u0000-\u001F\u007F]/.test(value))) continue;
+    if (['min', 'max', 'step'].includes(name) && (value.length > 40 || /[\u0000-\u001F\u007F<>]/.test(value))) { drop('invalid form value'); continue; }
+    if (name === 'pattern' && (value.length > 200 || /[\u0000-\u001F\u007F]/.test(value))) { drop('invalid form value'); continue; }
     kept.push([name, value]);
   }
   if (tag === 'form' && kept.some(([n, v]) => n === 'target' && v === '_blank') && allowed.includes('rel')) {
@@ -382,7 +446,7 @@ function youtubeEmbed(rawAttrs) {
  * `issues` collects what was dropped (untrusted input diagnostics).
  * `allowYouTube` keeps only the bare YouTube embed the browser editor accepts; false by default.
  */
-export function sanitize(html, opts = {}) {
+function sanitizeInternal(html, opts, report) {
   const input = String(html == null ? '' : html).slice(0, MAX_LENGTH);
   const issues = opts.issues || [];
   const allow = new Set(ALLOWED_TAGS);
@@ -431,6 +495,7 @@ export function sanitize(html, opts = {}) {
     // Nested forms are invalid; keep the outer form and fold the inner one's controls into it.
     if (tag.name === 'form' && stack.includes('form')) {
       skippedForms += 1;
+      note(report, 'tags', 'form', 'nested form removed');
       issues.push({ level: 'warning', message: 'dropped nested <form>' });
       continue;
     }
@@ -447,6 +512,9 @@ export function sanitize(html, opts = {}) {
     }
 
     if (dropWithContent.has(tag.name)) {
+      note(report, 'tags', tag.name, tag.name === 'iframe'
+        ? (opts.allowYouTube === true ? 'unsafe iframe removed' : 'iframe not allowed')
+        : 'element removed with content');
       // Skip the whole element, including nesting of the same name, so its body cannot leak out.
       const re = new RegExp('<\\s*/?\\s*' + tag.name + '\\b', 'gi');
       re.lastIndex = i;
@@ -463,17 +531,19 @@ export function sanitize(html, opts = {}) {
 
     if (!allow.has(tag.name)) {
       // Unknown wrapper: keep its text, drop the tag itself.
+      note(report, 'unwrapped', tag.name, 'unknown element unwrapped');
       issues.push({ level: 'warning', message: 'dropped <' + tag.name + '>' });
       continue;
     }
 
     if (stack.length >= MAX_DEPTH) {
+      note(report, 'tags', tag.name, 'nesting limit');
       issues.push({ level: 'error', message: 'nesting deeper than ' + MAX_DEPTH + ' was dropped' });
       i = input.length;
       break;
     }
 
-    const attrs = cleanAttrs(tag.name, tag.attrs, issues, opts);
+    const attrs = cleanAttrs(tag.name, tag.attrs, issues, opts, report);
     out += '<' + tag.name + attrs.map(([n, v]) => ' ' + n + '="' + escapeAttr(v) + '"').join('') + '>';
     // A void element never opens a level, whether or not the source wrote a trailing slash.
     if (!VOID.has(tag.name) && !tag.selfClosing) stack.push(tag.name);
@@ -481,6 +551,22 @@ export function sanitize(html, opts = {}) {
 
   while (stack.length) out += '</' + stack.pop() + '>';
   return out;
+}
+
+/**
+ * Sanitises an HTML string with no DOM. Returns the cleaned markup.
+ * `issues` collects what was dropped (untrusted input diagnostics).
+ * `allowYouTube` keeps only the bare YouTube embed the browser editor accepts; false by default.
+ */
+export function sanitize(html, opts = {}) {
+  return sanitizeInternal(html, opts, null);
+}
+
+/** Same as sanitize(), plus structured counts and reasons for every dropped item. */
+export function sanitizeReport(html, opts = {}) {
+  const report = newReport();
+  const clean = sanitizeInternal(html, opts, report);
+  return { html: clean, report };
 }
 
 /** Plain text of sanitised markup, for search indexes and previews. */

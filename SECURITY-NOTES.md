@@ -188,3 +188,50 @@ checks.
   the deployment checklist (demo flags, authentication, CSRF, server sanitising, CSP and Trusted
   Types, headers, uploads, network fetches and updates). The saving guide and migration notes list
   what the sanitiser removes, with before-and-after examples.
+
+## Deployment and verification batch — added
+
+- **Sanitiser loss reports and policy stamp.** `AuroraDocs.sanitizeReport()`,
+  `server/render.mjs` `sanitizeReport()` and PHP `aurora_sanitize_html_report()` return the cleaned
+  HTML with matching counts and reasons for dropped tags, unwrapped elements, attributes, styles,
+  URLs and values. `sanitizer/rules.json` carries a `version` and SHA-256 `policyHash`, generated
+  into the browser and PHP policies; Node exports `POLICY_VERSION` and `POLICY_HASH`. Editor option
+  `warnSanitizeLoss` emits `sanitizeloss` and shows an opt-in notice when content is removed, and
+  `editor.sanitizeReport()` returns the report for that editor. Reference save sidecars store
+  `policyVersion` and `policyHash`; `scripts/sanitize-migrate.mjs --check|--write` lists or
+  re-sanitises saved documents and sidecars. `test/sanitize-report.mjs` and
+  `test/sanitize-migrate.mjs` cover the paths.
+- **Production-shaped backend example.** `examples/production-backend/` contains Node and PHP
+  servers for saves, revisions, form submissions and uploads with fixture session accounts,
+  per-document ownership and role checks, CSRF tokens, Origin and `Sec-Fetch-Site` checks,
+  per-IP rate limits, private storage, upload type and magic-byte checks, safe SVG response
+  headers and the shared security headers. `test/production-backend.mjs` checks both servers, and
+  the deployment checklist points to the folder as a starting shape, not a finished product.
+- **Deployment preflight and endpoint contract runner.** `scripts/security-preflight.mjs` checks
+  a live site's HTTPS status, headers, CSP, cookie flags, dangerous methods, demo gates, dot-file
+  and traversal blocking, upload response types and endpoint body caps. `scripts/endpoint-contract.mjs`
+  runs save, revisions and forms contract checks against a host's own routes, including version
+  conflicts, checksums, sidecar fields, markup profiles, CSRF, Origin, body caps and duplicate
+  handling. `test/security-preflight.mjs` and `test/endpoint-contract.mjs` cover both tools against
+  compliant and deliberately failing servers.
+- **Safe server-side fetch.** `server/safe-fetch.mjs` and `server/safe-fetch.php` require a host
+  allowlist, allow only `http` and `https` without URL credentials, reject private, loopback,
+  link-local, metadata and reserved IPv4/IPv6 ranges after DNS lookup, pin the resolved address,
+  revalidate each redirect, cap redirects, bytes and time, check MIME types, and strip cookies and
+  credential headers. The PHP helper needs curl. `test/safe-fetch.mjs` covers both helpers and
+  their address rules.
+- **CMS metadata helpers.** `scripts/cms-meta.mjs` and `examples/cms/cms-meta.php` validate and
+  normalise `cms.*` metadata fields and provide safe HTML, attribute, URL and JSON-LD encoders plus
+  a metadata head renderer. They close the gap where the body sanitiser does not clean metadata.
+  `test/cms-meta.mjs` checks Node/PHP parity and hostile inputs.
+- **CSP drift and full Trusted Types coverage.** `test/plugin-csp-drift.mjs` loads every manifest
+  plugin and module demo under the policy from its own `csp` metadata and fails on an undeclared
+  host, scheme or CSP violation. `test/trusted-types-full.mjs` runs the edit, save, preview, print,
+  plugin and restore paths under `require-trusted-types-for 'script'` and `trusted-types auroradocs`.
+  The `auroradocs` policy allows `createHTML` and `createScriptURL` for lazy plugin chunks; the
+  affected plugins use `AuroraDocs.html()` or `AuroraDocs.setHTML()`.
+- **Scheduled deep fuzzing.** `.github/workflows/fuzz.yml` runs larger HTML, CSS and URL batches on
+  a weekly schedule with a saved corpus in `test/fuzz-corpus/` and failing cases uploaded as an
+  artifact. `test/url-fuzz.mjs` compares the shared, browser, Node and PHP URL decisions on
+  generated addresses. `AURORA_FUZZ_SEED`, `AURORA_FUZZ_SAVED_DIR` and `AURORA_FUZZ_FAILURE_DIR`
+  control the seed and replay or archive paths.

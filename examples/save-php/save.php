@@ -97,8 +97,18 @@ if (strlen($clean) > AURORA_MAX_BYTES) {
     aurora_fail(413, 'Content too large after sanitising');
 }
 
+$policy = aurora_sanitize_policy_info();
+$meta = [
+    'version' => 1,
+    'markup' => 'html',
+    'saved' => gmdate('c'),
+    'checksum' => 'sha256:' . hash('sha256', $clean),
+    'checksumAlgorithm' => 'sha256',
+    'policyVersion' => $policy['version'],
+    'policyHash' => $policy['hash'],
+];
 try {
-    aurora_store_document($id, $clean, $storageDir);
+    aurora_store_document($id, $clean, $storageDir, $meta);
 } catch (Throwable $error) {
     // Log for the developer; say nothing specific to the client.
     error_log('aurora save-php: ' . $error->getMessage());

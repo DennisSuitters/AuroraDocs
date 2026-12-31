@@ -344,4 +344,6 @@ return array(
         "loading",
         "referrerpolicy",
     ),
+    "version" => 1,
+    "policyHash" => "sha256:321d26b18bc0b573ce925ec91e413feb89f0772bc15974314627b67348a303f2",
 );

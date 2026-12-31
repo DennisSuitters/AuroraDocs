@@ -351,7 +351,9 @@
       "frameborder",
       "loading",
       "referrerpolicy"
-    ]
+    ],
+    "version": 1,
+    "policyHash": "sha256:321d26b18bc0b573ce925ec91e413feb89f0772bc15974314627b67348a303f2"
   };
   /* <<< generated <<< */
 
@@ -384,6 +386,23 @@
   Object.keys(RULES.styleValues).forEach(function (prop) {
     STYLE_VALUES[prop] = new RegExp(RULES.styleValues[prop], 'i');
   });
+
+  function newReport() {
+    return {
+      policyVersion: RULES.version,
+      policyHash: RULES.policyHash,
+      changed: false,
+      counts: { tags: 0, unwrapped: 0, attributes: 0, styles: 0, urls: 0, values: 0 },
+      reasons: []
+    };
+  }
+
+  function note(report, kind, target, reason) {
+    if (!report) return;
+    report.counts[kind] += 1;
+    report.reasons.push({ kind: kind, target: String(target), reason: reason });
+    report.changed = true;
+  }
 
   function mergeAllowed(custom) {
     if (!custom) return DEFAULT_ALLOWED;
@@ -468,19 +487,32 @@
     return true;
   }
 
-  function filterStyle(css, allowedProps) {
+  function filterStyle(css, allowedProps, report, tag) {
     var kept = [];
     String(css || '').split(';').forEach(function (decl) {
+      if (!decl.trim()) return;
       var idx = decl.indexOf(':');
-      if (idx < 0) return;
+      if (idx < 0) {
+        note(report, 'styles', tag + '@' + (decl.trim().slice(0, 40) || 'style'), 'malformed style declaration');
+        return;
+      }
       var prop = decl.slice(0, idx).trim().toLowerCase();
       var val = decl.slice(idx + 1).trim();
-      if (allowedProps.indexOf(prop) < 0) return;
-      if (!val || /[\u0000-\u001F\u007F<>]/.test(val)) return;
+      if (allowedProps.indexOf(prop) < 0) {
+        note(report, 'styles', tag + '@' + (prop || 'style'), 'style property not allowed');
+        return;
+      }
+      if (!val || /[\u0000-\u001F\u007F<>]/.test(val)) {
+        note(report, 'styles', tag + '@' + prop, 'unsafe style value');
+        return;
+      }
       val = val.replace(/\s+/g, ' ');
       // Each property has its own allowlist pattern in rules.json; custom properties use default.
       var pattern = STYLE_VALUES[prop] || STYLE_VALUES.default;
-      if (!pattern || !pattern.test(val)) return;
+      if (!pattern || !pattern.test(val)) {
+        note(report, 'styles', tag + '@' + prop, 'unsafe style value');
+        return;
+      }
       kept.push(prop + ': ' + val);
     });
     return kept.join('; ');
@@ -491,11 +523,14 @@
   var YT_EMBED = new RegExp(RULES.youtubeEmbed);
   var YT_ATTRS = RULES.youtubeAttrs;
 
-  function cleanYouTubeIframe(el) {
+  function cleanYouTubeIframe(el, report) {
     var src = (el.getAttribute('src') || '').trim();
     if (!YT_EMBED.test(src)) return false;
     Array.prototype.slice.call(el.attributes).forEach(function (attr) {
-      if (YT_ATTRS.indexOf(attr.name.toLowerCase()) < 0) el.removeAttribute(attr.name);
+      if (YT_ATTRS.indexOf(attr.name.toLowerCase()) < 0) {
+        note(report, 'attributes', 'iframe@' + attr.name.toLowerCase(), 'attribute not allowed');
+        el.removeAttribute(attr.name);
+      }
     });
     el.setAttribute('src', src);
     el.setAttribute('loading', 'lazy');
@@ -508,8 +543,12 @@
     return true;
   }
 
-  function cleanNode(node, cfg, allowTags, depth) {
-    if (depth > 200) { node.parentNode && node.parentNode.removeChild(node); return; }
+  function cleanNode(node, cfg, allowTags, depth, report) {
+    if (depth > 200) {
+      if (node.nodeType === 1) note(report, 'tags', node.nodeName.toLowerCase(), 'nesting limit');
+      node.parentNode && node.parentNode.removeChild(node);
+      return;
+    }
     var child = node.firstChild;
     while (child) {
       var next = child.nextSibling;
@@ -520,17 +559,25 @@
         if (name === 'iframe') {
           // Only a YouTube embed is kept, with its attributes fixed. Any other iframe is removed,
           // and a host that removes iframe from the allowlist removes embeds with them.
-          if (cfg.noIframes || !cleanYouTubeIframe(child)) node.removeChild(child);
+          if (cfg.noIframes) {
+            note(report, 'tags', 'iframe', 'iframe not allowed');
+            node.removeChild(child);
+          } else if (!cleanYouTubeIframe(child, report)) {
+            note(report, 'tags', 'iframe', 'unsafe iframe removed');
+            node.removeChild(child);
+          }
         } else if (DROP_WITH_CONTENT.test(name)) {
+          note(report, 'tags', name, 'element removed with content');
           node.removeChild(child);
         } else if (allowTags.indexOf(name) < 0) {
           // unknown wrapper: keep its text, drop the tag
-          cleanNode(child, cfg, allowTags, depth + 1);
+          note(report, 'unwrapped', name, 'unknown element unwrapped');
+          cleanNode(child, cfg, allowTags, depth + 1, report);
           while (child.firstChild) node.insertBefore(child.firstChild, child);
           node.removeChild(child);
         } else {
-          cleanAttributes(child, name, cfg);
-          cleanNode(child, cfg, allowTags, depth + 1);
+          cleanAttributes(child, name, cfg, report);
+          cleanNode(child, cfg, allowTags, depth + 1, report);
         }
       } else if (child.nodeType !== 3) {
         node.removeChild(child);
@@ -539,55 +586,77 @@
     }
   }
 
-  function cleanAttributes(el, name, cfg) {
+  function cleanAttributes(el, name, cfg, report) {
     var allowed = (cfg.attrs['*'] || []).concat(cfg.attrs[name] || []);
     Array.prototype.slice.call(el.attributes).forEach(function (attr) {
       var an = attr.name.toLowerCase();
-      if (an.indexOf('on') === 0 || allowed.indexOf(an) < 0 && !DATA_ATTR.test(an)) {
+      if (an.indexOf('on') === 0) {
+        note(report, 'attributes', name + '@' + an, 'event handler not allowed');
+        el.removeAttribute(attr.name);
+        return;
+      }
+      if (allowed.indexOf(an) < 0 && !DATA_ATTR.test(an)) {
+        note(report, 'attributes', name + '@' + an, 'attribute not allowed');
         el.removeAttribute(attr.name);
         return;
       }
       // The conditional selector decides behaviour later, so pin it to a field name and value.
       if (an === 'data-ad-show-if' && !safeShowIf(attr.value)) {
+        note(report, 'values', name + '@' + an, 'invalid conditional expression');
         el.removeAttribute(attr.name);
         return;
       }
       if (an === 'contenteditable' && String(attr.value).toLowerCase() !== 'false') {
+        note(report, 'values', name + '@' + an, 'invalid contenteditable value');
         el.removeAttribute(attr.name);
         return;
       }
       if (an === 'aria-hidden' && !/^(true|false)$/i.test(String(attr.value).trim())) {
+        note(report, 'values', name + '@' + an, 'invalid aria-hidden value');
         el.removeAttribute(attr.name);
         return;
       }
       if (an === 'style') {
-        var st = filterStyle(attr.value, cfg.styles);
+        if (!String(attr.value).trim()) {
+          note(report, 'attributes', name + '@style', 'empty style');
+          el.removeAttribute('style');
+          return;
+        }
+        var st = filterStyle(attr.value, cfg.styles, report, name);
         if (st) el.setAttribute('style', st); else el.removeAttribute('style');
         return;
       }
       if (URL_ATTRS[an] && !safeUrl(attr.value, an === 'src' && name === 'img')) {
+        note(report, 'urls', name + '@' + an, 'unsafe URL');
         el.removeAttribute(attr.name);
         return;
       }
       if (an === 'srcset' && !safeSrcset(attr.value)) {
+        note(report, 'urls', name + '@' + an, 'unsafe srcset');
         el.removeAttribute(attr.name);
         return;
       }
       if (an === 'class') {
+        var droppedClass = 0;
         var cls = attr.value.split(/\s+/).filter(function (c) {
-          return CLASS_PATTERN.test(c) && c.indexOf(CLASS_PREFIX_DENY) !== 0;
+          if (!c) return false;
+          var ok = CLASS_PATTERN.test(c) && c.indexOf(CLASS_PREFIX_DENY) !== 0;
+          if (!ok) droppedClass += 1;
+          return ok;
         });
+        for (var ci = 0; ci < droppedClass; ci++) note(report, 'values', name + '@class', 'unsafe class token');
         if (cls.length) el.setAttribute('class', cls.join(' ')); else el.removeAttribute('class');
       }
     });
     if (name === 'a') {
       var target = el.getAttribute('target');
       if (target && target !== '_blank' && target !== '_self') {
+        note(report, 'values', 'a@target', 'target not allowed');
         el.removeAttribute('target');
       }
       if (el.hasAttribute('target') && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
-    cleanFormAttributes(el, name, allowed);
+    cleanFormAttributes(el, name, allowed, report);
   }
 
   // A link with a target must also carry both noopener and noreferrer. Existing rel tokens stay
@@ -610,58 +679,97 @@
     reset: 1, button: 1 };
   var FORM_ENCTYPES = { 'application/x-www-form-urlencoded': 1, 'multipart/form-data': 1, 'text/plain': 1 };
   var FORM_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.\[\]-]{0,63}$/;
-  function dropInvalid(el, attr, ok) { if (!ok) el.removeAttribute(attr); }
-  function cleanFormAttributes(el, name, allowed) {
+  function dropInvalid(el, attr, ok, report, tag) {
+    if (!ok) {
+      note(report, 'values', tag + '@' + attr, 'invalid form value');
+      el.removeAttribute(attr);
+    }
+  }
+  function cleanFormAttributes(el, name, allowed, report) {
     if (!FORM_TAGS[name]) return;
     if (name === 'form') {
       var method = String(el.getAttribute('method') || '').toLowerCase();
-      if (method && method !== 'get' && method !== 'post') el.removeAttribute('method');
+      if (method && method !== 'get' && method !== 'post') {
+        note(report, 'values', 'form@method', 'invalid form value');
+        el.removeAttribute('method');
+      }
       var target = el.getAttribute('target');
-      if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) el.removeAttribute('target');
+      if (target && ['_self', '_blank', '_parent', '_top'].indexOf(target) < 0) {
+        note(report, 'values', 'form@target', 'target not allowed');
+        el.removeAttribute('target');
+      }
       var enctype = String(el.getAttribute('enctype') || '').toLowerCase();
-      if (enctype && !FORM_ENCTYPES[enctype]) el.removeAttribute('enctype');
+      if (enctype && !FORM_ENCTYPES[enctype]) {
+        note(report, 'values', 'form@enctype', 'invalid form value');
+        el.removeAttribute('enctype');
+      }
       if (el.getAttribute('target') === '_blank' && allowed.indexOf('rel') >= 0) ensureRel(el);
     }
     if (name === 'input') {
       var type = String(el.getAttribute('type') || 'text').toLowerCase();
-      if (!INPUT_TYPES[type]) el.removeAttribute('type');
-      else if (type !== 'text') el.setAttribute('type', type);
+      if (!INPUT_TYPES[type]) {
+        note(report, 'values', 'input@type', 'invalid form value');
+        el.removeAttribute('type');
+      } else if (type !== 'text') el.setAttribute('type', type);
     }
     if (name === 'button') {
       var btype = String(el.getAttribute('type') || 'submit').toLowerCase();
-      if (btype !== 'submit' && btype !== 'reset' && btype !== 'button') el.removeAttribute('type');
+      if (btype !== 'submit' && btype !== 'reset' && btype !== 'button') {
+        note(report, 'values', 'button@type', 'invalid form value');
+        el.removeAttribute('type');
+      }
       var bmethod = String(el.getAttribute('formmethod') || '').toLowerCase();
-      if (bmethod && bmethod !== 'get' && bmethod !== 'post') el.removeAttribute('formmethod');
+      if (bmethod && bmethod !== 'get' && bmethod !== 'post') {
+        note(report, 'values', 'button@formmethod', 'invalid form value');
+        el.removeAttribute('formmethod');
+      }
       var btarget = el.getAttribute('formtarget');
-      if (btarget && ['_self', '_blank', '_parent', '_top'].indexOf(btarget) < 0) el.removeAttribute('formtarget');
+      if (btarget && ['_self', '_blank', '_parent', '_top'].indexOf(btarget) < 0) {
+        note(report, 'values', 'button@formtarget', 'target not allowed');
+        el.removeAttribute('formtarget');
+      }
     }
     if (name === 'input' || name === 'select' || name === 'textarea' || name === 'button') {
       var fieldName = el.getAttribute('name');
-      if (fieldName !== null) dropInvalid(el, 'name', FORM_NAME.test(fieldName));
+      if (fieldName !== null) dropInvalid(el, 'name', FORM_NAME.test(fieldName), report, name);
     }
     ['rows', 'cols', 'size', 'minlength', 'maxlength', 'span'].forEach(function (attr) {
       if (!el.hasAttribute(attr)) return;
       var n = Number(el.getAttribute(attr));
-      if (!isFinite(n) || n < 0 || n > 10000) el.removeAttribute(attr);
-      else el.setAttribute(attr, String(Math.floor(n)));
+      if (!isFinite(n) || n < 0 || n > 10000) {
+        note(report, 'values', name + '@' + attr, 'invalid form value');
+        el.removeAttribute(attr);
+      } else el.setAttribute(attr, String(Math.floor(n)));
     });
     ['min', 'max', 'step'].forEach(function (attr) {
       var v = el.getAttribute(attr);
-      if (v !== null && (v.length > 40 || /[\u0000-\u001F\u007F<>]/.test(v))) el.removeAttribute(attr);
+      if (v !== null && (v.length > 40 || /[\u0000-\u001F\u007F<>]/.test(v))) {
+        note(report, 'values', name + '@' + attr, 'invalid form value');
+        el.removeAttribute(attr);
+      }
     });
     var pattern = el.getAttribute('pattern');
-    if (pattern !== null && (pattern.length > 200 || /[\u0000-\u001F\u007F]/.test(pattern))) el.removeAttribute('pattern');
+    if (pattern !== null && (pattern.length > 200 || /[\u0000-\u001F\u007F]/.test(pattern))) {
+      note(report, 'values', name + '@pattern', 'invalid form value');
+      el.removeAttribute('pattern');
+    }
     var list = el.getAttribute('list');
-    if (list !== null && !FORM_NAME.test(list)) el.removeAttribute('list');
+    if (list !== null && !FORM_NAME.test(list)) {
+      note(report, 'values', name + '@list', 'invalid form value');
+      el.removeAttribute('list');
+    }
     var forId = el.getAttribute('for');
-    if (forId !== null && !FORM_NAME.test(forId)) el.removeAttribute('for');
+    if (forId !== null && !FORM_NAME.test(forId)) {
+      note(report, 'values', name + '@for', 'invalid form value');
+      el.removeAttribute('for');
+    }
   }
 
   /**
    * Sanitises an HTML string. Reuses the instance config through options.sanitize. Pass a DOM
    * document as the third argument to run without a browser (Node with jsdom or linkedom).
    */
-  AuroraDocs.sanitize = function (html, custom, doc) {
+  function runSanitize(html, custom, doc, report) {
     var cfg = mergeAllowed(custom);
     var d = doc || document;
     var tpl = d.createElement('template');
@@ -672,12 +780,24 @@
     else if (AuroraDocs && typeof AuroraDocs.html === 'function') tpl.innerHTML = AuroraDocs.html(markup);
     else tpl.innerHTML = markup;
     var frag = tpl.content;
-    cleanNode(frag, cfg, cfg.tags, 0);
+    cleanNode(frag, cfg, cfg.tags, 0, report);
     // Editing area roots that are not blocks would break layout; keep the rest.
     var wrap = d.createElement('div');
     wrap.appendChild(frag);
     return wrap.innerHTML;
+  }
+
+  AuroraDocs.sanitize = function (html, custom, doc) {
+    return runSanitize(html, custom, doc, null);
   };
 
+  /** Same as sanitize(), plus structured counts and reasons for every dropped item. */
+  AuroraDocs.sanitizeReport = function (html, custom, doc) {
+    var report = newReport();
+    var clean = runSanitize(html, custom, doc, report);
+    return { html: clean, report: report };
+  };
+
+  AuroraDocs.SANITIZE_POLICY = Object.freeze({ version: RULES.version, hash: RULES.policyHash });
   AuroraDocs.DEFAULT_ALLOWED = DEFAULT_ALLOWED;
 })(window.AuroraDocs);

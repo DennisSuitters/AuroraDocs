@@ -1,0 +1,5 @@
+{
+  "kind": "css",
+  "html": "<p style=\"color: red; background-image: image-set('https://evil.example/a.png' 1x)\">x</p>",
+  "custom": null
+}

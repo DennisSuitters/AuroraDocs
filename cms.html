@@ -16,7 +16,7 @@
 <main id="main">
 
 <h1>Build a CMS with AuroraDocs</h1>
-<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li><a href="#the-saved-payload">The saved payload</a></li><li><a href="#a-reference-host">A reference host</a></li><li class="toc-sub"><a href="#save-from-the-editor">Save from the editor</a></li><li><a href="#save-a-todo-list">Save a TODO list</a></li><li><a href="#keep-a-page-under-review">Keep a page under review</a></li><li><a href="#check-links-against-the-index">Check links against the index</a></li><li><a href="#compare-language-versions">Compare language versions</a></li><li><a href="#run-the-site">Run the site</a></li><li><a href="#recipe-index">Recipe index</a></li><li><a href="#checklist">Checklist</a></li></ol></nav>
+<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ol><li><a href="#the-saved-payload">The saved payload</a></li><li><a href="#a-reference-host">A reference host</a></li><li class="toc-sub"><a href="#save-from-the-editor">Save from the editor</a></li><li><a href="#validate-and-print-page-metadata">Validate and print page metadata</a></li><li><a href="#save-a-todo-list">Save a TODO list</a></li><li><a href="#keep-a-page-under-review">Keep a page under review</a></li><li><a href="#check-links-against-the-index">Check links against the index</a></li><li><a href="#compare-language-versions">Compare language versions</a></li><li><a href="#run-the-site">Run the site</a></li><li><a href="#recipe-index">Recipe index</a></li><li><a href="#checklist">Checklist</a></li></ol></nav>
 <p>The CMS plugins keep page data beside the body, never inside it. A host saves two things for each page: the HTML from <code>editor.getHTML()</code> and the CMS data from <code>editor.getData()</code>. This guide shows the payload, a reference host, and the small jobs that make the plugins useful in a real CMS.</p>
 <h2 id="the-saved-payload">The saved payload</h2>
 <p>Save the page as one JSON record:</p>
@@ -76,6 +76,37 @@ document.querySelector('#save').addEventListener('click', async () =&gt; {
   }
 });</code></pre>
 <p>The promise rejects when the host refuses the save, so the button reports the wait instead of claiming success. A new page saves with no <code>etag</code>; an existing page needs the <code>ETag</code> from its GET, or the host answers <code>412</code> and the editor's conflict panel opens.</p>
+<h2 id="validate-and-print-page-metadata">Validate and print page metadata</h2>
+<p>The body sanitiser cleans <code>html</code>, not the <code>cms.*</code> data beside it. Validate those values on the server before storing them, and encode them on output so a title, slug, URL, tag or JSON-LD block cannot inject markup. The rules are shared by <code>scripts/cms-meta.mjs</code> (Node) and <code>examples/cms/cms-meta.php</code> (PHP), and <code>test/cms-meta.mjs</code> checks that both agree.</p>
+<pre tabindex="0"><code class="language-js">import {
+  validateCmsData, validateSlug, encodeHtml, encodeAttr, encodeUrl, encodeJsonLd, renderMetaHead
+} from './scripts/cms-meta.mjs';
+
+const checked = validateCmsData(payload.data, { allowUnknown: false });
+if (!checked.ok) throw new Error('invalid CMS metadata');
+const slug = validateSlug(checked.value['cms.meta'].slug, { allowEmpty: false });
+const title = 'About the team'; // the page title from your template
+const head = renderMetaHead({
+  title: title,
+  excerpt: checked.value['cms.meta'].excerpt,
+  canonical: checked.value['cms.meta'].canonical,
+  socialImage: checked.value['cms.meta'].socialImage,
+  tags: checked.value['cms.meta'].tags,
+  jsonLd: { '@type': 'Article', name: title }
+});</code></pre>
+<pre tabindex="0"><code class="language-php">require __DIR__ . '/examples/cms/cms-meta.php'; // from the project root; use __DIR__ . '/cms-meta.php' inside examples/cms
+$checked = aurora_cms_validate_cms_data($data, ['allowUnknown' =&gt; false]);
+if (!$checked['ok']) { http_response_code(400); exit; }
+$slug = aurora_cms_validate_slug($checked['value']['cms.meta']['slug'], ['allowEmpty' =&gt; false]);
+$title = 'About the team'; // the page title from your template
+$head = aurora_cms_render_meta_head([
+    'title' =&gt; $title,
+    'excerpt' =&gt; $checked['value']['cms.meta']['excerpt'],
+    'canonical' =&gt; $checked['value']['cms.meta']['canonical'],
+    'socialImage' =&gt; $checked['value']['cms.meta']['socialImage'],
+    'tags' =&gt; $checked['value']['cms.meta']['tags']
+]);</code></pre>
+<p>The validators cover slugs, titles and excerpts, URLs, site paths, tags, taxonomy terms, dates, ids, locale tags, workflow statuses and booleans, plus the full <code>cms.*</code> object. They refuse control and invisible bidi characters, overlong values, traversal, unsafe URL schemes, unknown keys and prototype-polluting names. The encoders are <code>encodeHtml</code>, <code>encodeAttr</code>, <code>encodeUrl</code> and <code>encodeJsonLd</code>; <code>renderMetaHead</code> omits invalid values and escapes valid ones for the page head. Use these helpers in your own theme as well as in <code>examples/cms/server.mjs</code>; the body sanitiser is not a substitute for metadata validation and output encoding.</p>
 <h2 id="save-a-todo-list">Save a TODO list</h2>
 <p><code>checklist</code> is the TODO list plugin. A tick is saved as the <code>checked</code> attribute in the page HTML:</p>
 <pre tabindex="0"><code class="language-html">&lt;ul class=&quot;ad-checklist&quot;&gt;
@@ -95,7 +126,7 @@ document.querySelector('#save').addEventListener('click', async () =&gt; {
 <h2 id="run-the-site">Run the site</h2>
 <p>The jobs that build the indexes, write the redirects and publish a page on time are on <a href="cms-operations.html">Run a CMS</a>. Start there once the editor can save a page.</p>
 <h2 id="recipe-index">Recipe index</h2>
-<div class="table-wrap"><table><thead><tr><th scope="col">Job</th><th scope="col">Where</th></tr></thead><tbody><tr><td>Save a page and its <code>cms.*</code> data</td><td><a href="#save-from-the-editor">Save from the editor</a></td></tr><tr><td>Build the page and media indexes</td><td><a href="cms-operations.html#build-the-page-and-media-indexes">Build the indexes</a></td></tr><tr><td>Apply the redirects</td><td><a href="cms-operations.html#apply-the-redirects">Apply the redirects</a></td></tr><tr><td>Publish on a timer</td><td><a href="cms-operations.html#publish-on-schedule">Publish on schedule</a></td></tr><tr><td>Save a TODO list</td><td><a href="#save-a-todo-list">Save a TODO list</a></td></tr><tr><td>Lock a page under review</td><td><a href="#keep-a-page-under-review">Keep a page under review</a></td></tr><tr><td>Report links to drafts</td><td><a href="#check-links-against-the-index">Check links against the index</a></td></tr><tr><td>Compare language versions</td><td><a href="#compare-language-versions">Compare language versions</a></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Job</th><th scope="col">Where</th></tr></thead><tbody><tr><td>Save a page and its <code>cms.*</code> data</td><td><a href="#save-from-the-editor">Save from the editor</a></td></tr><tr><td>Build the page and media indexes</td><td><a href="cms-operations.html#build-the-page-and-media-indexes">Build the indexes</a></td></tr><tr><td>Apply the redirects</td><td><a href="cms-operations.html#apply-the-redirects">Apply the redirects</a></td></tr><tr><td>Publish on a timer</td><td><a href="cms-operations.html#publish-on-schedule">Publish on schedule</a></td></tr><tr><td>Validate and print metadata</td><td><a href="#validate-and-print-page-metadata">Validate and print page metadata</a></td></tr><tr><td>Save a TODO list</td><td><a href="#save-a-todo-list">Save a TODO list</a></td></tr><tr><td>Lock a page under review</td><td><a href="#keep-a-page-under-review">Keep a page under review</a></td></tr><tr><td>Report links to drafts</td><td><a href="#check-links-against-the-index">Check links against the index</a></td></tr><tr><td>Compare language versions</td><td><a href="#compare-language-versions">Compare language versions</a></td></tr></tbody></table></div>
 <h2 id="checklist">Checklist</h2>
 <ul><li>Save <code>html</code> and <code>data</code> together, in one record.</li><li>Serve the same JSON from one origin; the plugins never send credentials across sites.</li><li>Build the indexes after every save, or serve them from the database.</li><li>Write the redirect rules when a slug changes.</li><li>Run the publish worker on a timer.</li><li>Keep <code>in-review</code> read-only.</li></ul>
 <nav class="prev-next" aria-label="Documentation pages"><a rel="prev" href="plugin-reference.html"><span>Previous</span>Plugin reference</a><a rel="next" class="next" href="cms-operations.html"><span>Next</span>Run a CMS</a></nav>

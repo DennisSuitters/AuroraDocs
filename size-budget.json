@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 125.3,
+        "ceiling": 126.4,
         "floor": 1.5,
         "history": [
           {
@@ -347,11 +347,17 @@
             "ceiling": 125.3,
             "measured": 122.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 126.4,
+            "measured": 124,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 102.3,
+        "ceiling": 103.2,
         "floor": 0.2,
         "history": [
           {
@@ -658,11 +664,17 @@
             "ceiling": 102.3,
             "measured": 101.2,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 103.2,
+            "measured": 102.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 426.8,
+        "ceiling": 430.6,
         "floor": 2,
         "history": [
           {
@@ -1161,11 +1173,17 @@
             "ceiling": 426.8,
             "measured": 423.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 430.6,
+            "measured": 427.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 111.6,
+        "ceiling": 112.6,
         "floor": 1,
         "history": [
           {
@@ -1490,6 +1508,12 @@
             "ceiling": 111.6,
             "measured": 109.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 112.6,
+            "measured": 110.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -1497,7 +1521,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 119.4,
+        "ceiling": 120.6,
         "floor": 1,
         "history": [
           {
@@ -1846,11 +1870,17 @@
             "ceiling": 119.4,
             "measured": 117.5,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 120.6,
+            "measured": 118.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 98.3,
+        "ceiling": 99.3,
         "floor": 0.5,
         "history": [
           {
@@ -2133,11 +2163,17 @@
             "ceiling": 98.3,
             "measured": 96.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 99.3,
+            "measured": 97.9,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 406.8,
+        "ceiling": 410.6,
         "floor": 1.5,
         "history": [
           {
@@ -2630,11 +2666,17 @@
             "ceiling": 406.8,
             "measured": 404.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 410.6,
+            "measured": 408.2,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 106.65,
+        "ceiling": 107.75,
         "floor": 0.75,
         "history": [
           {
@@ -2917,6 +2959,12 @@
             "ceiling": 106.65,
             "measured": 105,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 107.75,
+            "measured": 106.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -3427,7 +3475,7 @@
         ]
       },
       "brotli": {
-        "ceiling": 284.6,
+        "ceiling": 285.6,
         "floor": 2,
         "history": [
           {
@@ -3896,11 +3944,17 @@
             "ceiling": 284.6,
             "measured": 281.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 285.6,
+            "measured": 282.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 1213.2,
+        "ceiling": 1216.3,
         "floor": 4,
         "history": [
           {
@@ -4585,6 +4639,12 @@
             "ceiling": 1213.2,
             "measured": 1208.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 1216.3,
+            "measured": 1211.4,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
@@ -5658,7 +5718,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 213.6,
+        "ceiling": 215,
         "floor": 1,
         "history": [
           {
@@ -6085,11 +6145,17 @@
             "ceiling": 213.6,
             "measured": 211.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 215,
+            "measured": 213.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 172.3,
+        "ceiling": 173.6,
         "floor": 1,
         "history": [
           {
@@ -6480,11 +6546,17 @@
             "ceiling": 172.3,
             "measured": 170.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 173.6,
+            "measured": 171.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 793.3,
+        "ceiling": 799.9,
         "floor": 2,
         "history": [
           {
@@ -7127,11 +7199,17 @@
             "ceiling": 793.3,
             "measured": 790.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 799.9,
+            "measured": 797,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 188.7,
+        "ceiling": 190,
         "floor": 1,
         "history": [
           {
@@ -7546,6 +7624,12 @@
             "ceiling": 188.7,
             "measured": 186.8,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 190,
+            "measured": 188.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -7553,7 +7637,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 213.6,
+        "ceiling": 215,
         "floor": 1,
         "history": [
           {
@@ -7974,11 +8058,17 @@
             "ceiling": 213.6,
             "measured": 211.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 215,
+            "measured": 213.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 172.3,
+        "ceiling": 173.5,
         "floor": 1,
         "history": [
           {
@@ -8387,11 +8477,17 @@
             "ceiling": 172.3,
             "measured": 170.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 173.5,
+            "measured": 171.6,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 793.2,
+        "ceiling": 799.9,
         "floor": 2,
         "history": [
           {
@@ -9046,11 +9142,17 @@
             "ceiling": 793.2,
             "measured": 790.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 799.9,
+            "measured": 797,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 188.6,
+        "ceiling": 190,
         "floor": 1,
         "history": [
           {
@@ -9465,6 +9567,12 @@
             "ceiling": 188.6,
             "measured": 186.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 190,
+            "measured": 188.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -9472,7 +9580,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 204.6,
+        "ceiling": 206,
         "floor": 1,
         "history": [
           {
@@ -9899,11 +10007,17 @@
             "ceiling": 204.6,
             "measured": 202.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 206,
+            "measured": 204.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 165.3,
+        "ceiling": 166.6,
         "floor": 1,
         "history": [
           {
@@ -10312,11 +10426,17 @@
             "ceiling": 165.3,
             "measured": 163.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 166.6,
+            "measured": 164.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 756,
+        "ceiling": 762.6,
         "floor": 2,
         "history": [
           {
@@ -10983,11 +11103,17 @@
             "ceiling": 756,
             "measured": 753.1,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 762.6,
+            "measured": 759.7,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 180.9,
+        "ceiling": 182.2,
         "floor": 1,
         "history": [
           {
@@ -11414,6 +11540,12 @@
             "ceiling": 180.9,
             "measured": 179,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 182.2,
+            "measured": 180.3,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -11421,7 +11553,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 607.9,
+        "ceiling": 609,
         "floor": 2,
         "history": [
           {
@@ -12040,11 +12172,17 @@
             "ceiling": 607.9,
             "measured": 605,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 609,
+            "measured": 606.1,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli": {
-        "ceiling": 460.1,
+        "ceiling": 461.2,
         "floor": 2,
         "history": [
           {
@@ -12663,11 +12801,17 @@
             "ceiling": 460.1,
             "measured": 457.2,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 461.2,
+            "measured": 458.3,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "raw": {
-        "ceiling": 2358.2,
+        "ceiling": 2364.2,
         "floor": 4,
         "history": [
           {
@@ -13520,11 +13664,17 @@
             "ceiling": 2358.2,
             "measured": 2353.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 2364.2,
+            "measured": 2359.3,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
       "brotli9": {
-        "ceiling": 508.6,
+        "ceiling": 509.8,
         "floor": 2,
         "history": [
           {
@@ -14119,6 +14269,12 @@
             "ceiling": 508.6,
             "measured": 505.7,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 509.8,
+            "measured": 506.9,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -14127,7 +14283,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 257.2,
+        "ceiling": 258.1,
         "floor": 2,
         "history": [
           {
@@ -14542,6 +14698,12 @@
             "ceiling": 257.2,
             "measured": 254.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 258.1,
+            "measured": 255.2,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
@@ -14931,7 +15093,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 146.3,
+        "ceiling": 147.4,
         "floor": 1.5,
         "history": [
           {
@@ -15280,6 +15442,12 @@
             "ceiling": 146.3,
             "measured": 143.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 147.4,
+            "measured": 145,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
@@ -15632,7 +15800,7 @@
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 145.4,
+        "ceiling": 146.6,
         "floor": 0.1,
         "history": [
           {
@@ -15856,6 +16024,12 @@
             "ceiling": 145.4,
             "measured": 144.4,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 146.6,
+            "measured": 145.6,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -15873,7 +16047,7 @@
         "dist/plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 197.5,
+        "ceiling": 198.5,
         "floor": 2,
         "history": [
           {
@@ -16270,6 +16444,12 @@
             "ceiling": 197.5,
             "measured": 194.6,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 198.5,
+            "measured": 195.6,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       },
@@ -16646,7 +16826,7 @@
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 198.3,
+        "ceiling": 199.3,
         "floor": 0.1,
         "history": [
           {
@@ -16918,6 +17098,12 @@
             "ceiling": 198.3,
             "measured": 197.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 199.3,
+            "measured": 198.3,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -16937,7 +17123,7 @@
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 82.1,
+          "ceiling": 85.1,
           "floor": 0.5,
           "history": [
             {
@@ -17107,13 +17293,19 @@
               "ceiling": 82.1,
               "measured": 80.7,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 85.1,
+              "measured": 83.7,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
       },
       "api.html": {
         "htmlKB": {
-          "ceiling": 157.9,
+          "ceiling": 162,
           "floor": 0.5,
           "history": [
             {
@@ -17523,6 +17715,12 @@
               "ceiling": 157.9,
               "measured": 156.5,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 162,
+              "measured": 160.6,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
@@ -18893,7 +19091,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 28.1,
+          "ceiling": 34.8,
           "floor": 0.2,
           "history": [
             {
@@ -18973,6 +19171,12 @@
               "ceiling": 28.1,
               "measured": 27,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 34.8,
+              "measured": 33.7,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
@@ -19524,7 +19728,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 359.2,
+          "ceiling": 363.1,
           "floor": 0.5,
           "history": [
             {
@@ -20390,13 +20594,19 @@
               "ceiling": 359.2,
               "measured": 357.8,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 363.1,
+              "measured": 361.7,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 26.5,
+          "ceiling": 31.1,
           "floor": 0.5,
           "history": [
             {
@@ -20470,13 +20680,19 @@
               "ceiling": 26.5,
               "measured": 25.1,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 31.1,
+              "measured": 29.7,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 49.9,
+          "ceiling": 52.1,
           "floor": 0.5,
           "history": [
             {
@@ -20622,6 +20838,12 @@
               "ceiling": 49.9,
               "measured": 48.5,
               "reason": "Move minified plugin scripts to dist/plugins"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 52.1,
+              "measured": 50.7,
+              "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
             }
           ]
         }
@@ -21187,7 +21409,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 59,
+        "ceiling": 62.4,
         "floor": 1.5,
         "history": [
           {
@@ -21315,13 +21537,19 @@
             "ceiling": 59,
             "measured": 56.82,
             "reason": "browser-only note for ES module entries in README"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 62.4,
+            "measured": 60,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
     },
     "docs/API.md": {
       "raw": {
-        "ceiling": 104.2,
+        "ceiling": 107.4,
         "floor": 1.5,
         "history": [
           {
@@ -21677,6 +21905,12 @@
             "ceiling": 104.2,
             "measured": 101.8,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 107.4,
+            "measured": 105,
+            "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
           }
         ]
       }
@@ -22171,7 +22405,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 92.2,
+    "maxKB": 93.6,
     "history": [
       {
         "date": "2026-12-08",
@@ -22304,6 +22538,12 @@
         "maxKB": 92.2,
         "measured": 91.2,
         "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+      },
+      {
+        "date": "2026-12-31",
+        "maxKB": 93.6,
+        "measured": 92.6,
+        "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
       }
     ]
   },

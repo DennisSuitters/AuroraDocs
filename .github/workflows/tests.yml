@@ -459,7 +459,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           stale=""
-          for workflow in cross-engine.yml size-latest.yml size-ratchet.yml action-pins.yml; do
+          for workflow in cross-engine.yml size-latest.yml size-ratchet.yml action-pins.yml fuzz.yml; do
             created=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?per_page=1" --jq '.workflow_runs[0].created_at' 2>/dev/null || true)
             if [ -z "$created" ] || [ "$created" = "null" ]; then
               stale="$stale

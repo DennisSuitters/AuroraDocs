@@ -274,7 +274,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
    */
   function stampIdentity(html, meta) {
     if (!meta || !meta.name) return html;
-    var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    var doc = new DOMParser().parseFromString(AuroraDocs.html('<div>' + html + '</div>'), 'text/html');
     var wrap = doc.body.firstElementChild;
     if (!wrap) return html;
     var lang = meta.lang || 'en';
@@ -588,7 +588,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   function emailSafe(html, opts) {
     var o = opts || {};
     var maps = styleMaps(paletteOf(o.dark, o.palette));
-    var doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+    var doc = new DOMParser().parseFromString(AuroraDocs.html('<div>' + html + '</div>'), 'text/html');
     var root = doc.body.firstElementChild;
     if (!root) return '';
     var stack = !!o.stack;
@@ -649,7 +649,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
   function emailText(html) {
     // The input is either a full document or the fragment itself; parsing it directly puts both in
     // the body, where the walk starts.
-    var doc = new DOMParser().parseFromString(String(html), 'text/html');
+    var doc = new DOMParser().parseFromString(AuroraDocs.html(String(html)), 'text/html');
     var out = [];
     var BLOCK = /^(p|h1|h2|h3|h4|h5|h6|li|tr|table|div|blockquote|hr)$/i;
     (function walk(node) {
@@ -695,7 +695,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
 
   /** What a sender needs to know before pasting: leftovers, unsafe links and the size that clips. */
   function emailReport(html) {
-    var doc = new DOMParser().parseFromString(html, 'text/html');
+    var doc = new DOMParser().parseFromString(AuroraDocs.html(String(html)), 'text/html');
     var merges = (String(html).match(/\{\{\s*[A-Za-z0-9_.\-]+\s*\}\}/g) || []).length;
     var images = 0, links = 0, data = 0, local = 0;
     Array.prototype.forEach.call(doc.querySelectorAll('img'), function (img) {
@@ -933,7 +933,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
         var html = typeof htmlOverride === 'string' ? htmlOverride : selectionHtml();
         if (!html) { ed.notify(t('templatesNoSelection'), 'error'); return null; }
         var holder = document.createElement('div');
-        holder.innerHTML = html;
+        AuroraDocs.setHTML(holder, html);
         var label = String(name || '').trim().slice(0, 80)
           || holder.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) || t('templatesUntitled');
         var names = placeholdersOf(html);
@@ -1357,12 +1357,12 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
           if (form.hidden || !currentHTML) return;
           var filled = fill(currentHTML, valuesOf());
           if (cfg.safePreview) {
-            live.srcdoc = '<!doctype html><html><head><meta charset="utf-8">'
+            live.srcdoc = AuroraDocs.html('<!doctype html><html><head><meta charset="utf-8">'
               + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; font-src data: https:;">'
               + '<style>body{margin:12px;font:14px/1.5 system-ui,sans-serif;color:#1d1f23;background:#fff;}img{max-width:100%;height:auto;}</style>'
-              + '</head><body>' + filled + '</body></html>';
+              + '</head><body>' + filled + '</body></html>');
           } else {
-            live.innerHTML = filled;
+            AuroraDocs.setHTML(live, filled);
           }
         }
         form.addEventListener('input', syncLive);
@@ -1663,7 +1663,7 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
       if (typeof ed.addPasteHandler === 'function') {
         ed.addPasteHandler(function (ctx) {
           if (!ctx || !ctx.html) return;
-          var doc = new DOMParser().parseFromString('<div>' + ctx.html + '</div>', 'text/html');
+          var doc = new DOMParser().parseFromString(AuroraDocs.html('<div>' + ctx.html + '</div>'), 'text/html');
           Array.prototype.forEach.call(doc.querySelectorAll('[data-ad-name], [data-ad-subject], [data-ad-preheader], [data-ad-lang]'), function (el) {
             ['data-ad-name', 'data-ad-subject', 'data-ad-preheader', 'data-ad-lang'].forEach(function (name) {
               el.removeAttribute(name);

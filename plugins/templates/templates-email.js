@@ -132,7 +132,7 @@
     function render() {
       area.value = emailDocument(fragment, name, { lang: pageLang(), dark: dark.checked, palette: palette,
         subject: subject.value.trim(), preheader: preheader.value.trim() });
-      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+      if (!previewPane.hidden) frame.srcdoc = AuroraDocs.html(previewDoc(area.value));
       var report = emailReport(area.value);
       var bits = [msg('templatesEmailSize', { kb: (report.bytes / 1024).toFixed(1) })];
       if (report.merges) bits.push(msg('templatesEmailMerge', { n: report.merges }));
@@ -205,10 +205,10 @@
       render();
     });
     loadImages.addEventListener('change', function () {
-      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+      if (!previewPane.hidden) frame.srcdoc = AuroraDocs.html(previewDoc(area.value));
     });
     darkPreview.addEventListener('change', function () {
-      if (!previewPane.hidden) frame.srcdoc = previewDoc(area.value);
+      if (!previewPane.hidden) frame.srcdoc = AuroraDocs.html(previewDoc(area.value));
     });
 
     var close = make('button', { type: 'button', class: 'aurora-secondary', text: t('close') });
@@ -275,7 +275,7 @@
       previewPane.hidden = !previewPane.hidden;
       preview.setAttribute('aria-pressed', previewPane.hidden ? 'false' : 'true');
       if (previewPane.hidden) return;
-      frame.srcdoc = previewDoc(area.value);
+      frame.srcdoc = AuroraDocs.html(previewDoc(area.value));
     });
     phone.addEventListener('click', function () {
       frame.style.width = '320px';

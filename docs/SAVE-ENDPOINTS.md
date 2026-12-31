@@ -16,9 +16,13 @@ AURORA_DEMO_SAVE=1 php -S 127.0.0.1:8080
 AURORA_DEMO_SAVE_NODE=1 node examples/save-endpoint/server.mjs   # 127.0.0.1:8099 by default
 ```
 
-Copy one, replace the write with your database or CMS, and keep the sanitising step. The flags are
-  guards against publishing a demo by accident, not authentication: see
-  [security notes](../SECURITY-NOTES.md) for what a real deployment still needs. Both references
+For a fuller starting shape with session login, per-document ownership checks, CSRF tokens, rate
+limits, private storage and uploads, see [examples/production-backend/](../examples/production-backend/).
+Its Node and PHP servers use fixture accounts and a file store; replace both before production.
+
+Copy one reference endpoint, replace the write with your database or CMS, and keep the sanitising
+step. The flags are guards against publishing a demo by accident, not authentication: see
+[security notes](../SECURITY-NOTES.md) for what a real deployment still needs. Both references
   accept optional `ALLOWED_ORIGIN` and `AURORA_SAVE_CSRF`; when the token is set, send it as
   `X-Aurora-CSRF` (the editor can add that through `save.headers`). A present mismatching `Origin`
   or a cross-site `Sec-Fetch-Site` request is refused. The Node server binds `127.0.0.1` and both
@@ -41,10 +45,11 @@ The editor sends `multipart/form-data`:
 Both reference endpoints accept the header or the field, reject any value other than `html`,
 `plain` or `email`, and write `<id>.markup` beside `<id>.html`. The reference endpoints also write
 `<id>.markup.json` as `{ "version": 1, "markup": "…", "saved": "…", "checksum": "sha256:…",
-"checksumAlgorithm": "sha256" }`; both files are written to a temporary name and renamed into place,
-so a crash cannot leave half a profile beside a complete document. The checksum is over the exact
-bytes of the saved HTML, so a later reader can tell whether the document and its metadata still
-describe the same save.
+"checksumAlgorithm": "sha256", "policyVersion": 1, "policyHash": "sha256:…" }`; both files are written
+to a temporary name and renamed into place, so a crash cannot leave half a profile beside a complete
+document. The checksum is over the exact bytes of the saved HTML, so a later reader can tell whether
+the document and its metadata still describe the same save. `policyVersion` and `policyHash` name
+the sanitiser policy that last cleaned the document, so a host can find saves made under older rules.
 
 Both references read a document back with `GET <endpoint>?id=<id>`, returning
 `{ ok, id, html, markup, markupVersion, saved, checksum, checksumValid, migrated }`. A sidecar written
@@ -103,6 +108,78 @@ AuroraDocs.create('#editor', {
 });
 editor.on('saveconflict', function (info) { /* info.status, info.etag, info.html */ });
 ```
+
+## Lost-content reports and migration
+
+The default sanitising calls keep their string return value. To see what a call removes, use a
+report API:
+
+```js
+// Browser: load js/aurora-sanitize.js first.
+const { html, report } = AuroraDocs.sanitizeReport(untrustedHtml);
+```
+
+```js
+// Node: server/render.mjs
+import { sanitizeReport, POLICY_VERSION, POLICY_HASH } from './server/render.mjs';
+const { html, report } = sanitizeReport(untrustedHtml);
+```
+
+```php
+// PHP: sanitizer/sanitize.php
+require __DIR__ . '/sanitizer/sanitize.php';
+$result = aurora_sanitize_html_report($html);          // ['html' => ..., 'report' => ...]
+$info = aurora_sanitize_policy_info();                  // ['version' => 1, 'hash' => 'sha256:...']
+```
+
+The report carries `policyVersion`, `policyHash`, `changed`, `counts` (`tags`, `unwrapped`,
+`attributes`, `styles`, `urls`, `values`) and `reasons` (`{ kind, target, reason }` for each dropped
+item). The browser and Node policies expose the same stamp through `AuroraDocs.SANITIZE_POLICY`,
+`POLICY_VERSION` and `POLICY_HASH`. Set `warnSanitizeLoss: true` on an editor to emit `sanitizeloss`
+and show a notice when load, `setHTML`, `save` or `sanitize()` drops content; the default is off.
+
+After a policy change, check and update old saved files:
+
+```bash
+node scripts/sanitize-migrate.mjs --check /var/lib/pages   # exit 1 when work is needed
+node scripts/sanitize-migrate.mjs --write /var/lib/pages   # re-sanitise HTML and rewrite sidecars
+node scripts/sanitize-migrate.mjs --write --force /var/lib/pages  # also migrate a checksum mismatch
+```
+
+The command follows each document's markup profile (`html`, `plain` or `email`), creates or updates
+its `.markup.json` with the current `policyVersion`, `policyHash` and checksum, and writes
+atomically. `--json` prints the full result including each remove reason; errors exit `2`.
+`test/sanitize-report.mjs` and `test/sanitize-migrate.mjs` cover the report and migration paths.
+
+## Checking a deployment
+
+Run the preflight against a live site before launch and after a configuration change:
+
+```bash
+node scripts/security-preflight.mjs --base https://docs.example.com/ \
+  --save-url /api/save --forms-url /api/forms --revisions-url /api/revisions \
+  --upload-url /uploads/sample.svg
+```
+
+It checks HTTPS, required headers and CSP directives, cookie flags, dangerous methods, demo
+endpoint gates, dot-file and traversal blocking, upload response types and endpoint body caps.
+`--json` prints a report and `--strict` treats warnings as failures. Exit `1` means at least one
+check failed; exit `2` means bad arguments.
+
+Run the contract runner against your own routes to check the save, revisions and forms contract:
+
+```bash
+node scripts/endpoint-contract.mjs --base https://docs.example.com/ \
+  --save-url /api/save --revisions-url /api/revisions --forms-url /api/forms \
+  --csrf "$CSRF_TOKEN" --auth "Cookie: session=..."
+```
+
+It checks create and read, checksums and ETag preconditions, markup profile and metadata version
+validation, sidecar policy fields when returned, body caps, Origin and CSRF refusal, revisions
+list/get/save/remove, and form validation, honeypot, idempotency, size cap and rate limit when
+configured. `--save-profile basic` plus `--save-read-url` covers an endpoint with a separate load
+route, and `--json` prints the result. `test/security-preflight.mjs` and
+`test/endpoint-contract.mjs` cover both tools against compliant and deliberately broken servers.
 
 ## Node, in full
 
@@ -255,8 +332,10 @@ overrides. Review saved output after any policy change.
 
 Before launch, also complete the [deployment security checklist](../SECURITY.md#deployment-checklist).
 
-- **Sanitise on the server.** The shipped corpus (`test/sanitize-corpus.mjs`) and fuzz check
-  (`test/sanitize-fuzz.mjs`) exist because regex filters lost to payloads this editor still accepts.
+- **Sanitise on the server.** The shipped corpus (`test/sanitize-corpus.mjs`), fuzz check
+  (`test/sanitize-fuzz.mjs`) and URL fuzz check (`test/url-fuzz.mjs`) exist because regex filters
+  lost to payloads this editor still accepts. Use `sanitizeReport()` or
+  `aurora_sanitize_html_report()` to see what a save removed.
 - **Limit the body before parsing.** The references refuse more than 2 MB with `413`.
 - **Allow-list the id.** It becomes a filename: keep it to `A-Za-z0-9_-` and a length cap.
 - **Write outside the web root**, or serve stored files through a route that sets
@@ -266,6 +345,37 @@ Before launch, also complete the [deployment security checklist](../SECURITY.md#
 - **Serve with the CSP from the README**, and prefer `AuroraDocs.render()` for display, which
   sanitises again and builds no editor.
 - **Do not trust `content-type` alone**; parse failures are `400`, not a stored empty document.
+
+## Safe server-side fetch
+
+The shared URL policy blocks dangerous schemes; it is not a guard against server-side request
+forgery. Use `fetchSafe()` in `server/safe-fetch.mjs` or `aurora_safe_fetch()` in
+`server/safe-fetch.php` when a server fetches a user-supplied address:
+
+```js
+import { fetchSafe } from './server/safe-fetch.mjs';
+const result = await fetchSafe(userUrl, {
+  allowedHosts: ['example.com', '*.trusted.example'],
+  allowedMimeTypes: ['text/html', 'application/json'],
+  maxBytes: 1024 * 1024
+});
+```
+
+```php
+require __DIR__ . '/server/safe-fetch.php';
+$result = aurora_safe_fetch($url, [
+    'allowedHosts' => ['example.com', '*.trusted.example'],
+    'allowedMimeTypes' => ['text/html', 'application/json'],
+    'maxBytes' => 1024 * 1024
+]);
+```
+
+Both helpers require `allowedHosts`, allow only `http` and `https` URLs without credentials,
+resolve the host and reject private, loopback, link-local, metadata and reserved IPv4/IPv6 ranges,
+pin the resolved address, revalidate every redirect, cap redirects, bytes and time, enforce MIME
+types, and strip cookies and credential headers. The PHP helper requires the curl extension. Pass
+`method: 'HEAD'` for a header-only check; `lookup`/`resolver` and `addressCheck` are test and
+controlled-deployment seams. `test/safe-fetch.mjs` covers the Node and PHP helpers.
 
 ## Receiving form submissions
 

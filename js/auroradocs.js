@@ -330,6 +330,7 @@
     initialContent: null,      // overrides the container's HTML
     markup: 'html',             // 'html' (rich HTML), 'plain' (text only: formatting commands are off and the output is one <p> per line) or 'email' (newsletter HTML: inline styles only, no picture, video, audio or iframe; a removed player becomes a link to its URL, or its poster image linked there). Change at run time with setMarkup().
     sanitize: {},              // overrides for the sanitiser whitelist (see aurora-sanitize.js)
+    warnSanitizeLoss: false,   // opt-in: report content the sanitiser drops on load, save and sanitize()
     codeView: { codeMirror: false, codeMirrorSrc: null, codeMirrorCss: null, mode: 'htmlmixed' },
     // submitBy: 'ajax' posts to url with fetch; 'button' fills field and submits the enclosing form instead.
     save: { url: null, method: 'POST', field: 'content', markupField: null, data: null, dataField: 'data', submitBy: 'ajax', onSave: null, headers: null, etag: null, onConflict: null, ifNoneMatch: null, conflict: null, conflictUrl: null, crossTab: false, signal: null },
@@ -2231,21 +2232,21 @@
     return root.textContent.replace(/[\s\u200B-\u200D\uFEFF]+/g, '').length > 0;
   }
 
-  AuroraDocs.prototype._setEditableHTML = function (html) {
-    var clean = this._markupOut(html || '');
+  AuroraDocs.prototype._setEditableHTML = function (html, source) {
+    var clean = this._markupOut(html || '', source || 'load');
     AuroraDocs.setHTML(this.editable, clean);
     this._normaliseRoot();
     if (typeof this._refreshColumnHandles === 'function') this._refreshColumnHandles();
   };
 
   /** Returns sanitised HTML. Pass pretty=true to indent it for code view. */
-  AuroraDocs.prototype.getHTML = function (pretty) {
+  AuroraDocs.prototype.getHTML = function (pretty, source) {
     var html;
-    if (this.mode === 'code') html = this._markupOut(this._sourceGet());
+    if (this.mode === 'code') html = this._markupOut(this._sourceGet(), source);
     else {
       // Column-resize handles are editor chrome: strip them from a copy before saving.
       // The caret anchor that live inline conversion leaves after a converted element is editor chrome too.
-      html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''));
+      html = this._markupOut(this._contentHTML().replace(/\u200B/g, ''), source);
     }
     // Empty wrappers such as <p><br></p> are not content: save them as an empty string.
     // Images and other embedded content are kept even when they carry no text.
@@ -2257,8 +2258,8 @@
   AuroraDocs.prototype.setHTML = function (html, opts) {
     if (!(opts && opts.quiet)) this._warnContentLoss(html, 'setHTML');
     this._pushHistory();
-    if (this.mode === 'code') this._sourceSet(this._markupOut(html));
-    else this._setEditableHTML(html);
+    if (this.mode === 'code') this._sourceSet(this._markupOut(html, 'setHTML'));
+    else this._setEditableHTML(html, 'setHTML');
     // Keep the picture count in step with replaced content, so the next edit still sweeps frames.
     this._imgCount = this.editable.querySelectorAll('img').length;
     this.afterEdit();
@@ -2270,8 +2271,8 @@
    * The serialisation pipeline: sanitise, then write the document in the editor's markup profile.
    * 'plain' reduces it to text in <p> elements, 'email' to markup a newsletter client can render.
    */
-  AuroraDocs.prototype._markupOut = function (html) {
-    var clean = this.sanitize(html);
+  AuroraDocs.prototype._markupOut = function (html, source) {
+    var clean = this.sanitize(html, source);
     if (this.markup === 'plain') return plainMarkup(clean);
     if (this.markup === 'email') return emailMarkup(clean);
     return clean;
@@ -2302,7 +2303,21 @@
     return this;
   };
 
-  AuroraDocs.prototype.sanitize = function (html) { return AuroraDocs.sanitize(html, this.options.sanitize); };
+  AuroraDocs.prototype.sanitize = function (html, source) {
+    if (!this.options || !this.options.warnSanitizeLoss || typeof AuroraDocs.sanitizeReport !== 'function') {
+      return AuroraDocs.sanitize(html, this.options && this.options.sanitize);
+    }
+    var result = AuroraDocs.sanitizeReport(html, this.options.sanitize);
+    this._warnSanitizeLoss(result.report, source || 'sanitize');
+    return result.html;
+  };
+
+  AuroraDocs.prototype.sanitizeReport = function (html) {
+    if (typeof AuroraDocs.sanitizeReport !== 'function') {
+      throw new Error('AuroraDocs.sanitizeReport: load js/aurora-sanitize.js first');
+    }
+    return AuroraDocs.sanitizeReport(html, this.options && this.options.sanitize);
+  };
 
   AuroraDocs.prototype.isDirty = function () { return this._dirty; };
 
@@ -2321,7 +2336,7 @@
   /** Save: POSTs to options.save.url if set, else calls options.save.onSave. */
   AuroraDocs.prototype.save = function (options) {
     var self = this;
-    var html = this.getHTML();
+    var html = this.getHTML(false, 'save');
     var cfg = this.options.save || {};
     function complete(response) {
       if (self._setSaveState) self._setSaveState('saved');
@@ -3061,6 +3076,21 @@
     } finally {
       this._plainSweeping = false;
     }
+  };
+
+  AuroraDocs.prototype._warnSanitizeLoss = function (report, source) {
+    if (!report || !report.changed) return null;
+    this.emit('sanitizeloss', { source: source, report: report });
+    var key = source + ':' + JSON.stringify(report.counts);
+    var now = Date.now();
+    this._sanitizeNotice = this._sanitizeNotice || { key: '', at: 0 };
+    if (this._sanitizeNotice.key !== key || now - this._sanitizeNotice.at > 4000) {
+      this._sanitizeNotice = { key: key, at: now };
+      var total = 0;
+      Object.keys(report.counts).forEach(function (k) { total += report.counts[k]; });
+      this.notify('Sanitizer removed ' + total + ' item(s) from ' + source + '.', 'error', 8000);
+    }
+    return report;
   };
 
   AuroraDocs.prototype._warnContentLoss = function (html, source) {
@@ -4141,20 +4171,36 @@
     return String(raw).toLowerCase().replace(/_/g, '-');
   };
 
-  /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
-  AuroraDocs.html = function (value) {
-    var s = value == null ? '' : String(value);
-    if (!AuroraDocs.trustedTypes) return s;
+  function writePolicy() {
     if (htmlPolicy === undefined) {
       var tt = global.trustedTypes;
       try {
-        htmlPolicy = tt ? tt.createPolicy('auroradocs', { createHTML: String }) : null;
+        htmlPolicy = tt ? tt.createPolicy('auroradocs', {
+          createHTML: String,
+          createScriptURL: String
+        }) : null;
       } catch (e) {
         // The name exists already (a host policy, or a second copy of the bundle): reuse it.
         htmlPolicy = (tt && tt.getPolicy && tt.getPolicy('auroradocs')) || null;
       }
     }
-    return htmlPolicy ? htmlPolicy.createHTML(s) : s;
+    return htmlPolicy;
+  }
+
+  /** A TrustedHTML value under Trusted Types, or the same string when the API is absent. */
+  AuroraDocs.html = function (value) {
+    var s = value == null ? '' : String(value);
+    if (!AuroraDocs.trustedTypes) return s;
+    var policy = writePolicy();
+    return policy ? policy.createHTML(s) : s;
+  };
+
+  /** A TrustedScriptURL value under Trusted Types, for lazy plugin chunks. */
+  AuroraDocs.scriptURL = function (value) {
+    var s = value == null ? '' : String(value);
+    if (!AuroraDocs.trustedTypes) return s;
+    var policy = writePolicy();
+    return policy && typeof policy.createScriptURL === 'function' ? policy.createScriptURL(s) : s;
   };
 
   /** The editor's only HTML sink. */

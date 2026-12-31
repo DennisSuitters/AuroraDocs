@@ -111,7 +111,7 @@
         frame.style.border = '1px solid var(--aurora-border)';
         frame.style.borderRadius = 'var(--aurora-radius)';
         frame.style.background = '#fff';
-        frame.srcdoc = documentHTML();
+        frame.srcdoc = AuroraDocs.html(documentHTML());
 
         var close = AuroraDocs.dialog.button('secondary', t('previewClose'));
         close.addEventListener('click', api.close);

@@ -130,6 +130,23 @@ repeated headers, page numbers and automatic pagination; it skips when that engi
 holding port 8771 runs alone, and so do the checks that write `dist/`). Neither writes timing or outcome history: only a full serial run
 does, so the trend CI compares against stays comparable.
 
+**Deep fuzzing.** Pull requests run a fixed batch of sanitiser and URL fuzz cases. The weekly
+`.github/workflows/fuzz.yml` workflow runs a larger batch with a different seed, runs
+`test/sanitize-fuzz.mjs`, `test/sanitizer-parity.mjs` and `test/url-fuzz.mjs`, loads saved cases from
+`test/fuzz-corpus/` through `AURORA_FUZZ_SAVED_DIR`, and uploads failing cases from
+`AURORA_FUZZ_FAILURE_DIR` as the `fuzz-failures` artifact. `AURORA_FUZZ_SEED` picks the seed;
+`AURORA_FUZZ_COUNT`, `AURORA_FUZZ_CSS_COUNT` and `AURORA_FUZZ_URL_COUNT` set the batch sizes.
+`scripts/fuzz-seeds.mjs` can list a corpus or archive cases from JSON. The workflow runs by hand
+with `workflow_dispatch` and never runs on a pull request.
+
+**Security check commands.** The deployment checks live beside the tests: `node scripts/security-preflight.mjs`
+checks a live or local site against the deployment checklist, `node scripts/endpoint-contract.mjs`
+checks a host's save, revisions and forms routes, and `node test/production-backend.mjs`,
+`test/safe-fetch.mjs`, `test/cms-meta.mjs`, `test/sanitize-report.mjs`,
+`test/sanitize-migrate.mjs`, `test/plugin-csp-drift.mjs`, `test/trusted-types-full.mjs` and
+`test/url-fuzz.mjs` cover the matching features. Run one with `node test/<name>.mjs`; the suite
+starts its own server for browser checks.
+
 Every check runs under a `timeout` limit, and the total suite budget cannot see one check creeping
 toward its own: a check at 85% of its limit passes today and becomes an intermittent timeout once
 the machine is busier. `scripts/check-durations.mjs` reads the recorded durations and limits, notes

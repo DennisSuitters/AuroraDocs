@@ -2181,7 +2181,7 @@
     var timer = 0;
     var promise = new Promise(function (resolve, reject) {
       var script = document.createElement('script');
-      script.src = url;
+      script.src = typeof AuroraDocs.scriptURL === 'function' ? AuroraDocs.scriptURL(url) : url;
       var settled = false;
       function settle() {
         settled = true;

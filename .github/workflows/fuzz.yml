@@ -1,0 +1,62 @@
+name: fuzz
+
+# Pull requests run a fixed, fast batch of sanitizer and URL fuzz cases. This weekly run uses a
+# deeper batch and a different seed offset, replays the saved corpus under test/fuzz-corpus, and
+# uploads any failing cases as an artifact so the exact input can be added back to the corpus.
+on:
+  schedule:
+    - cron: '30 4 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  AURORA_FUZZ_COUNT: '1200'
+  AURORA_FUZZ_CSS_COUNT: '600'
+  AURORA_FUZZ_URL_COUNT: '900'
+  AURORA_FUZZ_SEED: '5000'
+  AURORA_FUZZ_SAVED_DIR: test/fuzz-corpus
+  AURORA_FUZZ_FAILURE_DIR: fuzz-failures
+
+jobs:
+  deep-fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Ensure PHP CLI is available
+        run: |
+          if ! php -v >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y php-cli
+          fi
+          php -v | head -1
+      - run: npm ci
+      - name: Run deep sanitizer, parity and URL fuzz batches
+        run: |
+          mkdir -p "$AURORA_FUZZ_FAILURE_DIR"
+          status=0
+          node test/sanitize-fuzz.mjs || status=1
+          node test/sanitizer-parity.mjs || status=1
+          node test/url-fuzz.mjs || status=1
+          exit "$status"
+      - name: Upload failing cases
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: fuzz-failures/
+          if-no-files-found: ignore
+          retention-days: 30

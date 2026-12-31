@@ -272,7 +272,7 @@
           })
             .then(function (html) {
               if (typeof AuroraDocs.diffHTML !== 'function') throw new Error('no diff');
-              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var doc = new DOMParser().parseFromString(AuroraDocs.html(html), 'text/html');
               var other = doc.body ? doc.body.innerHTML : '';
               var d = AuroraDocs.diffHTML(ed.getHTML(), other);
               head.textContent = ed.t('translationsCompareCounts', { added: d.added, removed: d.removed });

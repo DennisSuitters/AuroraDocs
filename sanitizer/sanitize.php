@@ -31,6 +31,40 @@ function aurora_sanitize_rules(): array
     return $rules;
 }
 
+/** The shared policy version and digest from sanitizer/rules.json. */
+function aurora_sanitize_policy_info(): array
+{
+    $rules = aurora_sanitize_rules();
+    return [
+        'version' => (int)($rules['version'] ?? 1),
+        'hash' => (string)($rules['policyHash'] ?? ''),
+    ];
+}
+
+/** Empty report structure, matching AuroraDocs.sanitizeReport() and server/render.mjs. */
+function aurora_sanitize_report_init(): array
+{
+    $info = aurora_sanitize_policy_info();
+    return [
+        'policyVersion' => $info['version'],
+        'policyHash' => $info['hash'],
+        'changed' => false,
+        'counts' => ['tags' => 0, 'unwrapped' => 0, 'attributes' => 0, 'styles' => 0, 'urls' => 0, 'values' => 0],
+        'reasons' => [],
+    ];
+}
+
+/** Adds one dropped item to a report, when a report is being collected. */
+function aurora_sanitize_note(?array &$report, string $kind, string $target, string $reason): void
+{
+    if ($report === null) {
+        return;
+    }
+    $report['counts'][$kind] = ($report['counts'][$kind] ?? 0) + 1;
+    $report['reasons'][] = ['kind' => $kind, 'target' => $target, 'reason' => $reason];
+    $report['changed'] = true;
+}
+
 /** The default policy plus per-call additions and removals (same shape as the JS side). */
 function aurora_sanitize_policy(array $custom = []): array
 {
@@ -79,27 +113,35 @@ function aurora_sanitize_url(string $value, bool $allowSvgData = false): bool
 }
 
 /** Keeps the allowlisted CSS declarations whose value matches that property's safe pattern. */
-function aurora_sanitize_style(string $css, array $allowed): string
+function aurora_sanitize_style(string $css, array $allowed, ?array &$report = null, string $tag = ''): string
 {
     $rules = aurora_sanitize_rules();
     $values = $rules['styleValues'];
     $kept = [];
     foreach (explode(';', $css) as $decl) {
+        if (trim($decl) === '') {
+            continue;
+        }
         $idx = strpos($decl, ':');
         if ($idx === false) {
+            $target = trim(substr($decl, 0, 40));
+            aurora_sanitize_note($report, 'styles', $tag . '@' . ($target !== '' ? $target : 'style'), 'malformed style declaration');
             continue;
         }
         $prop = strtolower(trim(substr($decl, 0, $idx)));
         $val = trim(substr($decl, $idx + 1));
         if (!in_array($prop, $allowed, true)) {
+            aurora_sanitize_note($report, 'styles', $tag . '@' . ($prop !== '' ? $prop : 'style'), 'style property not allowed');
             continue;
         }
         if ($val === '' || preg_match('/[\x00-\x1F\x7F<>]/', $val)) {
+            aurora_sanitize_note($report, 'styles', $tag . '@' . $prop, 'unsafe style value');
             continue;
         }
         $val = preg_replace('/\s+/', ' ', $val) ?? '';
         $pattern = $values[$prop] ?? $values['default'] ?? null;
         if ($pattern === null || !preg_match('~' . $pattern . '~i', $val)) {
+            aurora_sanitize_note($report, 'styles', $tag . '@' . $prop, 'unsafe style value');
             continue;
         }
         $kept[] = $prop . ': ' . $val;
@@ -165,7 +207,7 @@ function aurora_sanitize_show_if(string $value): bool
 }
 
 /** Keeps the attributes of one element that the policy allows, and cleans their values. */
-function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy): void
+function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy, ?array &$report = null): void
 {
     $allowed = array_merge($policy['attrs']['*'] ?? [], $policy['attrs'][$tag] ?? []);
     $rules = aurora_sanitize_rules();
@@ -180,31 +222,48 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             continue;
         }
         $value = $attr->value;
+        $at = $tag . '@' . $name;
         $permitted = in_array($name, $allowed, true)
             || preg_match('~' . $rules['dataAttrPattern'] . '~', $name);
-        if (str_starts_with($name, 'on') || !$permitted) {
+        if (str_starts_with($name, 'on')) {
+            aurora_sanitize_note($report, 'attributes', $at, 'event handler not allowed');
+            $el->removeAttribute($rawName);
+            continue;
+        }
+        if (!$permitted) {
+            aurora_sanitize_note($report, 'attributes', $at, 'attribute not allowed');
             $el->removeAttribute($rawName);
             continue;
         }
         // The conditional selector decides behaviour later, so pin it to the expression grammar.
         if ($name === 'data-ad-show-if' && !aurora_sanitize_show_if($value)) {
+            aurora_sanitize_note($report, 'values', $at, 'invalid conditional expression');
             $el->removeAttribute($rawName);
             continue;
         }
         if ($name === 'contenteditable' && strtolower(trim($value)) !== 'false') {
+            aurora_sanitize_note($report, 'values', $at, 'invalid contenteditable value');
             $el->removeAttribute($rawName);
             continue;
         }
         if ($name === 'aria-hidden' && !in_array(strtolower(trim($value)), ['true', 'false'], true)) {
+            aurora_sanitize_note($report, 'values', $at, 'invalid aria-hidden value');
             $el->removeAttribute($rawName);
             continue;
         }
         if (!aurora_sanitize_form_attribute($el, $tag, $name, $value)) {
+            $reason = in_array($name, ['target', 'formtarget'], true) ? 'target not allowed' : 'invalid form value';
+            aurora_sanitize_note($report, 'values', $at, $reason);
             $el->removeAttribute($rawName);
             continue;
         }
         if ($name === 'style') {
-            $clean = aurora_sanitize_style($value, $policy['styles']);
+            if (trim($value) === '') {
+                aurora_sanitize_note($report, 'attributes', $at, 'empty style');
+                $el->removeAttribute($rawName);
+                continue;
+            }
+            $clean = aurora_sanitize_style($value, $policy['styles'], $report, $tag);
             if ($clean !== '') {
                 $el->setAttribute('style', $clean);
             } else {
@@ -213,20 +272,27 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
             continue;
         }
         if ($name === 'srcset' && !aurora_sanitize_srcset($value)) {
+            aurora_sanitize_note($report, 'urls', $at, 'unsafe srcset');
             $el->removeAttribute($rawName);
             continue;
         }
         if (in_array($name, $rules['urlAttrs'], true)
             && !aurora_sanitize_url($value, $name === 'src' && $tag === 'img')) {
+            aurora_sanitize_note($report, 'urls', $at, 'unsafe URL');
             $el->removeAttribute($rawName);
             continue;
         }
         if ($name === 'class') {
             $classes = [];
-            foreach (preg_split('/\s+/', $value) ?: [] as $c) {
-                if ($c !== '' && preg_match('~' . $rules['classPattern'] . '~', $c)
+            foreach (preg_split('/\s+/', trim($value)) ?: [] as $c) {
+                if ($c === '') {
+                    continue;
+                }
+                if (preg_match('~' . $rules['classPattern'] . '~', $c)
                     && !str_starts_with($c, $rules['classPrefixDeny'])) {
                     $classes[] = $c;
+                } else {
+                    aurora_sanitize_note($report, 'values', $at, 'unsafe class token');
                 }
             }
             if ($classes) {
@@ -239,6 +305,7 @@ function aurora_sanitize_attributes(DOMElement $el, string $tag, array $policy):
     if ($tag === 'a') {
         $target = $el->getAttribute('target');
         if ($target !== '' && $target !== '_blank' && $target !== '_self') {
+            aurora_sanitize_note($report, 'values', 'a@target', 'target not allowed');
             $el->removeAttribute('target');
         }
         if ($el->hasAttribute('target') && in_array('rel', $allowed, true)) {
@@ -346,7 +413,7 @@ function aurora_sanitize_youtube(DOMElement $el): bool
 }
 
 /** Walks a node's children and cleans them, depth-first. */
-function aurora_sanitize_children(DOMNode $node, array $policy, int $depth = 0): void
+function aurora_sanitize_children(DOMNode $node, array $policy, int $depth = 0, ?array &$report = null): void
 {
     $rules = aurora_sanitize_rules();
     $child = $node->firstChild;
@@ -357,24 +424,31 @@ function aurora_sanitize_children(DOMNode $node, array $policy, int $depth = 0):
         } elseif ($child instanceof DOMElement) {
             $tag = strtolower($child->nodeName);
             if ($depth > 200) {
+                aurora_sanitize_note($report, 'tags', $tag, 'nesting limit');
                 $node->removeChild($child);
             } elseif ($tag === 'iframe') {
                 // A host that removes iframe from the allowlist removes embeds with them.
-                if (!empty($policy['noIframes']) || !aurora_sanitize_youtube($child)) {
+                if (!empty($policy['noIframes'])) {
+                    aurora_sanitize_note($report, 'tags', 'iframe', 'iframe not allowed');
+                    $node->removeChild($child);
+                } elseif (!aurora_sanitize_youtube($child)) {
+                    aurora_sanitize_note($report, 'tags', 'iframe', 'unsafe iframe removed');
                     $node->removeChild($child);
                 }
             } elseif (preg_match('~' . $rules['dropWithContent'] . '~i', $tag)) {
+                aurora_sanitize_note($report, 'tags', $tag, 'element removed with content');
                 $node->removeChild($child);
             } elseif (!in_array($tag, $policy['tags'], true)) {
                 // Unknown wrapper: keep its text, drop the tag.
-                aurora_sanitize_children($child, $policy, $depth + 1);
+                aurora_sanitize_note($report, 'unwrapped', $tag, 'unknown element unwrapped');
+                aurora_sanitize_children($child, $policy, $depth + 1, $report);
                 while ($child->firstChild !== null) {
                     $node->insertBefore($child->firstChild, $child);
                 }
                 $node->removeChild($child);
             } else {
-                aurora_sanitize_attributes($child, $tag, $policy);
-                aurora_sanitize_children($child, $policy, $depth + 1);
+                aurora_sanitize_attributes($child, $tag, $policy, $report);
+                aurora_sanitize_children($child, $policy, $depth + 1, $report);
             }
         } elseif (!in_array($child->nodeType, [XML_TEXT_NODE, XML_ELEMENT_NODE], true)) {
             $node->removeChild($child);
@@ -383,8 +457,8 @@ function aurora_sanitize_children(DOMNode $node, array $policy, int $depth = 0):
     }
 }
 
-/** Sanitises an HTML fragment and returns the cleaned HTML. */
-function aurora_sanitize_html(string $html, array $custom = []): string
+/** Runs the DOM walk and returns the cleaned HTML; an optional report collects reasons. */
+function aurora_sanitize_run(string $html, array $custom, ?array &$report): string
 {
     if (trim($html) === '') {
         return '';
@@ -402,8 +476,8 @@ function aurora_sanitize_html(string $html, array $custom = []): string
     if ($body === null) {
         return '';
     }
-    aurora_sanitize_children($body, $policy);
-    aurora_sanitize_flatten_forms($body);
+    aurora_sanitize_children($body, $policy, 0, $report);
+    aurora_sanitize_flatten_forms($body, $report);
     $out = '';
     foreach ($body->childNodes as $child) {
         $out .= $dom->saveHTML($child);
@@ -411,8 +485,23 @@ function aurora_sanitize_html(string $html, array $custom = []): string
     return $out;
 }
 
+/** Sanitises an HTML fragment and returns the cleaned HTML. */
+function aurora_sanitize_html(string $html, array $custom = []): string
+{
+    $report = null;
+    return aurora_sanitize_run($html, $custom, $report);
+}
+
+/** Same as aurora_sanitize_html(), plus structured counts and reasons for dropped items. */
+function aurora_sanitize_html_report(string $html, array $custom = []): array
+{
+    $report = aurora_sanitize_report_init();
+    $clean = aurora_sanitize_run($html, $custom, $report);
+    return ['html' => $clean, 'report' => $report];
+}
+
 /** Keeps one form when invalid nesting produced siblings: move the extra controls into the first. */
-function aurora_sanitize_flatten_forms(DOMNode $root): void
+function aurora_sanitize_flatten_forms(DOMNode $root, ?array &$report = null): void
 {
     $forms = [];
     foreach ($root->ownerDocument->getElementsByTagName('form') as $form) {
@@ -421,6 +510,7 @@ function aurora_sanitize_flatten_forms(DOMNode $root): void
     for ($i = 1; $i < count($forms); $i++) {
         $extra = $forms[$i];
         $first = $forms[0];
+        aurora_sanitize_note($report, 'tags', 'form', 'nested form removed');
         while ($extra->firstChild !== null) {
             $first->appendChild($extra->firstChild);
         }
@@ -440,7 +530,13 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
     $out = [];
     foreach ($payload['cases'] as $case) {
         $custom = isset($case['custom']) && is_array($case['custom']) ? $case['custom'] : [];
-        $out[] = ['html' => aurora_sanitize_html((string)($case['html'] ?? ''), $custom)];
+        $wantReport = !empty($case['report']) || !empty($payload['report']);
+        if ($wantReport) {
+            $result = aurora_sanitize_html_report((string)($case['html'] ?? ''), $custom);
+            $out[] = ['html' => $result['html'], 'report' => $result['report']];
+        } else {
+            $out[] = ['html' => aurora_sanitize_html((string)($case['html'] ?? ''), $custom)];
+        }
     }
     echo json_encode(['results' => $out], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 }

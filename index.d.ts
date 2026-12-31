@@ -195,6 +195,28 @@ export interface AuroraSanitizeOverrides {
   addStyles?: string[];
 }
 
+export interface AuroraSanitizeReason {
+  /** The category of dropped content. */
+  kind: 'tags' | 'unwrapped' | 'attributes' | 'styles' | 'urls' | 'values';
+  /** The element, attribute or CSS property the reason refers to. */
+  target: string;
+  /** Why it was removed. */
+  reason: string;
+}
+
+export interface AuroraSanitizeReport {
+  policyVersion: number;
+  policyHash: string;
+  changed: boolean;
+  counts: { tags: number; unwrapped: number; attributes: number; styles: number; urls: number; values: number };
+  reasons: AuroraSanitizeReason[];
+}
+
+export interface AuroraSanitizeResult {
+  html: string;
+  report: AuroraSanitizeReport;
+}
+
 export interface AuroraCallbacks {
   onReady?: ((editor: AuroraDocs) => void) | null;
   onChange?: ((editor: AuroraDocs) => void) | null;
@@ -714,6 +736,8 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   maxHeight?: string | null;
   initialContent?: string | null;
   sanitize?: AuroraSanitizeOverrides;
+  /** Opt-in: report content dropped by the sanitiser on load, setHTML, save and sanitize(). Default false. */
+  warnSanitizeLoss?: boolean;
   history?: number;
   contextMenu?: boolean;
   warnUnsaved?: boolean;
@@ -885,6 +909,7 @@ export interface AuroraEventMap {
   contentload: { html: string };
   state: { dirty: boolean };
   save: { html: string; response?: any };
+  sanitizeloss: { source: string; report: AuroraSanitizeReport };
   saveconflict: AuroraSaveConflict;
   savereload: { html: string; etag: string | null };
   savecopy: { id: string; html: string; response?: any };
@@ -2160,7 +2185,8 @@ export interface AuroraEditor {
   runCommand(name: string): this;
   insertNode(node: Node): void;
   insertText(text: string): void;
-  sanitize(html: string): string;
+  sanitize(html: string, source?: string): string;
+  sanitizeReport(html: string): AuroraSanitizeResult;
   getData(key?: string): any;
   setData(key: string, value: any): this;
 
@@ -2518,6 +2544,8 @@ export interface AuroraDocsStatic {
   getPlugin(name: string): AuroraPlugin | null;
   loadPlugins(names: string | string[], opts?: { base?: string; manifest?: string; registry?: string; verify?: 'auto' | 'strict' | 'off' | false }): Promise<string[]>;
   sanitize(html: string, overrides?: AuroraSanitizeOverrides): string;
+  /** Same as sanitize(), plus structured counts and reasons for every dropped item. */
+  sanitizeReport(html: string, overrides?: AuroraSanitizeOverrides, document?: Document): AuroraSanitizeResult;
   /**
    * Converts stored HTML to a markup profile without creating an editor: `'plain'` returns text in
    * paragraphs, `'email'` newsletter-safe markup, and anything else the sanitised rich HTML.
@@ -2542,12 +2570,15 @@ export interface AuroraDocsStatic {
   eventCombo(event: KeyboardEvent): string | null;
   isMac: boolean;
   VERSION: string;
+  SANITIZE_POLICY: { version: number; hash: string };
   MARKUP_MODES: AuroraMarkup[];
   LINK_TYPES: AuroraLinkType[];
   DEFAULT_STRINGS: Record<string, string>;
   ICON_NAMES: string[];
   /** A TrustedHTML value under Trusted Types, or the same string without the API. */
   html(value: string): any;
+  /** A TrustedScriptURL value under Trusted Types, for lazy plugin chunks. */
+  scriptURL(value: string): any;
   /** The sink every editor HTML write uses. */
   setHTML(el: Element, value: string): Element;
   /** Set false before creating an editor to skip the 'auroradocs' policy. */

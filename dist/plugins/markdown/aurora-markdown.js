@@ -53,7 +53,7 @@
     if (typeof document === 'undefined' || !window.AuroraDocs || !AuroraDocs.math
         || typeof AuroraDocs.math.render !== 'function') return html;
     var tpl = document.createElement('template');
-    tpl.innerHTML = html;
+    AuroraDocs.setHTML(tpl, html);
     Array.prototype.forEach.call(tpl.content.querySelectorAll('span.math[title]'), function (el) {
       var tex = el.getAttribute('title') || '';
       try { AuroraDocs.setHTML(el, AuroraDocs.math.render(tex)); } catch (e) { /* keep the source text */ }

@@ -161,7 +161,8 @@ These are the methods on an editor instance, grouped by what they act on:
 | `insertHTML(html, options?)` |  | Inserts HTML at the caret. The HTML is sanitised first and written in the current profile; content it would drop emits `markuploss`. |
 | `insertNode(node)` |  | Inserts a DOM node at the caret. |
 | `insertText(text)` |  | Inserts plain text at the caret. |
-| `sanitize(html)` | string | Runs the sanitiser on a string without changing the editor. |
+| `sanitize(html, source?)` | string | Runs the sanitiser on a string without changing the editor. With `warnSanitizeLoss: true` it emits `sanitizeloss` and shows a notice when content is dropped; `source` labels that event (default `'sanitize'`). |
+| `sanitizeReport(html)` | `{ html, report }` | Runs the sanitiser with the editor's `sanitize` overrides and returns the same structured counts and reasons as `AuroraDocs.sanitizeReport()`. |
 | `getData(key)` | any | Reads a value stored with `setData`. |
 | `setData(key, value)` |  | Stores a value on the editor. It is not saved into the HTML. |
 
@@ -450,6 +451,7 @@ Subscribe with `editor.on(name, fn)` and remove with `editor.off(name, fn)`. Lis
 | `contentload` | `{ html }` | `setHTML()` replaces the document content. History undo and redo do not fire it. |
 | `state` | `{ dirty }` | The dirty state changes. |
 | `save` | `{ html, response? }` | A save succeeds. Fired from `save()`, after the POST or the immediate resolve. |
+| `sanitizeloss` | `{ source, report }` | The opt-in `warnSanitizeLoss` option is on and the sanitiser dropped content during load, `setHTML`, `save` or `sanitize()`. `report` has `changed`, `counts`, `reasons`, `policyVersion` and `policyHash`. |
 | `saveconflict` | `{ status, etag, html, response? }` | A save lost its `If-Match` precondition (`412`). |
 | `savereload` | `{ html, etag }` | The conflict panel's Reload action adopted the server document. |
 | `savecopy` | `{ id, html, response? }` | The conflict panel saved the draft under a fresh id. |
@@ -484,6 +486,9 @@ These static helpers live on `AuroraDocs` so plugins and host pages share one co
 | `AuroraDocs.loadChunk(url, globalName, timeout?)` | Loads one lazy plugin chunk once and resolves the global it registers. Concurrent calls for the same URL share one script. A failed load, a missing global or no reply within `timeout` milliseconds (default `15000`) removes the script, rejects, and lets a later call retry the same URL. An existing global fetches nothing. |
 | `AuroraDocs.dialog` | The dialog helpers plugins share: `escape`, `field`, `input`, `checkbox`, `option`, `select`, `button`, `foot`, `clean`, `readTextFile`, `hint` and `focus`. |
 | `AuroraDocs.isSafeUrl(value, opts?)` | Checks a URL against the shared scheme policy: relative and `http(s)` links pass; script schemes, backslashes and control characters fail. `data:` passes only with `allowData: true` (SVG data only with `allowData` and `allowSvg`), and `allowContact: false` rejects `mailto:`, `tel:` and `sms:`. The same policy is exported by `server/render.mjs` and `scripts/link-policy.mjs`. |
+| `AuroraDocs.sanitizeReport(html, overrides?, document?)` | Runs the sanitiser and returns `{ html, report }` without changing the return type of `AuroraDocs.sanitize()`. `report` contains `policyVersion`, `policyHash`, `changed`, `counts` (`tags`, `unwrapped`, `attributes`, `styles`, `urls`, `values`) and `reasons` (`{ kind, target, reason }` per dropped item). The same shape and decisions come from `sanitizeReport()` in `server/render.mjs` and `aurora_sanitize_html_report()` in PHP. |
+| `AuroraDocs.SANITIZE_POLICY` | Frozen `{ version, hash }` for the loaded policy, matching `sanitizer/rules.json` and the Node `POLICY_VERSION` / `POLICY_HASH` exports. |
+| `AuroraDocs.html(value)` / `AuroraDocs.scriptURL(value)` | Return a TrustedHTML or TrustedScriptURL value under the `auroradocs` policy when Trusted Types are enforced, or the unchanged string when they are not. `scriptURL()` is used for lazy plugin chunks. |
 | `AuroraDocs.request(url, opts?)` | Shared plugin request. Validates the URL, omits cookies by default (`credentials: 'same-origin'` or `'include'` opts in), checks `types` when given, supports the usual fetch options and rejects with `HTTP <status>` unless `ok: false`. `maxBytes` is used by `readResponse()`. |
 | `AuroraDocs.readResponse(response, opts?)` | Reads a response as `bytes` (default), `text` or `json`, streaming the body and rejecting with `response too large` over `maxBytes`. |
 | `AuroraDocs.fetchText(url, opts?)` | Reads text with the shared request rules; supports `types` and `maxBytes` and rejects over the cap. |
@@ -1003,18 +1008,22 @@ The element exposes `ready` (a Promise of the editor), `editor`, `value` (get or
 
 ### Trusted Types
 
-Every HTML write goes through `AuroraDocs.setHTML(element, html)`, which uses a policy named
-  `auroradocs`. On a page with `require-trusted-types-for 'script'`, allow that name:
+Every HTML write goes through `AuroraDocs.setHTML(element, html)`, and lazy plugin chunks go
+  through `AuroraDocs.scriptURL(url)`, both using a policy named `auroradocs`. On a page with
+  `require-trusted-types-for 'script'`, allow that name:
 
 ```
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types auroradocs
 ```
 
-The policy does not sanitise: untrusted content still goes through `sanitize()` first. Use
-  `AuroraDocs.html(html)` for a `TrustedHTML` value of your own, and set
-  `AuroraDocs.trustedTypes = false` before creating an editor to skip the policy (for a host that
-  installs its own). Without the API both helpers return the plain string, so the same code runs on
-  older browsers.
+The policy does not sanitise: untrusted content still goes through `sanitize()` first. The
+  `auroradocs` policy allows `createHTML` and `createScriptURL`. Use
+  `AuroraDocs.html(html)` for a `TrustedHTML` value or `AuroraDocs.scriptURL(url)` for a script
+  address of your own, and set `AuroraDocs.trustedTypes = false` before creating an editor to skip
+  the policy (for a host that installs its own). Without the API the helpers return the plain
+  string, so the same code runs on older browsers. `test/trusted-types.mjs` covers the basic paths;
+  `test/trusted-types-full.mjs` runs editing, save, preview, print, plugin and restore flows under
+  enforcement.
 
 ### Rendering on a server
 
@@ -1022,22 +1031,29 @@ The policy does not sanitise: untrusted content still goes through `sanitize()` 
   page:
 
 ```js
-import { sanitize, render, toText, isSafeUrl } from 'auroradocs/server/render.mjs';
+import {
+  sanitize, sanitizeReport, render, toText, isSafeUrl, POLICY_VERSION, POLICY_HASH
+} from 'auroradocs/server/render.mjs';
 
 const clean = sanitize(storedHtml);
+const { html: cleaned, report } = sanitizeReport(storedHtml);
 const { html, issues } = render(storedHtml, { lang: 'de', dir: 'rtl' });
 const summary = toText(storedHtml);
+console.log(POLICY_VERSION, POLICY_HASH, report.counts, report.reasons);
 ```
 
 It reads the same allowlists as `sanitizer/rules.json` minus `iframe`, which it removes by default.
   Pass `{ allowYouTube: true }` to `sanitize()` to keep a bare youtube-nocookie embed, with fixed
   attributes and no children, when storing editor HTML; `render()` keeps that embed only for the
   `html` profile. `isSafeUrl(value, opts?)` applies the same URL policy as the browser and PHP
-  sanitisers. `test/server-render.mjs` compares both policies so they cannot drift. `render()`
-  reports what it removed; `toText()` returns readable plain text. Do not import the editor or its
-  plugin ES module entries in server code: they need `window` and a DOM. The saving guide lists
+  sanitisers. `sanitizeReport()` returns the cleaned HTML with the same `counts` and `reasons` as
+  the browser and PHP report APIs; `POLICY_VERSION` and `POLICY_HASH` match `AuroraDocs.SANITIZE_POLICY`
+  and `sanitizer/rules.json`. `test/sanitize-report.mjs` checks all three runtimes agree, and
+  `test/server-render.mjs` compares the policies so they cannot drift. `render()` reports what it
+  removed; `toText()` returns readable plain text. Do not import the editor or its plugin ES module
+  entries in server code: they need `window` and a DOM. The saving guide lists
   [what the sanitiser removes](SAVE-ENDPOINTS.md#what-the-sanitiser-removes), with before-and-after
-  examples.
+  examples, and [lost-content reports and migration](SAVE-ENDPOINTS.md#lost-content-reports-and-migration).
 
 ## Built-in text and image tools
 
@@ -1514,7 +1530,15 @@ The shipped endpoints do this with the reference sanitiser rather than regular e
 
 Neither endpoint is a complete application: they have no authentication, no authorisation and no
   CSRF protection. Add those (or put the editor behind your existing session layer) before exposing
-  either one. `SECURITY-NOTES.md` records the remaining review points, including the unverified PHP
+  either one. `examples/production-backend/` shows a fuller Node and PHP shape with session login,
+  ownership checks, CSRF tokens, rate limits, uploads and private storage. For a host deployment,
+  `node scripts/security-preflight.mjs` checks live headers, CSP, cookies, demo gates and caps,
+  and `node scripts/endpoint-contract.mjs` checks your save, revisions and forms routes against
+  the contract. For server-side fetches of untrusted addresses, use `server/safe-fetch.mjs` or
+  `server/safe-fetch.php`; the shared URL policy is not a guard against server-side request
+  forgery. CMS metadata needs its own validation and encoding helpers (`scripts/cms-meta.mjs` and
+  `examples/cms/cms-meta.php`); the body sanitiser does not clean `cms.*` fields.
+  `SECURITY-NOTES.md` records the remaining review points, including the unverified PHP
   ones; [SECURITY.md](../SECURITY.md) holds the reporting policy and the deployment checklist.
 
 ## Browser support

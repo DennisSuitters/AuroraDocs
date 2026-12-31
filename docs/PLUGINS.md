@@ -219,7 +219,9 @@ fails on a file with no entry, an entry with no file, a dependency that loads to
 `index.json`. After changing `csp`, run `node scripts/plugin-csp.mjs` to update the generated table
 in [the plugin reference](PLUGIN-REFERENCE.md#plugin-content-security-policy) and the policy in
 `examples/csp.html`; `node scripts/plugin-csp.mjs --check` is part of the gate. `test/plugin-csp.mjs`
-tests each distinct policy profile in Chromium.
+tests each distinct policy profile in Chromium. `test/plugin-csp-drift.mjs` loads every manifest
+plugin and module demo under the policy built from its own `csp` field, captures CSP violations
+and network requests, and fails on an undeclared host, scheme or worker request.
 
 ## Adding a plugin
 
@@ -305,6 +307,7 @@ has no `window.AuroraDocs` to register on.
 | `scripts/plugin-registry.mjs --check` | `plugins/registry.json` matches the manifest, the file sizes and their hashes. |
 | `test/plugin-content.mjs` | Content-folder HTML and SVG are self-contained: no scripts, handlers, forms, frames, external URLs or non-image data URLs. |
 | `test/plugin-csp.mjs` | Each manifest `csp` profile is valid and loads a real plugin under its policy in Chromium; the generated docs table and example match the manifest. |
+| `test/plugin-csp-drift.mjs` | Every manifest plugin and module demo runs under the policy from its own `csp` metadata and makes no undeclared network request or CSP violation; an under-declared policy fails as expected. |
 | `test/bundle-esbuild.mjs` | A real esbuild bundle of the installed tarball keeps a bare plugin import, resolves every subpath and exposes the default export. |
 | `test/plugin-lang.mjs` | Every plugin registers an English table and every other locale translates all of its keys, so a new string cannot ship English-only. |
 | `test/plugin-min.mjs` | Every plugin has a smaller minified file under `dist/plugins/` (never beside its source), and the plugin runtime assets, final icons and language files are mirrored in `dist/`. |

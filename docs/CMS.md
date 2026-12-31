@@ -135,6 +135,55 @@ The promise rejects when the host refuses the save, so the button reports the wa
 claiming success. A new page saves with no `etag`; an existing page needs the `ETag` from its GET,
 or the host answers `412` and the editor's conflict panel opens.
 
+## Validate and print page metadata
+
+The body sanitiser cleans `html`, not the `cms.*` data beside it. Validate those values on the
+server before storing them, and encode them on output so a title, slug, URL, tag or JSON-LD block
+cannot inject markup. The rules are shared by `scripts/cms-meta.mjs` (Node) and
+`examples/cms/cms-meta.php` (PHP), and `test/cms-meta.mjs` checks that both agree.
+
+```js
+import {
+  validateCmsData, validateSlug, encodeHtml, encodeAttr, encodeUrl, encodeJsonLd, renderMetaHead
+} from './scripts/cms-meta.mjs';
+
+const checked = validateCmsData(payload.data, { allowUnknown: false });
+if (!checked.ok) throw new Error('invalid CMS metadata');
+const slug = validateSlug(checked.value['cms.meta'].slug, { allowEmpty: false });
+const title = 'About the team'; // the page title from your template
+const head = renderMetaHead({
+  title: title,
+  excerpt: checked.value['cms.meta'].excerpt,
+  canonical: checked.value['cms.meta'].canonical,
+  socialImage: checked.value['cms.meta'].socialImage,
+  tags: checked.value['cms.meta'].tags,
+  jsonLd: { '@type': 'Article', name: title }
+});
+```
+
+```php
+require __DIR__ . '/examples/cms/cms-meta.php'; // from the project root; use __DIR__ . '/cms-meta.php' inside examples/cms
+$checked = aurora_cms_validate_cms_data($data, ['allowUnknown' => false]);
+if (!$checked['ok']) { http_response_code(400); exit; }
+$slug = aurora_cms_validate_slug($checked['value']['cms.meta']['slug'], ['allowEmpty' => false]);
+$title = 'About the team'; // the page title from your template
+$head = aurora_cms_render_meta_head([
+    'title' => $title,
+    'excerpt' => $checked['value']['cms.meta']['excerpt'],
+    'canonical' => $checked['value']['cms.meta']['canonical'],
+    'socialImage' => $checked['value']['cms.meta']['socialImage'],
+    'tags' => $checked['value']['cms.meta']['tags']
+]);
+```
+
+The validators cover slugs, titles and excerpts, URLs, site paths, tags, taxonomy terms, dates,
+ids, locale tags, workflow statuses and booleans, plus the full `cms.*` object. They refuse
+control and invisible bidi characters, overlong values, traversal, unsafe URL schemes, unknown
+keys and prototype-polluting names. The encoders are `encodeHtml`, `encodeAttr`, `encodeUrl` and
+`encodeJsonLd`; `renderMetaHead` omits invalid values and escapes valid ones for the page head.
+Use these helpers in your own theme as well as in `examples/cms/server.mjs`; the body sanitiser is
+not a substitute for metadata validation and output encoding.
+
 ## Save a TODO list
 
 `checklist` is the TODO list plugin. A tick is saved as the `checked` attribute in the page HTML:
@@ -190,6 +239,7 @@ The jobs that build the indexes, write the redirects and publish a page on time 
 | Build the page and media indexes | [Build the indexes](CMS-OPERATIONS.md#build-the-page-and-media-indexes) |
 | Apply the redirects | [Apply the redirects](CMS-OPERATIONS.md#apply-the-redirects) |
 | Publish on a timer | [Publish on schedule](CMS-OPERATIONS.md#publish-on-schedule) |
+| Validate and print metadata | [Validate and print page metadata](#validate-and-print-page-metadata) |
 | Save a TODO list | [Save a TODO list](#save-a-todo-list) |
 | Lock a page under review | [Keep a page under review](#keep-a-page-under-review) |
 | Report links to drafts | [Check links against the index](#check-links-against-the-index) |

@@ -61,6 +61,7 @@ for (const file of ['js/auroradocs.js', 'js/aurora-sanitize.js']) {
   dom.window.eval(fs.readFileSync(path.join(ROOT, file), 'utf8'));
 }
 const sanitize = (html) => dom.window.AuroraDocs.sanitize(html);
+const POLICY = dom.window.AuroraDocs.SANITIZE_POLICY || { version: 1, hash: '' };
 const checksum = (text) => 'sha256:' + crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 
 function send(res, status, body, headers) {
@@ -275,7 +276,7 @@ const server = http.createServer(async (req, res) => {
       fs.renameSync(tmp, target);
     };
     writeAtomic(id + '.html', clean);
-    writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved, checksum: digest, checksumAlgorithm: 'sha256' }) + '\n');
+    writeAtomic(id + '.markup.json', JSON.stringify({ version: 1, markup, saved, checksum: digest, checksumAlgorithm: 'sha256', policyVersion: POLICY.version, policyHash: POLICY.hash }) + '\n');
     // The plain sidecar stays for endpoints and scripts written against the first save contract.
     writeAtomic(id + '.markup', markup + '\n');
     send(res, 200, { ok: true, id, markup, markupVersion: 1, bytes: Buffer.byteLength(clean), saved, checksum: digest },

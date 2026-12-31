@@ -158,7 +158,7 @@ function aurora_prepare_storage_dir(): string
  * half-written document, and a crash leaves the previous version in place. Lock, temp and stored
  * files are owner-only (0600).
  */
-function aurora_store_document(string $id, string $html, string $dir): void
+function aurora_store_document(string $id, string $html, string $dir, array $meta = []): void
 {
     $lock = fopen($dir . '/.lock', 'c');
     if ($lock === false) {
@@ -185,6 +185,19 @@ function aurora_store_document(string $id, string $html, string $dir): void
             throw new RuntimeException('The document could not be moved into place');
         }
         @chmod($dest, 0600);
+        if ($meta) {
+            $metaTmp = tempnam($dir, '.tmp-meta-');
+            if ($metaTmp === false) {
+                throw new RuntimeException('A metadata temporary file could not be created');
+            }
+            @chmod($metaTmp, 0600);
+            $encoded = json_encode($meta, JSON_UNESCAPED_SLASHES) . "\n";
+            if (file_put_contents($metaTmp, $encoded, LOCK_EX) === false || !rename($metaTmp, $dir . '/' . $id . '.markup.json')) {
+                @unlink($metaTmp);
+                throw new RuntimeException('The markup metadata could not be written');
+            }
+            @chmod($dir . '/' . $id . '.markup.json', 0600);
+        }
     } finally {
         flock($lock, LOCK_UN);
         fclose($lock);

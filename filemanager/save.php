@@ -215,7 +215,8 @@ if ($ok === false) {
     echo json_encode(['ok' => false, 'error' => 'Could not write']);
     exit;
 }
-$meta = json_encode(['version' => 1, 'markup' => $markup, 'saved' => date('c'), 'checksum' => $checksum, 'checksumAlgorithm' => 'sha256'], JSON_UNESCAPED_SLASHES) . "\n";
+$policy = aurora_sanitize_policy_info();
+$meta = json_encode(['version' => 1, 'markup' => $markup, 'saved' => date('c'), 'checksum' => $checksum, 'checksumAlgorithm' => 'sha256', 'policyVersion' => $policy['version'], 'policyHash' => $policy['hash']], JSON_UNESCAPED_SLASHES) . "\n";
 $tmp = $dir . '/' . $id . '.markup.' . bin2hex(random_bytes(6)) . '.tmp';
 if (@file_put_contents($tmp, $meta) === false || !@rename($tmp, $dir . '/' . $id . '.markup.json')) {
     @unlink($tmp);

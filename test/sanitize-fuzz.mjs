@@ -25,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import jsdom from 'jsdom';
 import { sanitize as nodeSanitize } from '../server/render.mjs';
+import { archiveCases, loadSavedCases } from '../scripts/fuzz-seeds.mjs';
 
 const { JSDOM } = jsdom;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,6 +33,9 @@ const SRC = fs.readFileSync(path.join(ROOT, 'js/aurora-sanitize.js'), 'utf8');
 const CASES = Number(process.env.AURORA_FUZZ_COUNT || 300);
 const CSS_CASES = Number(process.env.AURORA_FUZZ_CSS_COUNT || 120);
 const ONLY = process.env.AURORA_FUZZ_CASE ? Number(process.env.AURORA_FUZZ_CASE) : null;
+const SEED = Number(process.env.AURORA_FUZZ_SEED || 0);
+const SAVED_DIR = process.env.AURORA_FUZZ_SAVED_DIR || '';
+const FAILURE_DIR = process.env.AURORA_FUZZ_FAILURE_DIR || '';
 
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
@@ -143,9 +147,13 @@ const TEXT = ['hello', 'a < b', '&amp;', '&#x3c;script&#x3e;', 'Süß & Straße'
 function attrFor(rnd, tag) {
   if (rnd() < 0.55) {
     const pick = ATTRS[Math.floor(rnd() * ATTRS.length)];
-    return ' ' + pick[0] + '="' + pick[1].replace(/"/g, '&quot;') + '"';
+    const escaped = pick[1].replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return ' ' + pick[0] + '="' + escaped + '"';
   }
-  return ' ' + (tag === 'a' ? 'href' : 'src') + '="' + URLS[Math.floor(rnd() * URLS.length)] + '"';
+  const url = URLS[Math.floor(rnd() * URLS.length)].replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return ' ' + (tag === 'a' ? 'href' : 'src') + '="' + url + '"';
 }
 
 function makeNode(rnd, depth, allowBlocks) {
@@ -164,10 +172,10 @@ function makeNode(rnd, depth, allowBlocks) {
   return open + inner + '</' + tag + '>';
 }
 
-function makeCases(count) {
+function makeCases(count, seed = 0) {
   const list = [];
   for (let i = 0; i < count; i++) {
-    const rnd = mulberry32(0xA11CE + i * 7919);
+    const rnd = mulberry32(0xA11CE + seed + i * 7919);
     const allowBlocks = rnd() < 0.6;
     let html = makeNode(rnd, 0, allowBlocks);
     // <p> may only wrap phrasing, so it goes on before the block-safe wrappers are applied.
@@ -196,10 +204,10 @@ function makeCases(count) {
 }
 
 /** Parser-hostile fragments: verdicts only. */
-function makeHostileCases(count) {
+function makeHostileCases(count, seed = 0) {
   const list = [];
   for (let i = 0; i < count; i++) {
-    const rnd = mulberry32(0xBEEF + i * 104729);
+    const rnd = mulberry32(0xBEEF + seed + i * 104729);
     const part = HOSTILE[Math.floor(rnd() * HOSTILE.length)];
     const text = TEXT[Math.floor(rnd() * TEXT.length)];
     list.push({ html: part + '<p>' + text + '</p>' + part, custom: null, hostile: true });
@@ -261,7 +269,7 @@ function cssEscape(value) {
 function mixedCase(value, rnd) {
   return value.split('').map((ch) => (rnd() < 0.45 ? ch.toUpperCase() : ch)).join('');
 }
-function makeCssCases(count) {
+function makeCssCases(count, seed = 0) {
   const list = [];
   const wrappers = [
     (css) => '<p style="' + cssEscape(css) + '">x</p>',
@@ -270,7 +278,7 @@ function makeCssCases(count) {
     (css) => '<p style="' + cssEscape(css) + '">a &amp; b</p>'
   ];
   for (let i = 0; i < count; i++) {
-    const rnd = mulberry32(0xC55 + i * 7919);
+    const rnd = mulberry32(0xC55 + seed + i * 7919);
     const prop = CSS_PROPS[Math.floor(rnd() * CSS_PROPS.length)];
     const attack = CSS_ATTACKS[Math.floor(rnd() * CSS_ATTACKS.length)];
     const safe = CSS_SAFE[Math.floor(rnd() * CSS_SAFE.length)];
@@ -325,7 +333,12 @@ function normalizedStyles(body) {
     }).filter(Boolean).join(';')).sort();
 }
 
-const all = makeCases(CASES).concat(makeHostileCases(100)).concat(makeCssCases(CSS_CASES));
+const generated = makeCases(CASES, SEED).concat(makeHostileCases(100, SEED)).concat(makeCssCases(CSS_CASES, SEED));
+const saved = SAVED_DIR
+  ? loadSavedCases(SAVED_DIR).filter((c) => typeof c.html === 'string')
+    .map((c) => ({ html: c.html, custom: c.custom || null, hostile: !!c.hostile, css: !!c.css, saved: true, key: c.key, kind: c.kind }))
+  : [];
+const all = generated.concat(saved);
 const cases = ONLY === null ? all : [all[ONLY % all.length]];
 const phpResults = phpSanitize(cases);
 const nodeResults = cases.map((c) => nodeSanitize(c.html));
@@ -491,7 +504,29 @@ check('a browser→Node→PHP→browser round trip keeps the same security decis
     .concat(rtVerdictProblems.slice(0, 2).map((p) => 'verdict case ' + p.index + ' ' + p.first + ' -> ' + p.last))
     .concat(rtSafetyProblems.slice(0, 2).map((p) => 'unsafe case ' + p.index + ' [' + p.step + '] ' + p.bad.join(', ')))).join(' | '));
 
-console.log(ok + '/' + total + ' fuzzed sanitiser parity checks pass (' + cases.length + ' generated cases: ' +
+const failedIndexes = new Set();
+for (const list of [documentProblems, nodeDocumentProblems, verdictProblems, nodeVerdictProblems,
+  structuralProblems, cssParityProblems, cssUnsafeProblems, rtIdemProblems, rtResurrectProblems,
+  rtVerdictProblems, rtSafetyProblems]) {
+  for (const problem of list) {
+    if (Number.isInteger(problem.index) && all[problem.index]) failedIndexes.add(problem.index);
+  }
+}
+if (overrideLeak && Number.isInteger(overrideLeak.index) && all[overrideLeak.index]) failedIndexes.add(overrideLeak.index);
+if (FAILURE_DIR && failedIndexes.size && ok !== total) {
+  const failing = [...failedIndexes].map((index) => {
+    const item = all[index];
+    return { ...item, kind: item.css ? 'css' : item.hostile ? 'hostile' : 'html', source: 'sanitize-fuzz',
+      seed: SEED, caseIndex: index };
+  });
+  const archived = archiveCases(FAILURE_DIR, failing, { tool: 'sanitize-fuzz', seed: SEED });
+  console.log('archived ' + archived.written.length + ' failing case(s) in ' + archived.dir
+    + (archived.skipped.length ? ' (' + archived.skipped.length + ' already present)' : ''));
+}
+const countLabel = saved.length
+  ? cases.length + ' cases (' + generated.length + ' generated, ' + saved.length + ' saved)'
+  : cases.length + ' generated cases';
+console.log(ok + '/' + total + ' fuzzed sanitiser parity checks pass (' + countLabel + ': ' +
   all.filter((c) => !c.hostile && !c.css).length + ' well-formed HTML, ' + all.filter((c) => c.hostile).length
   + ' parser-hostile, ' + all.filter((c) => c.css).length + ' CSS mutations; ' + rtCases.length + ' round-tripped)');
 process.exit(ok === total ? 0 : 1);

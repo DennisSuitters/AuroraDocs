@@ -56,6 +56,10 @@ Complete every item that applies before untrusted writers or visitors reach the 
   and PHP demo servers bind loopback and refuse non-loopback clients and hosts by default.
 - Replace the demo save, revisions, forms, collaboration, CMS and upload endpoints with your own
   application routes. The shipped ones show the contract; they are not a complete application.
+- Start from [`examples/production-backend/`](examples/production-backend/) when you need a fuller
+  shape. Its Node and PHP servers show session login, per-document ownership and role checks, CSRF
+  tokens, Origin checks, rate limits, private storage and uploads, but use fixture accounts and a
+  file store. Replace both with your identity provider and database.
 - Serve uploaded files from a separate origin or as an attachment. A stored SVG opened directly on
   the site origin can run script; static SVG responses from the shipped servers carry a sandbox CSP.
 
@@ -63,6 +67,10 @@ Complete every item that applies before untrusted writers or visitors reach the 
 
 - Require a real signed-in session and a per-document ownership or role check before a save,
   revision, upload, publish, form submission or delete. A shared token is only a stopgap.
+- Run `node scripts/endpoint-contract.mjs` against your own routes after a change. With
+  `--save-url`, `--revisions-url` and `--forms-url` it checks version conflicts, checksums, sidecar
+  fields, markup profiles, CSRF and Origin refusal, body caps and form duplicate handling. Pass
+  `--base`, `--csrf`, `--origin` and repeatable `--auth` headers as needed.
 - Keep the session cookie `HttpOnly`, `Secure` and `SameSite=Lax` or stricter where possible.
 - Check a present `Origin` against the allowed origin, refuse cross-site `Sec-Fetch-Site`, and use a
   CSRF token (`AURORA_SAVE_CSRF`, `AURORA_REVISIONS_CSRF`, `AURORA_FORMS_CSRF` or your own) on state
@@ -82,11 +90,22 @@ Complete every item that applies before untrusted writers or visitors reach the 
   needs another tag, attribute or style, add it through the documented `addTags`, `addAttrs` or
   `addStyles` options and test the result.
 - Review what the sanitiser drops before migrating existing content; see
-  [what the sanitiser removes](docs/SAVE-ENDPOINTS.md#what-the-sanitiser-removes).
+  [what the sanitiser removes](docs/SAVE-ENDPOINTS.md#what-the-sanitiser-removes). Use
+  `AuroraDocs.sanitizeReport()`, `sanitizeReport()` in `server/render.mjs` or
+  `aurora_sanitize_html_report()` in PHP to get the same counts and reasons before a change. The
+  opt-in editor option `warnSanitizeLoss: true` emits `sanitizeloss` when load, save or
+  `sanitize()` drops content.
+- Saved sidecars record `policyVersion` and `policyHash`. After a policy change, run
+  `node scripts/sanitize-migrate.mjs --check <save-dir>` to list documents that need an update and
+  `--write` to re-sanitise and rewrite them atomically. `--force` handles a sidecar checksum
+  mismatch, and `--json` gives a machine-readable report.
 - Render stored documents with `AuroraDocs.render()` or `server/render.mjs` when a full editor is
   not needed, and keep the saved markup profile beside the HTML.
-- Escape or validate CMS metadata (slugs, URLs, titles, taxonomy terms) on output as well; the body
-  sanitiser does not clean `cms.*` data.
+- Validate and encode `cms.*` metadata (slugs, titles, URLs, tags, taxonomy terms, dates, ids and
+  workflow fields) before storing or printing it. The body sanitiser does not clean `cms.*` data.
+  `scripts/cms-meta.mjs` and `examples/cms/cms-meta.php` provide matching validators and
+  `encodeHtml`, `encodeAttr`, `encodeUrl`, `encodeJsonLd` and `renderMetaHead` helpers; see
+  [the CMS guide](docs/CMS.md#validate-and-print-page-metadata).
 
 ### Set the response headers and a Content Security Policy
 
@@ -97,11 +116,16 @@ Complete every item that applies before untrusted writers or visitors reach the 
   [`plugins/manifest.json`](plugins/manifest.json); the generated table is in the
   [plugin reference](docs/PLUGIN-REFERENCE.md#plugin-content-security-policy). Run
   `node scripts/plugin-csp.mjs --check` after changing the loaded plugin set.
+- Run `test/plugin-csp-drift.mjs` after a plugin change. It loads every manifest plugin and module
+  demo under the policy built from its own `csp` field and fails on an undeclared host, scheme or
+  CSP violation.
 - Prefer `script-src 'self'` with no `'unsafe-eval'` or remote scripts. Allow `'unsafe-inline'` in
   `style-src` only when saved inline styles or the print and preview documents need it.
 - When the host enforces Trusted Types, include `trusted-types auroradocs` with
   `require-trusted-types-for 'script'`. The editor does not sanitise through this policy; sanitise
-  untrusted content first.
+  untrusted content first. The policy allows `createHTML` for HTML writes and `createScriptURL` for
+  lazy plugin chunks. `test/trusted-types-full.mjs` runs the main edit, save, preview, print, plugin
+  and restore paths under enforcement.
 - Do not put `data:` in `script-src` or `object-src`, and keep `object-src 'none'` and
   `base-uri 'none'` unless you have a reviewed reason to change them.
 - For user-uploaded or generated HTML previews, isolate the document in a sandboxed frame or a
@@ -115,16 +139,38 @@ Complete every item that applies before untrusted writers or visitors reach the 
 - Do not let an untrusted URL choose a server-side fetch target. Restrict allowed hosts and schemes
   in your own proxy; the shared URL policy blocks script schemes, `data:` for ordinary links and
   backslash escapes, not server-side request forgery.
+- Use `fetchSafe()` from `server/safe-fetch.mjs` or `aurora_safe_fetch()` from
+  `server/safe-fetch.php` for server-side fetches of untrusted addresses. Both require an
+  `allowedHosts` list, allow only `http` and `https` without URL credentials, reject private,
+  loopback, link-local, metadata and reserved addresses after DNS lookup, pin the resolved address,
+  revalidate every redirect, and cap redirects, response bytes, MIME types and time. Cookies and
+  credential headers are stripped. The PHP helper needs the curl extension.
 - Keep the shared and server sanitisers, `scripts/serve.mjs`, `scripts/serve.php`, the CMS example
-  and the proxy in step with `test/server-security.mjs`, `test/sanitizer-parity.mjs` and
-  `test/sanitize-fuzz.mjs`.
+  and the proxy in step with `test/server-security.mjs`, `test/sanitizer-parity.mjs`,
+  `test/sanitize-fuzz.mjs`, `test/safe-fetch.mjs` and `test/cms-meta.mjs`.
 - Enable the response headers shared by `scripts/security-headers.mjs` and `scripts/serve.php`.
   Dot files, `node_modules` and symlinks outside the served root must stay blocked.
+
+### Check the live deployment before launch
+
+- Run `node scripts/security-preflight.mjs --base https://your.site/` against the deployed site.
+  It checks HTTPS, required headers and CSP directives, cookie flags, dangerous methods, demo
+  endpoint gates, dot-file and traversal blocking, upload response types and endpoint body caps.
+  Add `--save-url`, `--forms-url`, `--revisions-url` and `--upload-url` for those checks;
+  `--json` prints a machine-readable report and `--strict` treats warnings as failures.
+- Run `node scripts/endpoint-contract.mjs --base https://your.site/` with your `--save-url`,
+  `--revisions-url` and `--forms-url` before launch and after route changes.
+- Fix every failure before opening the site to untrusted writers or visitors, then run the same
+  commands again.
 
 ### Keep dependencies and operations current
 
 - Run `npm ci`, `npm run check` and the browser suite on every change. Pin GitHub Actions to commit
   SHA values and keep Dependabot or an equivalent update process enabled.
+- The weekly `.github/workflows/fuzz.yml` workflow runs a deeper HTML, CSS and URL fuzz batch with
+  a saved corpus in `test/fuzz-corpus/`. `AURORA_FUZZ_SEED`, `AURORA_FUZZ_SAVED_DIR` and
+  `AURORA_FUZZ_FAILURE_DIR` choose the seed and where saved or failing cases go; failures upload as
+  an artifact.
 - Review security advisories for the browser, Node, PHP, Playwright and minifier versions in use.
 - Back up saved documents and revisions, restrict access to logs that may contain document content,
   and keep an incident contact and rollback path for the deployment.

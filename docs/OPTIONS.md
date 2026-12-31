@@ -91,6 +91,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `onMarkupChange` | `null` | `function(change, editor)` before that switch, with what would be lost (`from`, `to` and `formatting`, `media`, `attributes` counts); return `false` to cancel. |
 | `codeView` | see below | Source-view settings. |
 | `sanitize` | `{}` | Sanitiser allowlist overrides; see below. |
+| `warnSanitizeLoss` | `false` | Opt-in: report content dropped by the sanitiser on load, `setHTML`, save and `sanitize()` through a notice and the `sanitizeloss` event. |
 
 ### Icons
 

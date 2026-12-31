@@ -12,6 +12,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const ROOT = __dirname;
 const RULES = path.join(ROOT, 'sanitizer', 'rules.json');
@@ -26,7 +27,36 @@ const rules = JSON.parse(fs.readFileSync(RULES, 'utf8'));
 
 // The keys the sanitiser reads, and nothing else, so a typo in the JSON fails here.
 const KEYS = ['tags', 'attrs', 'styles', 'urlAttrs', 'schemes', 'dropWithContent', 'dataAttrPattern',
-  'classPattern', 'classPrefixDeny', 'styleValues', 'youtubeEmbed', 'youtubeAttrs'];
+  'classPattern', 'classPrefixDeny', 'styleValues', 'youtubeEmbed', 'youtubeAttrs', 'version', 'policyHash'];
+
+/** Stable JSON for hashing: object keys sorted at every level. */
+function canonical(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+function policyDigest(policy) {
+  const content = {};
+  Object.keys(policy).filter(k => k !== '_comment' && k !== 'policyHash')
+    .forEach(k => { content[k] = policy[k]; });
+  return 'sha256:' + crypto.createHash('sha256').update(canonical(content)).digest('hex');
+}
+
+if (!Number.isInteger(rules.version) || rules.version < 1) {
+  console.error('build-sanitize: sanitizer/rules.json needs an integer version >= 1');
+  process.exit(1);
+}
+const digest = policyDigest(rules);
+if (rules.policyHash !== digest) {
+  if (check) {
+    console.error('build-sanitize: sanitizer/rules.json policyHash is out of date — run node build-sanitize.js');
+    process.exit(1);
+  }
+  rules.policyHash = digest;
+  fs.writeFileSync(RULES, JSON.stringify(rules, null, 2) + '\n');
+}
 const missing = KEYS.filter(k => rules[k] === undefined);
 if (missing.length) {
   console.error('build-sanitize: sanitizer/rules.json is missing: ' + missing.join(', '));

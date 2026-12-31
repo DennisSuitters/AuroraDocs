@@ -50,7 +50,8 @@ reference is in [docs/API.md](docs/API.md).
   `<textarea>` or `<form>` mount targets that stay in step with the editor.
 - One sanitiser policy shared by the browser, Node server and PHP endpoint, with CSP and Trusted
   Types support, server-side rendering, a web component, framework adapters and the AuroraFM file
-  manager.
+  manager. An opt-in loss report explains what the sanitiser removes, saved sidecars carry the
+  policy version, and `scripts/sanitize-migrate.mjs` refreshes old saves.
 - A plugin manifest and loader with lazy loading, 77 optional plugins and three shared modules, and
   readable or minified core and full bundles.
 
@@ -62,7 +63,8 @@ reference is in [docs/API.md](docs/API.md).
 **Build and verification**
 
 - No build step for the source; optional bundles, a size-budget ratchet, a browser suite, a Node
-  suite, PHP endpoint tests and framework fixtures.
+  suite, PHP endpoint tests and framework fixtures. A scheduled deep fuzz run extends the HTML,
+  CSS and URL parity checks, and runtime CSP tests check every plugin demo against its metadata.
 
 The options table below lists every top-level option. The [complete options reference](docs/OPTIONS.md)
 adds every nested field and default; the [features page](docs/FEATURES.md) is the full rundown. The
@@ -151,10 +153,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1207.6 KB, 357.7 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1211.4 KB, 358.7 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (404.6 KB, 117.6 KB gzip, against 123.0 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (408.2 KB, 118.7 KB gzip, against 124.0 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -449,6 +451,7 @@ Every option has a default. Pass only what you change.
 | `maxHeight` | `null` | Maximum height. Set it to scroll, for example `'60vh'`. |
 | `initialContent` | `null` | HTML to use instead of the container's HTML. |
 | `sanitize` | `{}` | Overrides for the sanitiser's allowlist. See `aurora-sanitize.js`. |
+| `warnSanitizeLoss` | `false` | Opt-in: report content dropped by the sanitiser on load, `setHTML`, `save` and `sanitize()`. Emits `sanitizeloss` with `{ source, report }` and shows a notice. |
 | `codeView` | `{ codeMirror: false, ... }` | Source view. Set `codeMirror: true` to use CodeMirror, with `codeMirrorSrc` and `codeMirrorCss`. |
 | `contextMenu` | `true` | Right-click menu on or off. The menu shows only the items for the element clicked: an image, link, video or audio menu has its own items and no text formatting; a text click shows the font, colour and clear-formatting controls, and a table cell shows the table items. |
 | `history` | `100` | Number of undo steps kept. |
@@ -585,10 +588,32 @@ Two working reference endpoints show the server side:
 
 Both are posted the payloads that used to bypass the demo's regex step, by
 `test/save-endpoints.mjs`. Copy one, replace the write with your storage, and keep the sanitising.
+For a fuller starting point, [examples/production-backend/](examples/production-backend/) has Node
+and PHP servers with session login, per-document ownership checks, CSRF tokens, rate limits,
+private storage, uploads and the shared security headers; it is still an example with fixture
+accounts.
+
+To see what the sanitiser drops without changing the default return value, use
+`AuroraDocs.sanitizeReport(html)` in the browser, `sanitizeReport()` in `server/render.mjs` or
+`aurora_sanitize_html_report()` in PHP. Each returns `{ html, report }`, where `report` carries the
+policy version and hash, counts and one reason per dropped item. Set `warnSanitizeLoss: true` on
+an editor to show an opt-in warning and emit `sanitizeloss` when load, save or `sanitize()` drops
+content. Saved sidecars record `policyVersion` and `policyHash`;
+`node scripts/sanitize-migrate.mjs --check|--write <dir>` finds and updates saved documents that
+were cleaned by an older policy.
+
+Before launch, run `node scripts/security-preflight.mjs --base https://your.site/` to check the
+live headers, CSP, cookie flags, demo gates, traversal blocking, upload response types and endpoint
+body caps. `node scripts/endpoint-contract.mjs --base https://your.site/ --save-url /api/save`
+checks a host's save, revisions and forms routes against this contract. Server code that fetches a
+user-supplied address can use `server/safe-fetch.mjs` or `server/safe-fetch.php` for an allowlist,
+private-address blocking, redirect revalidation and response caps.
+
 [Saving and serving](docs/SAVE-ENDPOINTS.md) has the request contract, both endpoints in full,
 the content the sanitiser removes and the deployment checklist (body limits, id allow-list, where
 to write, how to serve). [SECURITY.md](SECURITY.md) collects the reporting policy and the full
-before-launch deployment checklist.
+before-launch deployment checklist. [docs/CMS.md](docs/CMS.md) covers metadata validation and
+encoding for `cms.*` fields.
 
 ## Content Security Policy
 
@@ -621,7 +646,14 @@ and `font-src https://fonts.gstatic.com`; the collaboration plugin adds `ws:` an
 
 `examples/csp.html` is a page served under a policy built from that metadata; `test/csp.mjs` and
 `test/plugin-csp.mjs` serve the policies with real headers and fail on any
-`securitypolicyviolation`.
+`securitypolicyviolation`. `test/plugin-csp-drift.mjs` loads every manifest plugin and module demo
+under the policy built from its own `csp` field, captures CSP violations and network requests, and
+fails on an undeclared host or scheme.
+
+When a page enforces Trusted Types, the `auroradocs` policy allows `createHTML` for HTML writes and
+`createScriptURL` for lazy plugin chunks. `test/trusted-types-full.mjs` runs the main editing,
+save, preview, print, plugin and restore paths under `require-trusted-types-for 'script'` and
+`trusted-types auroradocs`.
 
 ## Translations
 
