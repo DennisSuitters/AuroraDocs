@@ -32,13 +32,15 @@ export const DOC_PAGES = [
   { target: 'a11y-statement.html', source: 'docs/A11Y-STATEMENT.md', title: 'Accessibility statement', label: 'Statement', menu: 'More' },
   { target: 'migrating.html', source: 'docs/MIGRATING.md', title: 'Migrating to 1.0', label: 'Migrating', menu: 'More' },
   { target: 'translating.html', source: 'docs/TRANSLATING.md', title: 'Translating', label: 'Translating', menu: 'More' },
+  { target: 'quickstart-es.html', source: 'docs/QUICKSTART-ES.md', title: 'Guía rápida (español)', label: 'Español', menu: 'More' },
+  { target: 'quickstart-ar.html', source: 'docs/QUICKSTART-AR.md', title: 'دليل البدء (العربية)', label: 'العربية', menu: 'More' },
   { target: 'changelog.html', source: 'CHANGELOG.md', title: 'Changelog', label: 'Changelog', menu: 'More' },
   { target: 'security.html', source: 'SECURITY-NOTES.md', title: 'Security notes', label: 'Security', menu: 'More' },
   { target: 'security-deployment.html', source: 'SECURITY.md', title: 'Security policy and deployment', label: 'Deployment security', menu: 'More' },
   { target: 'developing.html', source: 'docs/DEVELOPING.md', title: 'Developing AuroraDocs', label: 'Developing', menu: 'More', tableNote: 'this page' },
   { target: 'icons.html', title: 'Icons', label: 'Icons', menu: 'More', from: '`icons/names.json` and `icons/*.svg`', note: 'the full icon set',
     description: 'Browse every editor and plugin icon, its name, owner and right-to-left mirror flag.' },
-  { target: 'search.html', title: 'Search', label: 'Search', from: 'the search index collected while building the other pages',
+  { target: 'search.html', title: 'Search', label: 'Search', from: 'the page manifest and the headings of each source page',
     description: 'Search every section of the AuroraDocs documentation in the browser, with no request.' }
 ];
 

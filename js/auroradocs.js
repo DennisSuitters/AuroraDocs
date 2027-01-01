@@ -1,12 +1,12 @@
 /*!
- * AuroraDocs 1.0.1 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
+ * AuroraDocs 1.0.2 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
  * No document.execCommand(): every edit is a DOM/Range operation. This file holds the
  * class and lifecycle; the other core files are listed in build-core.js.
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var instanceCounter = 0;
   var pluginRegistry = Object.create(null);
   // Icon markup by source. Only successful fetches are cached, so a failure can be retried.
@@ -135,7 +135,7 @@
     altPromptLabel: 'Describe this image', altPromptSave: 'Save description', altPromptDecorative: 'Decorative',
     altPromptTitle: 'Image needs alt text', altPromptOn: 'Alt-text prompts',
     altPromptHint: 'Say what the image shows, or mark it decorative if it adds nothing.',
-    imageResize: 'Resize and rotate', imageResizeHandle: 'Resize image', imageRotateHandle: 'Rotate image',
+    imageResize: 'Resize and rotate', imageResizeHandle: 'Resize image', imageRotateHandle: 'Rotate image', resizeColumn: 'Resize column',
     imageResizeOn: 'Image resize is on', imageResizeOff: 'Image resize is off',
     imageSlotsLabel: 'Choose image', imageSlotsTitle: 'Image slots', imageSlotsOn: 'Image slots',
     imageSlotsHint: 'Click a marked image to choose a different picture.',
@@ -280,6 +280,7 @@
     id: null,
     lang: 'en',                 // loads <langPath><lang>.json
     langPath: 'lang/',
+    direction: null,            // null follows lang (rtl for ar, he, fa, ur, ...); or 'ltr' | 'rtl' | 'auto'
     strings: null,              // inline string overrides {key: text}
     theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>, or the system colour scheme when absent)
     styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
@@ -501,6 +502,21 @@
       return { type: 'web', href: web, text: v };
     }
     return null;
+  }
+
+  // Interface languages written right to left. A base tag such as ar-EG or he-IL matches too.
+  var RTL_LANGS = { ar: 1, he: 1, fa: 1, ur: 1, yi: 1, ps: 1, sd: 1, ug: 1, dv: 1, ckb: 1, ks: 1 };
+
+  /** 'rtl' for a right-to-left interface language, otherwise 'ltr'. */
+  function languageDirection(lang) {
+    var base = String(lang == null ? '' : lang).toLowerCase().replace(/_/g, '-').split('-')[0];
+    return RTL_LANGS[base] ? 'rtl' : 'ltr';
+  }
+
+  /** An explicit direction option, or null when the host lets the language decide. */
+  function optionDirection(value) {
+    var v = value === null || value === undefined ? '' : String(value).toLowerCase().trim();
+    return v === 'ltr' || v === 'rtl' || v === 'auto' ? v : null;
   }
 
   /** Unknown or missing values are the default, so an upgrade cannot silently change a host. */
@@ -1536,6 +1552,15 @@
     warnedLang = Object.create(null);
   };
 
+  /** Gives a dialog, menu or popup mounted under <body> the editor's direction. */
+  AuroraDocs.prototype._panelDirection = function (el) {
+    if (!el || !el.setAttribute) return el;
+    if (this._explicitDirection || this._direction === 'rtl' || this._direction === 'auto') {
+      el.setAttribute('dir', this._direction);
+    }
+    return el;
+  };
+
   AuroraDocs.prototype._loadStrings = function () {
     var self = this;
     var lang = this.options.lang;
@@ -1827,6 +1852,9 @@
       : dataArea ? dataArea.value
       : this.container.innerHTML;
     var placement = ['top', 'bottom', 'left', 'right'].indexOf(o.placement) >= 0 ? o.placement : 'top';
+    var explicitDirection = optionDirection(o.direction);
+    this._direction = explicitDirection || languageDirection(o.lang);
+    this._explicitDirection = !!explicitDirection;
     var self = this;
 
     this.root = make('div', {
@@ -1835,6 +1863,11 @@
       'data-aurora-instance': this.uid,
       'data-markup': this.markup
     });
+    // A right-to-left interface language (or an explicit direction) sets dir on the root, so the
+    // toolbar and content inherit it. Dialogs and body-level panels copy it through _panelDirection.
+    if (this._explicitDirection || this._direction === 'rtl' || this._direction === 'auto') {
+      this.root.setAttribute('dir', this._direction);
+    }
     // A page with several editors needs to tell them apart: name this editor's group from the
     // option, or from the container's own aria-label / aria-labelledby.
     var labelHost = this._hostEl || this.container;

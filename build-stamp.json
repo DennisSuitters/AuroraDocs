@@ -1,10 +1,10 @@
 {
-  "built": "2026-12-31T11:03:24.853Z",
+  "built": "2027-01-01T07:39:55.653Z",
   "sources": {
-    "core": "46bd24e81e778cb0",
-    "plugins": "2e196a69a8a998a8",
-    "css": "8a2851fba7f61237",
+    "core": "34b34a9e70a1f063",
+    "plugins": "21266deac4f67bab",
+    "css": "d3f02523eec57043",
     "icons": "e1d9821aa58fb607",
-    "lang": "fdc8b688c897db2c"
+    "lang": "acdc3a2ce8ccee6b"
   }
 }

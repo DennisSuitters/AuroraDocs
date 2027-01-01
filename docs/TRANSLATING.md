@@ -1,7 +1,9 @@
 # Translating AuroraDocs
 
 The editor's interface strings live in `lang/`. English is built into `js/auroradocs.js`, so
-the editor works without any language file; every other language is one JSON file.
+the editor works without any language file; every other language is one JSON file. The project
+ships English (`en.json`), German (`de.json`), Spanish (`es.json`) and Arabic (`ar.json`), plus the
+pseudo-locale (`qps.json`) used by the layout checks.
 
 ## Add a language
 
@@ -24,6 +26,18 @@ Missing keys fall back to English, so a partial file is safe to ship. `lang/_tem
 starts as the English text: replacing keys you have not translated yet leaves them in English,
 which is easier to review than blank strings.
 
+## Right-to-left languages
+
+When `lang` names a right-to-left language (`ar`, `he`, `fa`, `ur`, and base tags such as `ar-EG`
+or `he-IL`), the editor sets `dir="rtl"` on its root automatically, and the toolbar, dialogs, menus,
+popups and editing surface follow it. An explicit `direction` option (`'ltr'`, `'rtl'` or `'auto'`)
+always wins over the language default. A stored document direction from the direction plugin takes
+precedence over both. See the [options reference](OPTIONS.md) for `direction`.
+
+## Localized quick starts
+
+Short guides are available in [Spanish](QUICKSTART-ES.md) and [Arabic](QUICKSTART-AR.md).
+
 ## What not to translate
 
 - Keys (`bold`, `insertRowAbove`, …) and `lang` codes.
@@ -35,6 +49,7 @@ which is easier to review than blank strings.
 ```bash
 node test/i18n-keys.mjs        # parity and placeholders across lang/ and plugin tables
 node test/lang-template.mjs    # the template covers every key; no unknown keys
+node test/lang-new.mjs         # Spanish and Arabic load, and Arabic is right-to-left
 npm test                       # the editor under each language it ships
 ```
 

@@ -7,14 +7,14 @@
 
 /* ===== auroradocs.js ===== */
 /*!
- * AuroraDocs 1.0.1 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
+ * AuroraDocs 1.0.2 — plain JavaScript WYSIWYG editor, MIT licensed (see LICENSE).
  * No document.execCommand(): every edit is a DOM/Range operation. This file holds the
  * class and lifecycle; the other core files are listed in build-core.js.
  */
 (function (global) {
   'use strict';
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var instanceCounter = 0;
   var pluginRegistry = Object.create(null);
   // Icon markup by source. Only successful fetches are cached, so a failure can be retried.
@@ -143,7 +143,7 @@
     altPromptLabel: 'Describe this image', altPromptSave: 'Save description', altPromptDecorative: 'Decorative',
     altPromptTitle: 'Image needs alt text', altPromptOn: 'Alt-text prompts',
     altPromptHint: 'Say what the image shows, or mark it decorative if it adds nothing.',
-    imageResize: 'Resize and rotate', imageResizeHandle: 'Resize image', imageRotateHandle: 'Rotate image',
+    imageResize: 'Resize and rotate', imageResizeHandle: 'Resize image', imageRotateHandle: 'Rotate image', resizeColumn: 'Resize column',
     imageResizeOn: 'Image resize is on', imageResizeOff: 'Image resize is off',
     imageSlotsLabel: 'Choose image', imageSlotsTitle: 'Image slots', imageSlotsOn: 'Image slots',
     imageSlotsHint: 'Click a marked image to choose a different picture.',
@@ -288,6 +288,7 @@
     id: null,
     lang: 'en',                 // loads <langPath><lang>.json
     langPath: 'lang/',
+    direction: null,            // null follows lang (rtl for ar, he, fa, ur, ...); or 'ltr' | 'rtl' | 'auto'
     strings: null,              // inline string overrides {key: text}
     theme: 'light',             // 'light' | 'dark' | 'hc' (high contrast) | 'custom' | 'auto' (follows data-theme on <body>, or the system colour scheme when absent)
     styles: null,              // CSS variables for the custom theme, e.g. {'--aurora-accent': '#0a0'}
@@ -509,6 +510,21 @@
       return { type: 'web', href: web, text: v };
     }
     return null;
+  }
+
+  // Interface languages written right to left. A base tag such as ar-EG or he-IL matches too.
+  var RTL_LANGS = { ar: 1, he: 1, fa: 1, ur: 1, yi: 1, ps: 1, sd: 1, ug: 1, dv: 1, ckb: 1, ks: 1 };
+
+  /** 'rtl' for a right-to-left interface language, otherwise 'ltr'. */
+  function languageDirection(lang) {
+    var base = String(lang == null ? '' : lang).toLowerCase().replace(/_/g, '-').split('-')[0];
+    return RTL_LANGS[base] ? 'rtl' : 'ltr';
+  }
+
+  /** An explicit direction option, or null when the host lets the language decide. */
+  function optionDirection(value) {
+    var v = value === null || value === undefined ? '' : String(value).toLowerCase().trim();
+    return v === 'ltr' || v === 'rtl' || v === 'auto' ? v : null;
   }
 
   /** Unknown or missing values are the default, so an upgrade cannot silently change a host. */
@@ -1544,6 +1560,15 @@
     warnedLang = Object.create(null);
   };
 
+  /** Gives a dialog, menu or popup mounted under <body> the editor's direction. */
+  AuroraDocs.prototype._panelDirection = function (el) {
+    if (!el || !el.setAttribute) return el;
+    if (this._explicitDirection || this._direction === 'rtl' || this._direction === 'auto') {
+      el.setAttribute('dir', this._direction);
+    }
+    return el;
+  };
+
   AuroraDocs.prototype._loadStrings = function () {
     var self = this;
     var lang = this.options.lang;
@@ -1835,6 +1860,9 @@
       : dataArea ? dataArea.value
       : this.container.innerHTML;
     var placement = ['top', 'bottom', 'left', 'right'].indexOf(o.placement) >= 0 ? o.placement : 'top';
+    var explicitDirection = optionDirection(o.direction);
+    this._direction = explicitDirection || languageDirection(o.lang);
+    this._explicitDirection = !!explicitDirection;
     var self = this;
 
     this.root = make('div', {
@@ -1843,6 +1871,11 @@
       'data-aurora-instance': this.uid,
       'data-markup': this.markup
     });
+    // A right-to-left interface language (or an explicit direction) sets dir on the root, so the
+    // toolbar and content inherit it. Dialogs and body-level panels copy it through _panelDirection.
+    if (this._explicitDirection || this._direction === 'rtl' || this._direction === 'auto') {
+      this.root.setAttribute('dir', this._direction);
+    }
     // A page with several editors needs to tell them apart: name this editor's group from the
     // option, or from the container's own aria-label / aria-labelledby.
     var labelHost = this._hostEl || this.container;
@@ -6884,10 +6917,14 @@
 
 /* ===== aurora-col-resize.js ===== */
 /* AuroraDocs — table column widths.
- * Drag the right edge of a column in the header row to resize it. The width is stored
+ * Drag the right edge of a column in the header row to resize it, or focus the handle and use
+ * Left/Right (Shift for 1 px) as the keyboard alternative to dragging. The width is stored
  * on a <col style="width:…"> inside a <colgroup>, so it is saved with the content and
  * survives sanitising. The handles are not part of the content: they are removed before
  * getHTML() and are never saved.
+ *
+ * The handles are 24 px targets with role="separator", an accessible name and aria-valuenow, so
+ * pointer, keyboard and screen-reader users can all resize a column.
  *
  * Public: tableSetColumnWidth(index, px) on the editor, applying to the table at the caret.
  */
@@ -6977,6 +7014,15 @@
     return idx + Math.max(1, cell.colSpan | 0) - 1;
   }
 
+  /** Largest width the column at index can take without squeezing the other columns. */
+  function columnRoom(editor, table, index) {
+    var cells = table.rows[0] ? table.rows[0].cells : [];
+    var total = 0;
+    for (var i = 0; i < cells.length; i++) total += Math.max(1, cells[i].colSpan | 0);
+    var others = Math.max(0, total - 1);
+    return Math.max(MIN_WIDTH, editor.editable.clientWidth - 24 - others * MIN_WIDTH);
+  }
+
   /** Adds a handle on the right edge of each header cell in the first row. */
   function addHandles(editor) {
     removeHandles(editor);
@@ -6988,10 +7034,17 @@
         var handle = document.createElement('div');
         handle.className = HANDLE_CLASS;
         handle.setAttribute('contenteditable', 'false');
-        handle.setAttribute('aria-hidden', 'true');
+        // A focusable separator: arrow keys resize, and a screen reader gets the column width.
+        handle.setAttribute('role', 'separator');
+        handle.setAttribute('aria-orientation', 'vertical');
+        handle.setAttribute('tabindex', '0');
+        handle.setAttribute('aria-label', editor.t('resizeColumn'));
+        handle.setAttribute('aria-valuemin', String(MIN_WIDTH));
         handle._cell = cell;
         handle._table = table;
+        handle._editor = editor;
         placeHandle(handle, cell, table);
+        handle.addEventListener('keydown', function (e) { onHandleKey(e, handle); });
         table.appendChild(handle);
       });
     });
@@ -7001,9 +7054,46 @@
   function placeHandle(handle, cell, table) {
     var tr = table.getBoundingClientRect();
     var cr = cell.getBoundingClientRect();
-    handle.style.left = (cr.right - tr.left - 3) + 'px';
+    // The handle is 24 px wide with its visible line centred on the cell edge.
+    handle.style.left = (cr.right - tr.left - 12) + 'px';
     handle.style.top = '0px';
     handle.style.height = tr.height + 'px';
+    var index = columnIndex(cell);
+    var width = Math.round(columnWidth(table, index));
+    if (width > 0) handle.setAttribute('aria-valuenow', String(width));
+    if (handle._editor) {
+      handle.setAttribute('aria-valuemax', String(Math.round(columnRoom(handle._editor, table, index))));
+    }
+  }
+
+  /** Arrow keys resize the focused column: 10 px, or 1 px with Shift. */
+  function onHandleKey(e, handle) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var table = handle._table, cell = handle._cell, editor = handle._editor;
+    if (!table || !cell || !editor || !editor.editable.contains(table)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var index = columnIndex(cell);
+    var before = columnWidth(table, index, true);
+    if (!(before > 0)) return;
+    var step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 10);
+    var room = columnRoom(editor, table, index);
+    var want = Math.max(MIN_WIDTH, Math.min(room, Math.round(before) + step));
+    if (want === Math.round(before)) return;
+    setWidth(table, index, want);
+    editor.afterEdit();
+    // afterEdit emits 'change', which rebuilds the handles; focus the rebuilt handle for the
+    // same cell so keyboard resizing continues. Match the cell first, then the table and column.
+    var next = null;
+    editor.editable.querySelectorAll('.' + HANDLE_CLASS).forEach(function (h) {
+      if (h._cell === cell) next = h;
+    });
+    if (!next) {
+      editor.editable.querySelectorAll('.' + HANDLE_CLASS).forEach(function (h) {
+        if (!next && h._table === table && columnIndex(h._cell) === index) next = h;
+      });
+    }
+    if (next) next.focus();
   }
 
   function removeHandles(editor) {
@@ -7047,7 +7137,6 @@
       drag = null;
       document.body.style.cursor = '';
       self.afterEdit();
-      addHandles(self);
     });
 
     // Keep the handles in place when the content or the window changes, and keep each
@@ -9347,20 +9436,45 @@
 
   P._openToolbarMore = function () {
     var self = this;
+    // Mirror the hidden bar buttons so a folded command keeps its icon, disabled state and active look.
+    var hidden = {};
+    Array.prototype.forEach.call(this.toolbar.querySelectorAll('[data-cmd]'), function (node) {
+      hidden[node.getAttribute('data-cmd')] = node;
+    });
     var box = make('div', { class: 'aurora-more-menu', role: 'menu', 'aria-label': this.t('toolbarMore') });
     this._flatHidden.forEach(function (name) {
       var cmd = self.commands.get(name);
       if (!cmd) return;
       var sc = self._shortcutFor(cmd);
-      var b = make('button', { type: 'button', class: 'aurora-more-item', role: 'menuitem' }, [
-        make('span', { text: self.t(cmd.label || cmd.name) })
+      var ref = hidden[name];
+      var iconName = cmd.icon || cmd.name;
+      var iconWrap = make('span', { class: 'aurora-more-icon', 'aria-hidden': 'true' });
+      var icon = self._iconNode(iconName);
+      if (icon) iconWrap.appendChild(icon);
+      else iconWrap.setAttribute('data-icon-name', iconKey(iconName));
+      var b = make('button', { type: 'button', class: 'aurora-more-item', role: 'menuitem', 'data-cmd': cmd.name }, [
+        iconWrap,
+        make('span', { class: 'aurora-more-label', text: self.t(cmd.label || cmd.name) })
       ]);
+      if (ref && ref.disabled) b.disabled = true;
+      if (ref && ref.getAttribute('aria-pressed') === 'true') {
+        b.classList.add('is-active');
+        b.setAttribute('aria-current', 'true');
+      }
       if (sc) b.appendChild(make('kbd', { text: self._shortcutLabel(sc) }));
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      b.addEventListener('click', function () { self._closePopover(); self._runCommand(cmd, self._flatMore); });
+      b.addEventListener('click', function () {
+        self._closePopover();
+        // The item left with the menu; put focus on the More button before the command runs so a
+        // command that does not move focus itself keeps a keyboard stop. Dialogs and panels that
+        // move focus take over from here.
+        if (self._flatMore && self._flatMore.focus) self._flatMore.focus({ preventScroll: true });
+        self._runCommand(cmd, self._flatMore);
+      });
       box.appendChild(b);
     });
     this._openPopover_(this._flatMore, box, { name: 'toolbarMore', panelRole: 'menu' });
+    this._hydrateIcons([box]);
   };
 
   P.openToolbarCustomize = function () {
@@ -9891,7 +10005,9 @@
     var ribbonField = ribbon && (cmd.type === 'block' || cmd.type === 'font' || cmd.type === 'color' || cmd.name === 'justify');
     if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
-      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
+      type: 'button', class: 'aurora-btn aurora-btn-pop' + (cmd.type === 'color' ? ' aurora-btn-color' : '') +
+        (cmd.type === 'block' || cmd.type === 'font' ? ' aurora-btn-field' : '') +
+        (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
       'data-tooltip': tip, 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     if (!icon) pop.setAttribute('data-icon-name', iconKeyName);
@@ -10020,6 +10136,15 @@
         && !node.classList.contains('aurora-menubtn')) {
         var fresh = self._buildControl(cmd);
         if (fresh && !fresh.getAttribute('data-icon-name')) {
+          // The bar's fold list holds node references. Swap in the fresh control and keep its
+          // folded state, or later resizes read detached nodes and lose the command.
+          fresh.hidden = node.hidden;
+          if (self._flatGroups) {
+            self._flatGroups.forEach(function (g) {
+              var at = g.nodes.indexOf(node);
+              if (at >= 0) g.nodes[at] = fresh;
+            });
+          }
           node.parentNode.replaceChild(fresh, node);
           return true;
         }
@@ -10320,6 +10445,7 @@
     // the editor root, so the panel carries those classes and the editor's CSS variables itself.
     var placement = this.options.placement === 'right' ? 'right' : 'left';
     tb.classList.add('aurora', 'aurora-tb-' + placement, 'aurora-side-panel', this._panelTheme(), 'aurora-tb-show');
+    if (this._panelDirection) this._panelDirection(tb);
     if (this.root && this.root.style.cssText) tb.setAttribute('style', this.root.style.cssText);
     tb.setAttribute('role', 'toolbar');
     document.body.appendChild(tb);
@@ -10504,9 +10630,15 @@
     var role = cmd && cmd.panelRole ? cmd.panelRole : 'menu';
     var pop = make('div', { class: 'aurora-popover', role: role, 'aria-label': this.t(cmd && cmd.label || 'more') });
     pop.appendChild(content);
+    // The panel itself carries the menu role. A menu container inside it would nest menus and for
+    // example make Orca announce "menu" twice, so the inner container stays plain structure.
+    if (role === 'menu' && content && content.getAttribute && content.getAttribute('role') === 'menu') {
+      content.removeAttribute('role');
+    }
     // Like the context menu, the panel sits on <body> with fixed positioning, so the editor's
     // overflow:clip can't cut it off. It carries the editor's theme class to get the same colours.
     pop.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(pop);
     pop.style.position = 'fixed';
     document.body.appendChild(pop);
     // A panel can measure its own sticky header once it is in the page.
@@ -10549,6 +10681,29 @@
         }
         return;
       }
+      // Inside an open menu, Arrow keys, Home and End move between its enabled items and wrap at
+      // the ends, the same way the context menu does. Other panels keep their own key handling.
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && e.target && e.target.closest) {
+        var item = e.target.closest('.aurora-popover [role="menuitem"], .aurora-popover [role="menuitemradio"]');
+        if (item && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
+          var pop = item.closest('.aurora-popover');
+          var items = pop ? Array.prototype.filter.call(pop.querySelectorAll('[role="menuitem"], [role="menuitemradio"]'), function (el) {
+            if (el.disabled || el.hidden || el.tabIndex < 0) return false;
+            if (el.closest('[hidden]')) return false;
+            var rect = el.getBoundingClientRect();
+            return rect.width > 0 || rect.height > 0;
+          }) : [];
+          if (items.length) {
+            e.preventDefault();
+            e.stopPropagation();
+            var at = items.indexOf(item);
+            var next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+              : e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+            items[next].focus();
+          }
+          return;
+        }
+      }
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
@@ -10586,7 +10741,10 @@
     }, 0);
     // Menu and list items can name icons the bar does not draw, so fill those in too.
     this._hydrateIcons([pop]);
-    var first = pop.querySelector('button,input,select');
+    // A single-choice list opens on its current value, so the highlight marks the active choice.
+    // Command menus opt out and keep the first item, because their checked items are active commands.
+    var first = pop.querySelector('.aurora-popover-list:not([data-open-first]) [role="menuitemradio"][aria-checked="true"]')
+      || pop.querySelector('button,input,select');
     if (first) first.focus();
     return pop;
   };
@@ -10626,6 +10784,7 @@
    */
   P._attachInlinePopup = function (popup) {
     popup.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(popup);
     popup.style.position = 'fixed';
     if (popup.parentNode !== document.body) document.body.appendChild(popup);
     return popup;
@@ -10667,11 +10826,12 @@
     if (o.el.parentNode) o.el.parentNode.removeChild(o.el);
   };
 
-  /** Builds a list popover of items: [{label, value, style, checked, onPick}] */
-  P._listPopover = function (items, onPick) {
+  /** Builds a list popover of items: [{label, value, style, checked, onPick}]. { focusFirst } opens on the first item. */
+  P._listPopover = function (items, onPick, opts) {
     var self = this;
     // The items are menu items, so they sit in their own menu. A panel may hold other controls around it.
     var list = make('div', { class: 'aurora-popover-list', role: 'menu' });
+    if (opts && opts.focusFirst) list.setAttribute('data-open-first', 'true');
     items.forEach(function (it) {
       var content = [];
       // An optional icon name shows the same icon as the matching toolbar button.
@@ -10690,7 +10850,11 @@
       if (it.shortcut) btn.setAttribute('aria-keyshortcuts', self._ariaKeys(it.shortcut));
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function () {
+        var owner = self._openPopover && self._openPopover.owner;
         self._closePopover();
+        // The focused item left with the popover; fall back to the control that opened it so
+        // commands that do not open a dialog or move focus keep a keyboard stop.
+        if (owner && owner.focus) owner.focus({ preventScroll: true });
         self._restoreRange();
         onPick(it.value, it);
       });
@@ -10729,7 +10893,7 @@
           var target = ed.commands.get(value);
           // Anchor a popover-only item to the menu's own button, so its panel opens where the menu was.
           if (target) ed._runCommand(target, ed.toolbar.querySelector('[data-cmd="' + def.name + '"]'));
-        });
+        }, { focusFirst: true });
       }
     };
   };
@@ -10885,6 +11049,7 @@
     var menu = make('div', { class: 'aurora-contextmenu', role: hasControls ? 'region' : 'menu', 'aria-label': 'Editor menu', 'data-aurora-menu': this.uid });
     // The menu sits on <body>, outside the editor, so it carries the editor's theme class to get the same colours.
     menu.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(menu);
     items.forEach(function (it) {
       // A separator only divides two items: skip one at the start or end, or next to another separator.
       if (it.sep) { if (menu.children.length && menu.lastChild.tagName !== 'HR') menu.appendChild(make('hr')); return; }
@@ -11239,6 +11404,7 @@
     var overlay = make('div', { class: 'aurora-palette-overlay' });
     var panel = make('div', { class: 'aurora-command-palette ' + this._panelTheme(),
       role: 'dialog', 'aria-modal': 'true', 'aria-label': this.t('commandPalette') });
+    if (this._panelDirection) this._panelDirection(panel);
     var input = make('input', { type: 'search', class: 'aurora-command-search', placeholder: this.t('commandPalettePlaceholder'),
       'aria-label': this.t('commandPalette'), role: 'combobox', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
       'aria-haspopup': 'listbox', 'aria-controls': 'aurora-command-list-' + this.uid });
@@ -11733,6 +11899,8 @@
       'data-modal': type
     }, extraAttrs || {});
     var dlg = make(tag, attrs);
+    // Dialogs live under <body>, so they carry the editor's direction beside its theme.
+    if (self._panelDirection) self._panelDirection(dlg);
     // Animation: per-dialog options win over the editor's dialog options.
     var openT = DIALOG_TRANSITIONS.indexOf(dcfg.openTransition) >= 0 ? dcfg.openTransition : 'fade-zoom';
     var closeT = DIALOG_TRANSITIONS.indexOf(dcfg.closeTransition) >= 0 ? dcfg.closeTransition : openT;
@@ -11751,6 +11919,7 @@
     box.appendChild(head); box.appendChild(body); box.appendChild(foot);
     dlg.appendChild(box);
     dlg.setAttribute('aria-labelledby', titleId);
+    dlg.addEventListener('keydown', function (e) { trapDialogTab(dlg, e); });
     return { dlg: dlg, head: head, body: body, foot: foot, close: close, box: box };
   }
 
@@ -11779,6 +11948,7 @@
 
     var api = {
       dialog: dlg.dlg, body: body, foot: foot, editor: this, opts: opts,
+      focusTarget: null, focusSelect: false,
       close: function () { self._closeModal(dlg.dlg); },
       setResult: function (v) { dlg.dlg._result = v; }
     };
@@ -11798,8 +11968,11 @@
     this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver, opener: opener });
     if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
-    var focusTarget = body.querySelector('input,select,textarea,button');
-    if (focusTarget) focusTarget.focus();
+    var focusTarget = api.focusTarget || firstControl(body);
+    if (focusTarget) {
+      focusTarget.focus();
+      if (api.focusSelect && focusTarget.select) focusTarget.select();
+    }
     return api;
   };
 
@@ -11816,7 +11989,9 @@
     var opener = activeOpener(self);
     var saved = this._currentRange();
     var shellId = this.ns + '-abmodal-' + (++seq);
-    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
+    // AuroraBox hosts this in a native <dialog>, which already gives the modal dialog role and
+    // name. A second role="dialog" inside it would nest dialogs and announce the name twice.
+    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId });
     var dlg = shell.dlg, body = shell.body, foot = shell.foot;
     var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false, opener: opener };
     var result;
@@ -11828,6 +12003,7 @@
       if (entry.done) return;
       entry.done = true;
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
+      if (entry.removeOpened) { entry.removeOpened(); entry.removeOpened = null; }
       document.removeEventListener('aurorabox:content', onContent);
       document.removeEventListener('aurorabox:closed', onOurLevelClosed);
       // Parity with the native engine, where the dialog fires a close event on teardown.
@@ -11869,8 +12045,22 @@
       // Remember the AuroraBox stack level that hosts this dialog, so the
       // aurorabox:closed handler can tell our level's close from another's.
       entry.levelDlg = dlg.closest('dialog');
-      var focusTarget = body.querySelector('input,select,textarea,button');
-      if (focusTarget) focusTarget.focus();
+      // AuroraBox focuses the dialog's first button (the header Close button) after it opens.
+      // Move focus to the requested or first visible body control once that has happened.
+      var onOpened = function () {
+        document.removeEventListener('aurorabox:opened', onOpened);
+        entry.removeOpened = null;
+        if (!entry.opened || entry.done) return;
+        var active = document.activeElement;
+        if (!api.focusTarget && active && body.contains(active)) return;
+        var focusTarget = api.focusTarget || firstControl(body);
+        if (focusTarget) {
+          focusTarget.focus();
+          if (api.focusSelect && focusTarget.select) focusTarget.select();
+        }
+      };
+      entry.removeOpened = function () { document.removeEventListener('aurorabox:opened', onOpened); };
+      document.addEventListener('aurorabox:opened', onOpened);
     }
     entry.close = function () {
       if (entry.done) return;
@@ -11880,6 +12070,7 @@
 
     var api = {
       dialog: dlg, body: body, foot: foot, editor: self, opts: opts,
+      focusTarget: null, focusSelect: false,
       close: entry.close,
       setResult: function (v) { result = v; }
     };
@@ -12048,6 +12239,50 @@
       control.focus();
       if (select && control.select) control.select();
     }, 0);
+  }
+  /** Focusable controls inside a dialog shell, in tab order, skipping hidden or disabled ones. */
+  function dialogStops(container) {
+    if (!container) return [];
+    var list = container.querySelectorAll('button, input, select, textarea, a[href], [tabindex]');
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.disabled || el.hidden || el.tabIndex < 0) continue;
+      if (el.type === 'hidden') continue;
+      if (el.closest && el.closest('[hidden], [aria-hidden="true"]')) continue;
+      if (!el.getClientRects().length) continue;
+      out.push(el);
+    }
+    return out;
+  }
+  /** Keeps Tab and Shift+Tab inside the dialog shell instead of dropping focus on the page body. */
+  function trapDialogTab(container, e) {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (!container.contains(e.target)) return;
+    var stops = dialogStops(container);
+    if (!stops.length) return;
+    var first = stops[0], last = stops[stops.length - 1];
+    if (e.shiftKey) {
+      if (e.target === first) {
+        e.preventDefault(); e.stopPropagation(); last.focus();
+      }
+    } else if (e.target === last) {
+      e.preventDefault(); e.stopPropagation(); first.focus();
+    }
+  }
+  /** The first body control a keyboard user can see and reach, skipping hidden or disabled ones. */
+  function firstControl(body) {
+    if (!body) return null;
+    var list = body.querySelectorAll('input,select,textarea,button');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.disabled || el.hidden || el.tabIndex < 0) continue;
+      if (el.type === 'hidden') continue;
+      if (el.closest && el.closest('[hidden]')) continue;
+      if (!el.getClientRects().length) continue;
+      return el;
+    }
+    return null;
   }
   function text(value) { return value == null ? '' : String(value); }
   function trim(value) { return text(value).trim(); }
@@ -12515,6 +12750,9 @@
         api.editor.afterEdit();
         api.close();
       });
+      // The URL field is where the link dialog starts, not the link-suggest search box or Close button.
+      api.focusTarget = url;
+      api.focusSelect = true;
     });
 
     this.registerModal('video', function (api, opts) { buildMediaModal.call(this, api, opts, 'video'); });
@@ -12943,14 +13181,22 @@
         popover: function (ed) {
           var sizes = ed.options.fontSizes || [];
           var units = ed.options.fontUnits || ['px'];
+          var curSize = ed.getFontAtCaret().size || '';
+          var values = sizes.map(function (s) { return s + 'px'; });
+          // The current size is marked even when it comes from CSS or a custom value, so the menu
+          // shows which size is active instead of an unchecked list.
+          if (curSize && values.indexOf(curSize) < 0) {
+            values.push(curSize);
+            values.sort(function (a, b) { return parseFloat(a) - parseFloat(b); });
+          }
           var wrap = AuroraDocs.make('div', { class: 'aurora-palette-title-wrap' });
-          var list = ed._listPopover(sizes.map(function (s) {
-            return { label: s + 'px', value: s + 'px', checked: false };
+          var list = ed._listPopover(values.map(function (v) {
+            return { label: v, value: v, checked: v === curSize };
           }), function (v) { ed.applyInlineStyle('font-size', v); });
           var unitSel = AuroraDocs.make('select', { 'aria-label': ed.t('fontUnit') }, units.map(function (u) {
             return AuroraDocs.make('option', { value: u, text: u });
           }));
-          var custom = AuroraDocs.make('input', { type: 'number', min: '1', step: '1', value: '16', 'aria-label': ed.t('size'), style: { width: '64px' } });
+          var custom = AuroraDocs.make('input', { type: 'number', min: '1', step: '1', value: String(parseFloat(curSize) || 16), 'aria-label': ed.t('size'), style: { width: '64px' } });
           var apply = AuroraDocs.make('button', { type: 'button', text: ed.t('applyFont') });
           apply.addEventListener('click', function () {
             ed._closePopover(); ed._restoreRange();

@@ -19,9 +19,14 @@
   --aurora-muted: #5f6673; /* 4.5:1 or better on white and the panel backgrounds */
   --aurora-border: #d0d5dd;
   --aurora-tb-bg: #f4f6f9;
-  --aurora-btn-hover: #e3e8ef;
+  --aurora-toolbar-bg: #ffffff;
+  --aurora-toolbar-rule: #e5e9f0;
+  --aurora-tb-shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  --aurora-btn-hover: #eef1f6;
   --aurora-btn-active: #cdd6e3;
   --aurora-accent: #4f46e5;
+  --aurora-accent-soft: #eef2ff;
+  --aurora-accent-fg: #3730a3;
   --aurora-dirty: #9a5200; /* 5.2:1 on the light status bar (WCAG AA for small text) */
   --aurora-saved: #10b981;
   --aurora-status-bg: #eef1f5;
@@ -58,8 +63,13 @@
   --aurora-muted: #9aa3b2;
   --aurora-border: #3a4150;
   --aurora-tb-bg: #242932;
+  --aurora-toolbar-bg: #20252d;
+  --aurora-toolbar-rule: #343b48;
+  --aurora-tb-shadow: 0 1px 2px rgba(0, 0, 0, .35);
   --aurora-btn-hover: #323945;
   --aurora-btn-active: #3f4858;
+  --aurora-accent-soft: #312e81;
+  --aurora-accent-fg: #c7d2fe;
   --aurora-status-bg: #20242c;
   --aurora-highlight: #854d0e;
   --aurora-diff-add-bg: #14351f;
@@ -75,9 +85,14 @@
   --aurora-muted: #1f2328;
   --aurora-border: #000000;
   --aurora-tb-bg: #ffffff;
+  --aurora-toolbar-bg: #ffffff;
+  --aurora-toolbar-rule: #000000;
+  --aurora-tb-shadow: none;
   --aurora-btn-hover: #e6e6e6;
   --aurora-btn-active: #bfbfbf;
   --aurora-accent: #000000;
+  --aurora-accent-soft: #000000;
+  --aurora-accent-fg: #ffffff;
   --aurora-status-bg: #f2f2f2;
   --aurora-code-bg: #000000;
   --aurora-code-fg: #ffffff;
@@ -99,56 +114,65 @@
 .aurora-btn.has-icon .aurora-btn-text { display: none; }
 .aurora-body { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .aurora-toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0;
-  padding: 4px 6px; background: var(--aurora-tb-bg);
-  border-bottom: 1px solid var(--aurora-border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0;
+  padding: 6px 8px; background: var(--aurora-toolbar-bg);
+  border-bottom: 1px solid var(--aurora-border); box-shadow: var(--aurora-tb-shadow);
   /* Stays at the top of the page while the content scrolls beneath it. */
   position: sticky; top: 0; z-index: 4;
 }
-/* The folded fullscreen bar on a phone needs the overflow fold to be real: a button's own
-   `display` beats the browser's rule for `[hidden]`, so without this the open bar showed every
-   command on five wrapped rows. The other bars keep their long-standing layout, which the suite
-   checks as it is. */
-.aurora.aurora-fs-compact .aurora-toolbar [hidden] { display: none; }
+/* A folded control, group or separator must leave the layout: a button's own `display` beats
+   the browser's rule for `[hidden]`, so without this the overflow fold still showed every command
+   on wrapped rows. */
+.aurora-toolbar [hidden], .aurora.aurora-fs-compact .aurora-toolbar [hidden] { display: none; }
 /* Each semantic toolbar group is one flex item, so a divider never splits a group mid-wrap. */
 .aurora-toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
 .aurora.aurora-tb-left .aurora-toolbar-group, .aurora.aurora-tb-right .aurora-toolbar-group {
   flex-direction: column; flex-wrap: nowrap; flex: 0 0 auto;
 }
-.aurora-toolbar-more { font-weight: 700; }
+.aurora-toolbar-more { font-weight: 600; font-size: 16px; line-height: 1; letter-spacing: 1px; }
 .aurora-more-menu {
-  display: flex; flex-direction: column; min-width: 210px; max-height: min(70vh, 420px); overflow: auto; padding: 4px;
+  display: flex; flex-direction: column; gap: 1px; min-width: 230px; max-height: min(70vh, 420px); overflow: auto; padding: 0;
 }
 .aurora-more-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%;
-  padding: 6px 9px; border: 0; border-radius: 4px; background: transparent; color: inherit;
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 9px; border: 0; border-radius: 6px; background: transparent; color: inherit;
   font: inherit; text-align: start; cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
 }
 .aurora-more-item:hover, .aurora-more-item:focus-visible { background: var(--aurora-btn-hover); }
-.aurora-more-item kbd { font: 11px/1.2 var(--aurora-font); color: var(--aurora-muted); }
+.aurora-more-item:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
+.aurora-more-item[disabled] { opacity: .45; cursor: not-allowed; }
+.aurora-more-item[disabled]:hover { background: transparent; }
+.aurora-more-item.is-active, .aurora-more-item.is-active:hover { background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); }
+.aurora-more-icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: 0 0 16px; color: var(--aurora-muted); }
+.aurora-more-icon .aurora-icon { display: inline-flex; width: 16px; height: 16px; }
+.aurora-more-icon .aurora-icon svg { width: 100%; height: 100%; }
+.aurora-more-label { flex: 1 1 auto; min-width: 0; }
+.aurora-more-item kbd { margin-left: auto; padding-left: 16px; font: 11px/1.2 var(--aurora-font); color: var(--aurora-muted); white-space: nowrap; }
 .aurora-mode-chip {
-  align-self: center; padding: 2px 8px; border: 1px solid var(--aurora-border); border-radius: 999px;
-  background: var(--aurora-btn-active); color: var(--aurora-fg); font-size: 11px; line-height: 1.5; white-space: nowrap;
+  align-self: center; padding: 3px 9px; border: 1px solid transparent; border-radius: 999px;
+  background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap;
 }
 
 /* Text menus (toolbarStyle: 'text'): the menus read as a menu bar across the top. */
 .aurora-menubtn {
-  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; color: var(--aurora-fg);
-  white-space: nowrap; line-height: 1.2;
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--aurora-fg);
+  white-space: nowrap; line-height: 1.2; transition: background-color .15s ease, color .15s ease;
 }
-.aurora-menubtn:hover, .aurora-menubtn[aria-expanded="true"] { background: var(--aurora-btn-hover); }
+.aurora-menubtn:hover { background: var(--aurora-btn-hover); }
+.aurora-menubtn[aria-expanded="true"] { background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); }
 .aurora-menubtn:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-menubtn .aurora-icon { width: var(--aurora-icon-size); height: var(--aurora-icon-size); display: inline-block; flex: 0 0 auto; }
 .aurora-menubtn .aurora-icon svg { width: 100%; height: 100%; }
-.aurora-menubar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; width: 100%; min-width: 0; border-bottom: 1px solid var(--aurora-border); padding: 0 0 4px; margin-bottom: 4px; }
+.aurora-menubar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: 100%; min-width: 0; border-bottom: 1px solid var(--aurora-toolbar-rule); padding: 0 0 4px; margin-bottom: 2px; }
 .aurora-menubtn { min-width: 0; }
 .aurora-menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-menubtn .aurora-mnemonic { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
 /* The shortcut letter stands out while its menu is open or focused, so the key is easy to see. */
 .aurora-menubtn[aria-expanded="true"] .aurora-mnemonic,
 .aurora-menubtn:focus-visible .aurora-mnemonic {
-  color: var(--aurora-accent); font-weight: 700; text-decoration-thickness: 2px;
+  color: var(--aurora-accent-fg); font-weight: 700; text-decoration-thickness: 2px;
 }
 /* Commands that stay on the bar (such as Code view) keep their icon buttons beside the menus. */
 .aurora-toolbar .aurora-menubtn + .aurora-btn { margin-left: 4px; }
@@ -158,7 +182,7 @@
 .aurora-toolbar.aurora-ribbon { display: block; padding: 0; }
 .aurora-ribbon-tabs {
   display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0;
-  background: var(--aurora-tb-bg); border-bottom: 1px solid var(--aurora-border);
+  background: var(--aurora-toolbar-bg); border-bottom: 1px solid var(--aurora-border);
 }
 .aurora-ribbon-tablist {
   display: flex; align-items: flex-end; gap: 2px; flex: 1 1 auto; min-width: 0;
@@ -229,7 +253,7 @@
 /* Quick Access: small, always-visible commands above the tabs. */
 .aurora-ribbon-qat {
   display: flex; align-items: center; gap: 2px; padding: 3px 6px;
-  background: var(--aurora-tb-bg); border-bottom: 1px solid var(--aurora-border);
+  background: var(--aurora-toolbar-bg); border-bottom: 1px solid var(--aurora-border);
 }
 .aurora-qat-btn { width: 26px; height: 26px; min-width: 26px; padding: 2px; border-radius: 4px; }
 .aurora-qat-btn .aurora-icon { width: 16px; height: 16px; }
@@ -407,8 +431,8 @@
 .aurora.aurora-tb-left .aurora-toolbar.aurora-tb-collapsed, .aurora.aurora-tb-right .aurora-toolbar.aurora-tb-collapsed { display: none; }
 .aurora-toolbar.aurora-side-panel {
   z-index: 1000; width: 46px; box-sizing: border-box; overflow-y: auto; overflow-x: hidden;
-  background: var(--aurora-tb-bg); border: 1px solid var(--aurora-border); border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .18); display: flex !important; flex-direction: column;
+  background: var(--aurora-toolbar-bg); border: 1px solid var(--aurora-border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18); display: flex !important; flex-direction: column;
 }
 .aurora-toolbar.aurora-side-panel .aurora-sep { width: 22px; height: 1px; margin: 4px auto; }
 /* The panel is the toolbar itself, so the descendant rules above do not reach it; these match the layout's icon-only rules. */
@@ -461,14 +485,54 @@
 /* ---------- Buttons ---------- */
 .aurora-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
-  min-width: 30px; height: 30px; padding: 0 6px; margin: 0;
-  border: 1px solid transparent; border-radius: 4px; background: transparent;
+  min-width: 32px; height: 32px; padding: 0 7px; margin: 0;
+  border: 1px solid transparent; border-radius: 7px; background: transparent;
   color: inherit; font: inherit; font-size: 13px; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 }
 .aurora-btn:hover { background: var(--aurora-btn-hover); }
+.aurora-btn:active { background: var(--aurora-btn-active); }
 .aurora-btn:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
-.aurora-btn[aria-pressed="true"] { background: var(--aurora-btn-active); border-color: var(--aurora-border); }
+.aurora-btn[aria-pressed="true"], .aurora-btn[aria-expanded="true"] {
+  background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); border-color: var(--aurora-accent);
+}
+.aurora-btn[aria-pressed="true"]:hover, .aurora-btn[aria-expanded="true"]:hover { background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); }
 .aurora-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.aurora-btn[disabled]:hover { background: transparent; }
+/* Dropdown controls show a down arrow on the right, so their click opens a panel. The arrow uses
+   ::before, so a host page tooltip on ::after does not replace it on hover. */
+.aurora-toolbar:not(.aurora-ribbon):not(.aurora-side-panel) .aurora-btn-pop { padding-inline-end: 20px; }
+.aurora-toolbar:not(.aurora-ribbon):not(.aurora-side-panel) .aurora-btn-pop::before {
+  content: ''; position: absolute; inset-inline-end: 7px; top: 50%; margin-top: -2px;
+  width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-top: 5px solid currentColor; opacity: .65; pointer-events: none;
+}
+.aurora-toolbar:not(.aurora-ribbon):not(.aurora-side-panel) .aurora-btn-pop.aurora-btn-color .aurora-swatch-bar { right: 19px; }
+/* Field-like controls for the font, size and style selectors. */
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn-field {
+  justify-content: flex-start; gap: 5px; border-color: var(--aurora-border); background: var(--aurora-toolbar-bg);
+}
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn-field:hover { background: var(--aurora-btn-hover); }
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn-field[aria-expanded="true"],
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn-field[aria-expanded="true"]:hover {
+  background: var(--aurora-accent-soft); color: var(--aurora-accent-fg); border-color: var(--aurora-accent);
+}
+.aurora-toolbar:not(.aurora-ribbon) .aurora-btn-field .aurora-btn-text { font-weight: 500; }
+/* The narrow vertical side rail keeps icon-only buttons: no room for an arrow. On phones the side
+   toolbar becomes a horizontal row, so the arrow rules above apply there. */
+@media (min-width: 641px) {
+  .aurora.aurora-tb-left .aurora-toolbar .aurora-btn-pop,
+  .aurora.aurora-tb-right .aurora-toolbar .aurora-btn-pop { padding-inline-end: 7px; }
+  .aurora.aurora-tb-left .aurora-toolbar .aurora-btn-pop::before,
+  .aurora.aurora-tb-right .aurora-toolbar .aurora-btn-pop::before { display: none; }
+  .aurora.aurora-tb-left .aurora-toolbar .aurora-btn-pop.aurora-btn-color .aurora-swatch-bar,
+  .aurora.aurora-tb-right .aurora-toolbar .aurora-btn-pop.aurora-btn-color .aurora-swatch-bar { right: 8px; }
+}
+/* The narrow side rail and its panel keep icon-only buttons without field borders. */
+.aurora.aurora-tb-left .aurora-toolbar .aurora-btn-field,
+.aurora.aurora-tb-right .aurora-toolbar .aurora-btn-field,
+.aurora-toolbar.aurora-side-panel .aurora-btn-field { border-color: transparent; background: transparent; justify-content: center; gap: 0; }
+.aurora.aurora-tb-bottom .aurora-toolbar { box-shadow: none; }
 .aurora-btn .aurora-icon { width: var(--aurora-icon-size); height: var(--aurora-icon-size); display: inline-block; }
 .aurora-btn .aurora-icon svg { width: 100%; height: 100%; }
 .aurora-btn-text { white-space: nowrap; }
@@ -516,6 +580,9 @@
   /* Start edge: left for left-to-right text, right for right-to-left text (set with dir). */
   text-align: start;
 }
+/* The editing area is a Tab stop. Show where focus is when it arrives from the keyboard, without a
+   ring around every click that places the caret. */
+.aurora-editable:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 .aurora-editable:empty::before { content: attr(data-placeholder); color: var(--aurora-muted); }
 .aurora-editable img, .aurora-editable video { max-width: 100%; height: auto; }
 .aurora-editable figure { margin: 1em 0; }
@@ -705,7 +772,7 @@
 }
 .aurora-status output { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-status .aurora-left { flex: 1 1 auto; min-width: 0; }
-.aurora-status .aurora-right { flex: 0 0 auto; text-align: right; }
+.aurora-status .aurora-right { flex: 0 0 auto; margin-inline-start: auto; text-align: right; }
 .aurora-status .aurora-left input { font: inherit; padding: 1px 4px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); width: 140px; }
 .aurora-status .aurora-left button { font: inherit; padding: 1px 8px; }
 .aurora-status .aurora-left .aurora-search-count { margin: 0 6px; }
@@ -717,29 +784,35 @@
 /* Toolbar panels sit on <body> (fixed), outside the editor, so they set the theme variables themselves. */
 .aurora-popover, .aurora-popover.aurora-theme-light {
   --aurora-bg: #ffffff; --aurora-fg: #1d1f23; --aurora-border: #d0d5dd;
-  --aurora-accent: #4f46e5; --aurora-muted: #5f6673; --aurora-btn-hover: #e3e8ef;
+  --aurora-accent: #4f46e5; --aurora-accent-soft: #eef2ff; --aurora-accent-fg: #3730a3;
+  --aurora-muted: #5f6673; --aurora-btn-hover: #e3e8ef;
   --aurora-btn-active: #cdd6e3; --aurora-radius: 6px;
   --aurora-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-family: var(--aurora-font);
 }
 .aurora-popover.aurora-theme-dark {
   --aurora-bg: #1b1e24; --aurora-fg: #e6e8ec; --aurora-border: #3a4150;
-  --aurora-accent: #6366f1; --aurora-muted: #9aa3b2; --aurora-btn-hover: #323945; --aurora-btn-active: #3f4858;
+  --aurora-accent: #6366f1; --aurora-accent-soft: #312e81; --aurora-accent-fg: #c7d2fe;
+  --aurora-muted: #9aa3b2; --aurora-btn-hover: #323945; --aurora-btn-active: #3f4858;
 }
 .aurora-popover.aurora-theme-hc {
   --aurora-bg: #ffffff; --aurora-fg: #000000; --aurora-border: #000000;
-  --aurora-accent: #000000; --aurora-muted: #1f2328; --aurora-btn-hover: #e6e6e6; --aurora-btn-active: #bfbfbf;
+  --aurora-accent: #000000; --aurora-accent-soft: #000000; --aurora-accent-fg: #ffffff;
+  --aurora-muted: #1f2328; --aurora-btn-hover: #e6e6e6; --aurora-btn-active: #bfbfbf;
 }
 .aurora-popover {
   position: fixed; z-index: 10001; min-width: 180px; overflow: auto;   /* above the fullscreen editor (10000). No fixed cap: _positionPopover limits height to the screen */
-  padding: 4px; border: 1px solid var(--aurora-border); border-radius: var(--aurora-radius);
-  background: var(--aurora-bg); color: var(--aurora-fg); box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  padding: 6px; border: 1px solid var(--aurora-border); border-radius: 10px;
+  background: var(--aurora-bg); color: var(--aurora-fg);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .18), 0 2px 6px rgba(15, 23, 42, .08);
 }
 .aurora-popover-item {
-  display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0;
-  background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 4px; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border: 0;
+  background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 6px; cursor: pointer;
+  transition: background-color .12s ease;
 }
-.aurora-popover-item:hover, .aurora-popover-item:focus-visible { background: var(--aurora-btn-hover); outline: none; }
+.aurora-popover-item:hover, .aurora-popover-item:focus-visible { background: var(--aurora-btn-hover); }
+.aurora-popover-item:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 .aurora-popover-item[aria-checked="true"]::after { content: "\2713"; margin-left: auto; color: var(--aurora-accent); font-weight: 700; }
 /* The shortcut sits on the right of the item, muted, so the menu also teaches the key. */
 .aurora-popover-label { flex: 1 1 auto; min-width: 0; }
@@ -748,8 +821,9 @@
   color: var(--aurora-muted, #5f6673); background: transparent; border: 0;
 }
 .aurora-popover-item[aria-checked="true"] .aurora-popover-kbd { margin-left: auto; }
-.aurora-palette { display: grid; grid-template-columns: repeat(8, 22px); gap: 4px; padding: 4px; }
-.aurora-swatch { width: 22px; height: 22px; border: 1px solid rgba(0,0,0,.2); border-radius: 3px; cursor: pointer; padding: 0; }
+.aurora-palette { display: grid; grid-template-columns: repeat(8, 24px); gap: 4px; padding: 4px; }
+.aurora-swatch { width: 24px; height: 24px; border: 1px solid rgba(0,0,0,.2); border-radius: 5px; cursor: pointer; padding: 0; }
+.aurora-swatch:hover, .aurora-swatch:focus-visible { border-color: var(--aurora-accent); outline: 2px solid var(--aurora-accent); outline-offset: 1px; }
 .aurora-palette-custom { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; padding-top: 4px; }
 .aurora-popover .aurora-palette-custom button { font: inherit; padding: 2px 8px; }
 /* Text for screen readers only: kept in the page so a live region can announce it. */
@@ -866,7 +940,8 @@
   margin-inline-start: auto; white-space: nowrap; font: 12px ui-monospace, Menlo, Consolas, monospace;
   color: var(--aurora-muted, #5f6673); background: transparent; border: 0;
 }
-.aurora-contextmenu button:hover, .aurora-contextmenu button:focus-visible { background: var(--aurora-btn-hover); outline: none; }
+.aurora-contextmenu button:hover, .aurora-contextmenu button:focus-visible { background: var(--aurora-btn-hover); }
+.aurora-contextmenu button:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 .aurora-contextmenu button[disabled] { opacity: .45; cursor: default; background: transparent; }
 .aurora-contextmenu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--aurora-border); }
 .aurora-contextmenu .aurora-cm-title { padding: 4px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--aurora-muted); }
@@ -889,6 +964,12 @@
 .aurora.aurora-theme-dark .aurora-limit.is-warning { color: #fcd34d; }
 .aurora.aurora-theme-dark .aurora-limit.is-full { color: #fca5a5; }
 .aurora.aurora-theme-dark { --aurora-dirty: #fcd34d; } /* light amber on the dark status bar */
+/* Status-bar text and notices on the dark bar: the light-theme colours are too dark to read there. */
+.aurora.aurora-theme-dark .aurora-status { color: #b4bcc9; }
+.aurora.aurora-theme-dark .aurora-status .aurora-extra { color: #b4bcc9; }
+.aurora.aurora-theme-dark .aurora-status .aurora-profile-badge:not(:hover) { color: #b4bcc9; }
+.aurora.aurora-theme-dark .aurora-status .aurora-left.aurora-notice-error { color: #fca5a5; }
+.aurora.aurora-theme-dark .aurora-status .aurora-left.aurora-notice-ok { color: #6ee7b7; }
 .aurora-contextmenu .aurora-cm-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 14px; }
 .aurora-contextmenu .aurora-cm-row .aurora-cm-row { flex: 1 1 100%; min-width: 0; padding: 0; }
 .aurora-contextmenu .aurora-cm-row input, .aurora-contextmenu .aurora-cm-row select { font: inherit; padding: 2px 4px; width: 72px; min-width: 0; background: var(--aurora-bg); color: var(--aurora-fg); border: 1px solid var(--aurora-border); border-radius: 3px; }
@@ -1037,7 +1118,7 @@ dialog.aurorabox .aurora-dialog[data-open-transition] .aurora-dialog-box {
 .aurora-dialog.aurora-theme-hc .aurora-link-hint-error, .aurora-dialog.aurora-theme-hc .aurora-field-error { color: #000000; font-weight: 600; }
 .aurora-dialog button.aurora-primary { background: var(--aurora-accent); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
 .aurora-dialog button.aurora-secondary { background: transparent; color: inherit; border: 1px solid var(--aurora-border); border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
-.aurora-dialog .aurora-close { background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; line-height: 1; }
+.aurora-dialog .aurora-close { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; background: transparent; border: 0; color: inherit; font-size: 20px; cursor: pointer; line-height: 1; }
 .aurora-field { display: grid; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
 .aurora-field label, .aurora-field .aurora-label { color: var(--aurora-muted); font-size: 13px; }
 /* Dialog form controls are deliberately unstyled beyond a plain default: a CMS's form stylesheet is
@@ -1208,7 +1289,7 @@ code { overflow-wrap: anywhere; }
 /* The wide slot (search/replace) takes its own full line. The status footer wraps so the notice
    and the right-hand controls sit on the line below it, inside the visible area. */
 .aurora-status { flex-wrap: wrap; }
-.aurora-wide { flex: 0 0 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0 -10px; border-bottom: 1px solid var(--aurora-border); }
+.aurora-wide { flex: 0 0 auto; width: calc(100% + 20px); min-width: 0; max-width: none; box-sizing: border-box; margin: 0 -10px; border-bottom: 1px solid var(--aurora-border); }
 .aurora-wide > .aurora-search-bar { padding: 6px 10px; }
 .aurora-wide[hidden] { display: none; }
 .aurora-search-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
@@ -1315,7 +1396,8 @@ code { overflow-wrap: anywhere; }
 .aurora-tpl-required > span::after { content: ' *'; color: #b91c1c; }
 .aurora-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
 .aurora-tpl-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: inherit; font: inherit; cursor: pointer; text-align: left; }
-.aurora-tpl-tile:hover, .aurora-tpl-tile:focus-visible { border-color: var(--aurora-accent); outline: none; background: var(--aurora-btn-hover); }
+.aurora-tpl-tile:hover, .aurora-tpl-tile:focus-visible { border-color: var(--aurora-accent); background: var(--aurora-btn-hover); }
+.aurora-tpl-tile:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 .aurora-tpl-tile img, .aurora-tpl-noimg { width: 100%; height: 100px; object-fit: contain; border-radius: 4px; background: rgba(127,127,127,.08); display: flex; align-items: center; justify-content: center; font-size: 32px; }
 .aurora-tpl-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aurora-tpl-form { display: flex; flex-direction: column; gap: 10px; }
@@ -1537,7 +1619,8 @@ code { overflow-wrap: anywhere; }
 .aurora-gf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 2px; }
 .aurora-gf-item { min-width: 0; }
 .aurora-dialog button.aurora-gf-choose { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 8px 10px; border: 1px solid var(--aurora-border); border-radius: 6px; background: var(--aurora-bg); color: inherit; cursor: pointer; text-align: left; }
-.aurora-dialog button.aurora-gf-choose:hover, .aurora-dialog button.aurora-gf-choose:focus-visible { border-color: var(--aurora-accent); background: var(--aurora-btn-hover); color: inherit; outline: none; }
+.aurora-dialog button.aurora-gf-choose:hover, .aurora-dialog button.aurora-gf-choose:focus-visible { border-color: var(--aurora-accent); background: var(--aurora-btn-hover); color: inherit; }
+.aurora-dialog button.aurora-gf-choose:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
 .aurora-gf-sample { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
 @media (max-width: 640px) {
   .aurora-gf-controls { grid-template-columns: 1fr; }
@@ -1628,19 +1711,32 @@ code { overflow-wrap: anywhere; }
 .aurora.aurora-theme-dark .aurora-seo-tip.is-warning strong { color: #92400e; }
 
 /* Column-width handles (aurora-col-resize.js). Editor chrome only: never saved. */
+/* The hit area is 24 px wide (WCAG 2.5.8); the visible line stays 2 px, centred on the edge. */
 .aurora-col-handle {
   position: absolute;
   top: 0;
-  width: 6px;
+  width: 24px;
   cursor: col-resize;
   background: transparent;
   z-index: 2;
   user-select: none;
 }
-.aurora-col-handle:hover,
-.aurora-col-handle:active {
-  background: rgba(79, 70, 229, 0.45);
+.aurora-col-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: 2px;
+  background: transparent;
 }
+.aurora-col-handle:hover::after,
+.aurora-col-handle:active::after,
+.aurora-col-handle:focus-visible::after {
+  background: rgba(79, 70, 229, 0.75);
+}
+.aurora-col-handle:focus-visible { outline: 2px solid var(--aurora-accent); outline-offset: -2px; }
+.aurora-field-check { min-height: 24px; }
 .aurora-editable table {
   position: relative;
 }
@@ -1754,7 +1850,7 @@ code { overflow-wrap: anywhere; }
   .aurora-toolbar, .aurora-menubar, .aurora-selection-toolbar, .aurora-context-tools,
   .aurora-mode-chip, .aurora-more-menu, .aurora-custom-group { border-color: CanvasText; }
   .aurora-btn, .aurora-menubtn { border: 1px solid transparent; }
-  .aurora-btn:focus-visible, .aurora-menubtn:focus-visible, .aurora-more-item:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+  .aurora-btn:focus-visible, .aurora-menubtn:focus-visible, .aurora-more-item:focus-visible, .aurora-editable:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
   .aurora-btn[aria-pressed="true"], .aurora-btn.aurora-on { background: Highlight; color: HighlightText; forced-color-adjust: none; }
   .aurora-sep { background: CanvasText; }
   .aurora-btn.aurora-save-error, .aurora-btn.aurora-cmd-error { border-color: Mark; }
@@ -1965,6 +2061,8 @@ code { overflow-wrap: anywhere; }
 
 /* Document profile badge and its explanation dialog. */
 .aurora-status .aurora-profile-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; min-height: 24px;
   margin-right: 6px; padding: 0 6px; border: 1px solid var(--aurora-border); border-radius: 999px;
   background: transparent; color: var(--aurora-muted); font: 10.5px/1.8 system-ui, sans-serif;
   cursor: pointer; vertical-align: middle;

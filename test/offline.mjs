@@ -72,7 +72,7 @@ try {
     const api = window.a.getPlugin('offline');
     await api.save();
     const raw = await new Promise((resolve) => {
-      const req = indexedDB.open('auroradocs-offline', 2);
+      const req = indexedDB.open('auroradocs-offline', 3);
       req.onsuccess = function () {
         const get = req.result.transaction('docs', 'readonly').objectStore('docs').get('offline-test-key');
         get.onsuccess = function () { resolve(get.result || null); };

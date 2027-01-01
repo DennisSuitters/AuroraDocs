@@ -77,6 +77,7 @@
       var stopBtn = null;
       var insertBtn = null;
       var closeBtn = null;
+      var opener = null;
       var chunks = [];
       var interimText = '';
       var lastError = '';
@@ -297,8 +298,11 @@
         closeBtn = kit.button('secondary', t('dictationClose'));
         closeBtn.classList.add('ad-dictation-close');
         closeBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
-        closeBtn.addEventListener('click', function () { close(); });
+        closeBtn.addEventListener('click', closeFromPanel);
         row.appendChild(closeBtn);
+        panel.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFromPanel(); }
+        });
         panel.appendChild(row);
 
         statusEl = document.createElement('span');
@@ -329,13 +333,23 @@
         stopBtn = null;
         insertBtn = null;
         closeBtn = null;
+        opener = null;
         return false;
+      }
+
+      function closeFromPanel() {
+        var target = opener;
+        opener = null;
+        close();
+        if (target && target.isConnected && target.focus) {
+          try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+        }
       }
 
       ed.addCommand({
         name: 'dictate', group: 'insert', type: 'button', label: 'dictation', icon: 'microphone',
         active: function () { return !!panel; },
-        run: function () { if (panel) close(); else open(); }
+        run: function (editor, btn) { if (panel) close(); else { opener = btn || null; open(); } }
       });
 
       ed.on('destroy', close);

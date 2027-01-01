@@ -88,6 +88,7 @@
   "altPromptHint": "Beschreibe, was das Bild zeigt, oder markiere es als dekorativ.",
   "imageResize": "Größe und Drehung",
   "imageResizeHandle": "Bild skalieren",
+  "resizeColumn": "Spaltenbreite ändern",
   "imageRotateHandle": "Bild drehen",
   "imageResizeOn": "Bildgröße ist an",
   "imageResizeOff": "Bildgröße ist aus",

@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-31",
+  "environment": {
+    "class": "local",
+    "node": "22.23.5",
+    "platform": "linux-x64",
+    "cpus": 16
+  },
+  "metrics": {
+    "createInitial-50k": 122.3,
+    "docxExport-50k": 15.6,
+    "getHTML-100k": 16.7,
+    "getHTML-50k": 10.8,
+    "historyUndo-50k": 11.5,
+    "outline-50k": 0.2,
+    "paste-200p": 26.5,
+    "save-100k": 21.3,
+    "save-50k": 10.2,
+    "setHTML-100k": 28,
+    "setHTML-50k": 17.9,
+    "type-end-100k": 16.9,
+    "type-end-50k": 7.1,
+    "type-middle-50k": 8.4
+  }
+}

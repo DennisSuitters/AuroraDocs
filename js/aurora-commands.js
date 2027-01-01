@@ -51,14 +51,22 @@
         popover: function (ed) {
           var sizes = ed.options.fontSizes || [];
           var units = ed.options.fontUnits || ['px'];
+          var curSize = ed.getFontAtCaret().size || '';
+          var values = sizes.map(function (s) { return s + 'px'; });
+          // The current size is marked even when it comes from CSS or a custom value, so the menu
+          // shows which size is active instead of an unchecked list.
+          if (curSize && values.indexOf(curSize) < 0) {
+            values.push(curSize);
+            values.sort(function (a, b) { return parseFloat(a) - parseFloat(b); });
+          }
           var wrap = AuroraDocs.make('div', { class: 'aurora-palette-title-wrap' });
-          var list = ed._listPopover(sizes.map(function (s) {
-            return { label: s + 'px', value: s + 'px', checked: false };
+          var list = ed._listPopover(values.map(function (v) {
+            return { label: v, value: v, checked: v === curSize };
           }), function (v) { ed.applyInlineStyle('font-size', v); });
           var unitSel = AuroraDocs.make('select', { 'aria-label': ed.t('fontUnit') }, units.map(function (u) {
             return AuroraDocs.make('option', { value: u, text: u });
           }));
-          var custom = AuroraDocs.make('input', { type: 'number', min: '1', step: '1', value: '16', 'aria-label': ed.t('size'), style: { width: '64px' } });
+          var custom = AuroraDocs.make('input', { type: 'number', min: '1', step: '1', value: String(parseFloat(curSize) || 16), 'aria-label': ed.t('size'), style: { width: '64px' } });
           var apply = AuroraDocs.make('button', { type: 'button', text: ed.t('applyFont') });
           apply.addEventListener('click', function () {
             ed._closePopover(); ed._restoreRange();

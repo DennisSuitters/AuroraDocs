@@ -52,11 +52,13 @@ yourself.
 | `--aurora-highlight` | Comment background, `mark`, and the current search-highlight colour | `#fde68a` (dark `#854d0e`, HC `#ffe600`) |
 | `--aurora-surface` | Background of floating suggestion lists (link suggestions, map results) | *fallback* `#fff` |
 | `--aurora-text` | Text colour inside those suggestion lists | *fallback* `inherit` |
-| `--aurora-accent-soft` | Hover and focus background of items in those lists | *fallback* `#eef2ff` |
+| `--aurora-accent-soft` | Active toolbar button and open menu background, and hover and focus background of items in suggestion lists | `#eef2ff` (dark `#312e81`, HC `#000000`); list *fallback* `#eef2ff` |
+| `--aurora-accent-fg` | Text and icon colour on accent-soft toolbar buttons, fields and mode chips | `#3730a3` (dark `#c7d2fe`, HC `#ffffff`) |
 | `--aurora-line` | Horizontal-rule border and the equations preview border | *fallback* `#d1d5db` |
 
-The three fallback-only properties above have light values, so a dark theme should set them if those
-lists are used: nothing in the theme classes does it for you.
+The fallback-only properties (`--aurora-surface`, `--aurora-text`, `--aurora-line`) have light
+values, so a dark theme should set them if those lists are used: nothing in the theme classes does
+it for you.
 
 ## Status and feedback
 
@@ -137,9 +139,12 @@ with the timer and hides under reduced motion.
 
 | Variable | What it controls | Default |
 | --- | --- | --- |
-| `--aurora-tb-bg` | Toolbar, menubar and ribbon panel background | `#f4f6f9` (dark `#242932`, HC `#ffffff`) |
-| `--aurora-btn-hover` | Hover background of toolbar buttons, menu items and outline rows | `#e3e8ef` (dark `#323945`, HC `#e6e6e6`) |
-| `--aurora-btn-active` | Pressed (`aria-pressed="true"`) button background | `#cdd6e3` (dark `#3f4858`, HC `#bfbfbf`) |
+| `--aurora-tb-bg` | Table headers, inline code blocks, offline status and other inset surfaces | `#f4f6f9` (dark `#242932`, HC `#ffffff`) |
+| `--aurora-toolbar-bg` | Toolbar, menubar, ribbon tab strip, Quick Access and side panel background | `#ffffff` (dark `#20252d`, HC `#ffffff`) |
+| `--aurora-toolbar-rule` | Rule under the text menu bar | `#e5e9f0` (dark `#343b48`, HC `#000000`) |
+| `--aurora-tb-shadow` | Bottom shadow of the toolbar | `0 1px 2px rgba(16, 24, 40, .06)` (dark `0 1px 2px rgba(0, 0, 0, .35)`, HC `none`) |
+| `--aurora-btn-hover` | Hover background of toolbar buttons, menu items and outline rows | `#eef1f6` (dark `#323945`, HC `#e6e6e6`) |
+| `--aurora-btn-active` | Pressed button background | `#cdd6e3` (dark `#3f4858`, HC `#bfbfbf`) |
 | `--aurora-icon-size` | Width and height of toolbar, menubar and ribbon icons | `18px` |
 | `--aurora-radius` | Corner radius of buttons, panels and the dialog box | `6px` |
 | `--aurora-fs-tap` | Height of the folded fullscreen strip on a phone, and the width of its grip and exit button | `44px` |
@@ -221,7 +226,7 @@ CodeMirror.
 need. The page itself is not themed by the editor:
 
 ```js
-{ theme: 'dark', styles: { '--aurora-bg': '#111827', '--aurora-tb-bg': '#1f2937' } }
+{ theme: 'dark', styles: { '--aurora-bg': '#111827', '--aurora-toolbar-bg': '#1f2937', '--aurora-tb-bg': '#1f2937' } }
 ```
 
 For an editor that follows the page's own light/dark switch, use `theme: 'auto'` and set
@@ -237,8 +242,8 @@ a colour theme, not a substitute for testing with a screen reader or forced-colo
 ```
 
 **Ribbon density.** The ribbon's layout comes from the `ribbon` option (`minimized`, `autoMinimize`,
-`quickAccess`), not from custom properties. `--aurora-tb-bg`, `--aurora-accent`, `--aurora-icon-size`
-and `--aurora-radius` still apply to it.
+`quickAccess`), not from custom properties. `--aurora-toolbar-bg`, `--aurora-accent`,
+`--aurora-icon-size` and `--aurora-radius` still apply to it.
 
 **Custom source-view palette.** Keep the background dark and replace the token colours:
 

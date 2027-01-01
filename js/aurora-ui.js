@@ -964,20 +964,45 @@
 
   P._openToolbarMore = function () {
     var self = this;
+    // Mirror the hidden bar buttons so a folded command keeps its icon, disabled state and active look.
+    var hidden = {};
+    Array.prototype.forEach.call(this.toolbar.querySelectorAll('[data-cmd]'), function (node) {
+      hidden[node.getAttribute('data-cmd')] = node;
+    });
     var box = make('div', { class: 'aurora-more-menu', role: 'menu', 'aria-label': this.t('toolbarMore') });
     this._flatHidden.forEach(function (name) {
       var cmd = self.commands.get(name);
       if (!cmd) return;
       var sc = self._shortcutFor(cmd);
-      var b = make('button', { type: 'button', class: 'aurora-more-item', role: 'menuitem' }, [
-        make('span', { text: self.t(cmd.label || cmd.name) })
+      var ref = hidden[name];
+      var iconName = cmd.icon || cmd.name;
+      var iconWrap = make('span', { class: 'aurora-more-icon', 'aria-hidden': 'true' });
+      var icon = self._iconNode(iconName);
+      if (icon) iconWrap.appendChild(icon);
+      else iconWrap.setAttribute('data-icon-name', iconKey(iconName));
+      var b = make('button', { type: 'button', class: 'aurora-more-item', role: 'menuitem', 'data-cmd': cmd.name }, [
+        iconWrap,
+        make('span', { class: 'aurora-more-label', text: self.t(cmd.label || cmd.name) })
       ]);
+      if (ref && ref.disabled) b.disabled = true;
+      if (ref && ref.getAttribute('aria-pressed') === 'true') {
+        b.classList.add('is-active');
+        b.setAttribute('aria-current', 'true');
+      }
       if (sc) b.appendChild(make('kbd', { text: self._shortcutLabel(sc) }));
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      b.addEventListener('click', function () { self._closePopover(); self._runCommand(cmd, self._flatMore); });
+      b.addEventListener('click', function () {
+        self._closePopover();
+        // The item left with the menu; put focus on the More button before the command runs so a
+        // command that does not move focus itself keeps a keyboard stop. Dialogs and panels that
+        // move focus take over from here.
+        if (self._flatMore && self._flatMore.focus) self._flatMore.focus({ preventScroll: true });
+        self._runCommand(cmd, self._flatMore);
+      });
       box.appendChild(b);
     });
     this._openPopover_(this._flatMore, box, { name: 'toolbarMore', panelRole: 'menu' });
+    this._hydrateIcons([box]);
   };
 
   P.openToolbarCustomize = function () {
@@ -1508,7 +1533,9 @@
     var ribbonField = ribbon && (cmd.type === 'block' || cmd.type === 'font' || cmd.type === 'color' || cmd.name === 'justify');
     if (ribbonField && !cmd.text) content.push(make('span', { class: 'aurora-btn-text', text: label }));
     var pop = make('button', {
-      type: 'button', class: 'aurora-btn' + (cmd.type === 'color' ? ' aurora-btn-color' : '') + (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
+      type: 'button', class: 'aurora-btn aurora-btn-pop' + (cmd.type === 'color' ? ' aurora-btn-color' : '') +
+        (cmd.type === 'block' || cmd.type === 'font' ? ' aurora-btn-field' : '') +
+        (ribbon ? (ribbonField ? ' aurora-ribbon-field' : ' aurora-ribbon-compact') : ''), 'data-cmd': cmd.name,
       'data-tooltip': tip, 'aria-expanded': 'false', 'aria-disabled': 'false'
     }, content.concat(cmd.type === 'color' ? [make('span', { class: 'aurora-swatch-bar', style: { background: cmd.swatch || 'currentColor' } })] : []));
     if (!icon) pop.setAttribute('data-icon-name', iconKeyName);
@@ -1637,6 +1664,15 @@
         && !node.classList.contains('aurora-menubtn')) {
         var fresh = self._buildControl(cmd);
         if (fresh && !fresh.getAttribute('data-icon-name')) {
+          // The bar's fold list holds node references. Swap in the fresh control and keep its
+          // folded state, or later resizes read detached nodes and lose the command.
+          fresh.hidden = node.hidden;
+          if (self._flatGroups) {
+            self._flatGroups.forEach(function (g) {
+              var at = g.nodes.indexOf(node);
+              if (at >= 0) g.nodes[at] = fresh;
+            });
+          }
           node.parentNode.replaceChild(fresh, node);
           return true;
         }
@@ -1937,6 +1973,7 @@
     // the editor root, so the panel carries those classes and the editor's CSS variables itself.
     var placement = this.options.placement === 'right' ? 'right' : 'left';
     tb.classList.add('aurora', 'aurora-tb-' + placement, 'aurora-side-panel', this._panelTheme(), 'aurora-tb-show');
+    if (this._panelDirection) this._panelDirection(tb);
     if (this.root && this.root.style.cssText) tb.setAttribute('style', this.root.style.cssText);
     tb.setAttribute('role', 'toolbar');
     document.body.appendChild(tb);
@@ -2121,9 +2158,15 @@
     var role = cmd && cmd.panelRole ? cmd.panelRole : 'menu';
     var pop = make('div', { class: 'aurora-popover', role: role, 'aria-label': this.t(cmd && cmd.label || 'more') });
     pop.appendChild(content);
+    // The panel itself carries the menu role. A menu container inside it would nest menus and for
+    // example make Orca announce "menu" twice, so the inner container stays plain structure.
+    if (role === 'menu' && content && content.getAttribute && content.getAttribute('role') === 'menu') {
+      content.removeAttribute('role');
+    }
     // Like the context menu, the panel sits on <body> with fixed positioning, so the editor's
     // overflow:clip can't cut it off. It carries the editor's theme class to get the same colours.
     pop.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(pop);
     pop.style.position = 'fixed';
     document.body.appendChild(pop);
     // A panel can measure its own sticky header once it is in the page.
@@ -2166,6 +2209,29 @@
         }
         return;
       }
+      // Inside an open menu, Arrow keys, Home and End move between its enabled items and wrap at
+      // the ends, the same way the context menu does. Other panels keep their own key handling.
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && e.target && e.target.closest) {
+        var item = e.target.closest('.aurora-popover [role="menuitem"], .aurora-popover [role="menuitemradio"]');
+        if (item && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
+          var pop = item.closest('.aurora-popover');
+          var items = pop ? Array.prototype.filter.call(pop.querySelectorAll('[role="menuitem"], [role="menuitemradio"]'), function (el) {
+            if (el.disabled || el.hidden || el.tabIndex < 0) return false;
+            if (el.closest('[hidden]')) return false;
+            var rect = el.getBoundingClientRect();
+            return rect.width > 0 || rect.height > 0;
+          }) : [];
+          if (items.length) {
+            e.preventDefault();
+            e.stopPropagation();
+            var at = items.indexOf(item);
+            var next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1
+              : e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
+            items[next].focus();
+          }
+          return;
+        }
+      }
       // In a text menu bar, Left and Right move to the neighbouring menu from inside an open menu too.
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && anchor.classList.contains('aurora-menubtn') && self.options.toolbarStyle === 'text') {
         var menus = Array.prototype.slice.call(self.toolbar.querySelectorAll('.aurora-menubtn'));
@@ -2203,7 +2269,10 @@
     }, 0);
     // Menu and list items can name icons the bar does not draw, so fill those in too.
     this._hydrateIcons([pop]);
-    var first = pop.querySelector('button,input,select');
+    // A single-choice list opens on its current value, so the highlight marks the active choice.
+    // Command menus opt out and keep the first item, because their checked items are active commands.
+    var first = pop.querySelector('.aurora-popover-list:not([data-open-first]) [role="menuitemradio"][aria-checked="true"]')
+      || pop.querySelector('button,input,select');
     if (first) first.focus();
     return pop;
   };
@@ -2243,6 +2312,7 @@
    */
   P._attachInlinePopup = function (popup) {
     popup.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(popup);
     popup.style.position = 'fixed';
     if (popup.parentNode !== document.body) document.body.appendChild(popup);
     return popup;
@@ -2284,11 +2354,12 @@
     if (o.el.parentNode) o.el.parentNode.removeChild(o.el);
   };
 
-  /** Builds a list popover of items: [{label, value, style, checked, onPick}] */
-  P._listPopover = function (items, onPick) {
+  /** Builds a list popover of items: [{label, value, style, checked, onPick}]. { focusFirst } opens on the first item. */
+  P._listPopover = function (items, onPick, opts) {
     var self = this;
     // The items are menu items, so they sit in their own menu. A panel may hold other controls around it.
     var list = make('div', { class: 'aurora-popover-list', role: 'menu' });
+    if (opts && opts.focusFirst) list.setAttribute('data-open-first', 'true');
     items.forEach(function (it) {
       var content = [];
       // An optional icon name shows the same icon as the matching toolbar button.
@@ -2307,7 +2378,11 @@
       if (it.shortcut) btn.setAttribute('aria-keyshortcuts', self._ariaKeys(it.shortcut));
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function () {
+        var owner = self._openPopover && self._openPopover.owner;
         self._closePopover();
+        // The focused item left with the popover; fall back to the control that opened it so
+        // commands that do not open a dialog or move focus keep a keyboard stop.
+        if (owner && owner.focus) owner.focus({ preventScroll: true });
         self._restoreRange();
         onPick(it.value, it);
       });
@@ -2346,7 +2421,7 @@
           var target = ed.commands.get(value);
           // Anchor a popover-only item to the menu's own button, so its panel opens where the menu was.
           if (target) ed._runCommand(target, ed.toolbar.querySelector('[data-cmd="' + def.name + '"]'));
-        });
+        }, { focusFirst: true });
       }
     };
   };
@@ -2502,6 +2577,7 @@
     var menu = make('div', { class: 'aurora-contextmenu', role: hasControls ? 'region' : 'menu', 'aria-label': 'Editor menu', 'data-aurora-menu': this.uid });
     // The menu sits on <body>, outside the editor, so it carries the editor's theme class to get the same colours.
     menu.classList.add(this._panelTheme());
+    if (this._panelDirection) this._panelDirection(menu);
     items.forEach(function (it) {
       // A separator only divides two items: skip one at the start or end, or next to another separator.
       if (it.sep) { if (menu.children.length && menu.lastChild.tagName !== 'HR') menu.appendChild(make('hr')); return; }
@@ -2856,6 +2932,7 @@
     var overlay = make('div', { class: 'aurora-palette-overlay' });
     var panel = make('div', { class: 'aurora-command-palette ' + this._panelTheme(),
       role: 'dialog', 'aria-modal': 'true', 'aria-label': this.t('commandPalette') });
+    if (this._panelDirection) this._panelDirection(panel);
     var input = make('input', { type: 'search', class: 'aurora-command-search', placeholder: this.t('commandPalettePlaceholder'),
       'aria-label': this.t('commandPalette'), role: 'combobox', 'aria-expanded': 'true', 'aria-autocomplete': 'list',
       'aria-haspopup': 'listbox', 'aria-controls': 'aurora-command-list-' + this.uid });

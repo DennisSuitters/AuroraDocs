@@ -1,6 +1,8 @@
 name: Release
 
-# Publishing is driven by a version tag: `git tag -a v1.1.0 -m 1.1.0 && git push --follow-tags`.
+# Publishing is driven by a version tag. Sign it when you can:
+#   git tag -s v1.1.0 -m 1.1.0 && git push --follow-tags
+# (an annotated unsigned tag still works for publishing: `git tag -a v1.1.0 -m 1.1.0`).
 # npm provenance needs the id-token permission, and the tag must match package.json.
 on:
   push:
@@ -50,6 +52,18 @@ jobs:
       # the plugin files that `npm run check` does not rebuild.
       - run: npm run build:check
       - run: npm run check
+      # The changelog and the committed SBOM must describe this exact tree before anything is
+      # published. The changelog check also verifies the newest release equals package.json.
+      - name: Changelog and SBOM match the release
+        run: |
+          node scripts/changelog-check.mjs
+          node scripts/sbom.mjs --check
+      - name: Upload the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auroradocs-sbom
+          path: auroradocs-sbom.cdx.json
+          if-no-files-found: error
       # What `npm pack` would ship, before it is published: publish is the one step here that cannot
       # be undone, and a wrong `files` entry or a missing dist file would otherwise be found from the
       # registry afterwards (see the post-publish comparison below).

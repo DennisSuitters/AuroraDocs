@@ -41,6 +41,7 @@
       ttsPause: 'Pause',
       ttsResume: 'Resume',
       ttsStop: 'Stop',
+      ttsClose: 'Close',
       ttsRate: 'Speed',
       ttsVoice: 'Voice',
       ttsVoiceAuto: 'Automatic',
@@ -58,6 +59,7 @@
       ttsPause: 'Pause',
       ttsResume: 'Weiter',
       ttsStop: 'Stopp',
+      ttsClose: 'Schließen',
       ttsRate: 'Tempo',
       ttsVoice: 'Stimme',
       ttsVoiceAuto: 'Automatisch',
@@ -194,6 +196,8 @@
       var t = ed.t.bind(ed);
       var speed = clampRate(cfg.rate, 1);
       var panel = null;
+      var closeBtn = null;
+      var opener = null;
       var statusEl = null;
       var currentEl = null;
       var pauseBtn = null;
@@ -513,7 +517,18 @@
         pauseBtn = null;
         rateSelect = null;
         voiceSelect = null;
+        closeBtn = null;
+        opener = null;
         return false;
+      }
+
+      function closeFromPanel() {
+        var target = opener;
+        opener = null;
+        close();
+        if (target && target.isConnected && target.focus) {
+          try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+        }
       }
 
       function open() {
@@ -540,6 +555,11 @@
         var stopBtn = kit.button('secondary', t('ttsStop'));
         stopBtn.addEventListener('click', function () { stop(); });
         row.appendChild(stopBtn);
+
+        closeBtn = kit.button('secondary', t('ttsClose'));
+        closeBtn.classList.add('ad-tts-close');
+        closeBtn.addEventListener('click', closeFromPanel);
+        row.appendChild(closeBtn);
 
         var label = document.createElement('label');
         label.textContent = ' ' + t('ttsRate') + ' ';
@@ -575,6 +595,9 @@
         currentEl.hidden = true;
         panel.appendChild(currentEl);
 
+        panel.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFromPanel(); }
+        });
         ed.root.appendChild(panel);
         startVoiceListener();
         setState(stateName);
@@ -674,7 +697,7 @@
       ed.addCommand({
         name: 'readAloud', group: 'view', type: 'button', label: 'textToSpeech', icon: 'audio', plainSafe: true,
         active: function () { return !!panel; },
-        run: function () { if (panel) close(); else open(); }
+        run: function (editor, btn) { if (panel) close(); else { opener = btn || null; open(); } }
       });
 
       ed.on('destroy', close);

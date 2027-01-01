@@ -10,7 +10,8 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 1024, height: 800 }, { 
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(base + '/index.html', { waitUntil: 'load' });
   await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top && typeof window.auroraEditors.top.openSearch === 'function', null, { timeout: 15000 });
-  await p.locator('#editor-top button[data-cmd="search"]').first().click().catch(() => {});
+  // Open the bar directly: on narrow widths the toolbar folds its commands into More.
+  await p.evaluate(() => window.auroraEditors.top.openSearch());
   await p.waitForTimeout(400);
   const m = await p.evaluate(() => {
     const bar = document.querySelector('.aurora-search-bar');

@@ -70,6 +70,8 @@
       'data-modal': type
     }, extraAttrs || {});
     var dlg = make(tag, attrs);
+    // Dialogs live under <body>, so they carry the editor's direction beside its theme.
+    if (self._panelDirection) self._panelDirection(dlg);
     // Animation: per-dialog options win over the editor's dialog options.
     var openT = DIALOG_TRANSITIONS.indexOf(dcfg.openTransition) >= 0 ? dcfg.openTransition : 'fade-zoom';
     var closeT = DIALOG_TRANSITIONS.indexOf(dcfg.closeTransition) >= 0 ? dcfg.closeTransition : openT;
@@ -88,6 +90,7 @@
     box.appendChild(head); box.appendChild(body); box.appendChild(foot);
     dlg.appendChild(box);
     dlg.setAttribute('aria-labelledby', titleId);
+    dlg.addEventListener('keydown', function (e) { trapDialogTab(dlg, e); });
     return { dlg: dlg, head: head, body: body, foot: foot, close: close, box: box };
   }
 
@@ -116,6 +119,7 @@
 
     var api = {
       dialog: dlg.dlg, body: body, foot: foot, editor: this, opts: opts,
+      focusTarget: null, focusSelect: false,
       close: function () { self._closeModal(dlg.dlg); },
       setResult: function (v) { dlg.dlg._result = v; }
     };
@@ -135,8 +139,11 @@
     this._modals.push({ kind: 'native', dlg: dlg.dlg, close: api.close, range: saved ? saved.cloneRange() : null, opts: opts, fieldObserver: fieldObserver, opener: opener });
     if (this._toastModalHold) this._toastModalHold();
     dlg.dlg.showModal();
-    var focusTarget = body.querySelector('input,select,textarea,button');
-    if (focusTarget) focusTarget.focus();
+    var focusTarget = api.focusTarget || firstControl(body);
+    if (focusTarget) {
+      focusTarget.focus();
+      if (api.focusSelect && focusTarget.select) focusTarget.select();
+    }
     return api;
   };
 
@@ -153,7 +160,9 @@
     var opener = activeOpener(self);
     var saved = this._currentRange();
     var shellId = this.ns + '-abmodal-' + (++seq);
-    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId, role: 'dialog', 'aria-modal': 'true' });
+    // AuroraBox hosts this in a native <dialog>, which already gives the modal dialog role and
+    // name. A second role="dialog" inside it would nest dialogs and announce the name twice.
+    var shell = buildShell(this, type, opts, dcfg, 'div', { id: shellId });
     var dlg = shell.dlg, body = shell.body, foot = shell.foot;
     var entry = { kind: 'box', dlg: dlg, levelDlg: null, close: null, range: saved ? saved.cloneRange() : null, opts: opts, opened: false, done: false, opener: opener };
     var result;
@@ -165,6 +174,7 @@
       if (entry.done) return;
       entry.done = true;
       if (entry.fieldObserver) { entry.fieldObserver.disconnect(); entry.fieldObserver = null; }
+      if (entry.removeOpened) { entry.removeOpened(); entry.removeOpened = null; }
       document.removeEventListener('aurorabox:content', onContent);
       document.removeEventListener('aurorabox:closed', onOurLevelClosed);
       // Parity with the native engine, where the dialog fires a close event on teardown.
@@ -206,8 +216,22 @@
       // Remember the AuroraBox stack level that hosts this dialog, so the
       // aurorabox:closed handler can tell our level's close from another's.
       entry.levelDlg = dlg.closest('dialog');
-      var focusTarget = body.querySelector('input,select,textarea,button');
-      if (focusTarget) focusTarget.focus();
+      // AuroraBox focuses the dialog's first button (the header Close button) after it opens.
+      // Move focus to the requested or first visible body control once that has happened.
+      var onOpened = function () {
+        document.removeEventListener('aurorabox:opened', onOpened);
+        entry.removeOpened = null;
+        if (!entry.opened || entry.done) return;
+        var active = document.activeElement;
+        if (!api.focusTarget && active && body.contains(active)) return;
+        var focusTarget = api.focusTarget || firstControl(body);
+        if (focusTarget) {
+          focusTarget.focus();
+          if (api.focusSelect && focusTarget.select) focusTarget.select();
+        }
+      };
+      entry.removeOpened = function () { document.removeEventListener('aurorabox:opened', onOpened); };
+      document.addEventListener('aurorabox:opened', onOpened);
     }
     entry.close = function () {
       if (entry.done) return;
@@ -217,6 +241,7 @@
 
     var api = {
       dialog: dlg, body: body, foot: foot, editor: self, opts: opts,
+      focusTarget: null, focusSelect: false,
       close: entry.close,
       setResult: function (v) { result = v; }
     };
@@ -385,6 +410,50 @@
       control.focus();
       if (select && control.select) control.select();
     }, 0);
+  }
+  /** Focusable controls inside a dialog shell, in tab order, skipping hidden or disabled ones. */
+  function dialogStops(container) {
+    if (!container) return [];
+    var list = container.querySelectorAll('button, input, select, textarea, a[href], [tabindex]');
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.disabled || el.hidden || el.tabIndex < 0) continue;
+      if (el.type === 'hidden') continue;
+      if (el.closest && el.closest('[hidden], [aria-hidden="true"]')) continue;
+      if (!el.getClientRects().length) continue;
+      out.push(el);
+    }
+    return out;
+  }
+  /** Keeps Tab and Shift+Tab inside the dialog shell instead of dropping focus on the page body. */
+  function trapDialogTab(container, e) {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (!container.contains(e.target)) return;
+    var stops = dialogStops(container);
+    if (!stops.length) return;
+    var first = stops[0], last = stops[stops.length - 1];
+    if (e.shiftKey) {
+      if (e.target === first) {
+        e.preventDefault(); e.stopPropagation(); last.focus();
+      }
+    } else if (e.target === last) {
+      e.preventDefault(); e.stopPropagation(); first.focus();
+    }
+  }
+  /** The first body control a keyboard user can see and reach, skipping hidden or disabled ones. */
+  function firstControl(body) {
+    if (!body) return null;
+    var list = body.querySelectorAll('input,select,textarea,button');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.disabled || el.hidden || el.tabIndex < 0) continue;
+      if (el.type === 'hidden') continue;
+      if (el.closest && el.closest('[hidden]')) continue;
+      if (!el.getClientRects().length) continue;
+      return el;
+    }
+    return null;
   }
   function text(value) { return value == null ? '' : String(value); }
   function trim(value) { return text(value).trim(); }
@@ -852,6 +921,9 @@
         api.editor.afterEdit();
         api.close();
       });
+      // The URL field is where the link dialog starts, not the link-suggest search box or Close button.
+      api.focusTarget = url;
+      api.focusSelect = true;
     });
 
     this.registerModal('video', function (api, opts) { buildMediaModal.call(this, api, opts, 'video'); });

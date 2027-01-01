@@ -157,6 +157,7 @@
   id: null,                       // editor id; when null it becomes 'aurora-' plus a unique number
   lang: 'en',                     // loads langPath + lang + '.json'
   langPath: 'lang/',              // folder holding the language JSON files
+  direction: null,                // null follows lang (rtl for ar/he/fa/ur); or 'ltr' | 'rtl' | 'auto'
   strings: null,                  // inline string overrides, e.g. { bold: 'Fett' }
   title: null,                    // document title for print headers and PDF bookmarks; falls back to id
 

@@ -11,12 +11,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOC_PAGES } from './docs-pages.mjs';
+import { wikiFileName } from './docs-wiki.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** README.md: one sentence that names every page and its note, wrapped to a readable width. */
+/** README.md: one sentence that names every wiki page and its note, wrapped to a readable width. */
 const readmeList = (() => {
-  const names = DOC_PAGES.map((page) => '`' + page.target + '`' + (page.note ? ' (' + page.note + ')' : ''));
+  const names = DOC_PAGES.map((page) => '`' + wikiFileName(page.target) + '`' + (page.note ? ' (' + page.note + ')' : ''));
   const lines = [];
   let line = '';
   names.forEach((name, i) => {
@@ -27,20 +28,20 @@ const readmeList = (() => {
     } else line = line ? line + ' ' + item : item;
   });
   if (line) lines.push(line);
-  return '`npm run docs` renders those sources into HTML pages in the project root:\n' + lines.join('\n') + '.';
+  return '`npm run docs` builds GitHub Wiki pages in `wiki/`:\n' + lines.join('\n') + '.';
 })();
 
 /** docs/DEVELOPING.md: one row per page, then the plugin pages that come from the file tree. */
-const developingTable = '| Generated page | Source |\n| --- | --- |\n' + DOC_PAGES.map((page) => '| `'
-  + page.target + '` | ' + (page.source ? '`' + page.source + '`' : page.from)
+const developingTable = '| Wiki page | Source |\n| --- | --- |\n' + DOC_PAGES.map((page) => '| `'
+  + wikiFileName(page.target) + '` | ' + (page.source ? '`' + page.source + '`' : page.from)
   + (page.tableNote ? ' (' + page.tableNote + ')' : '') + ' |').join('\n')
-  + '\n| `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin\'s own files |';
+  + '\n| `Plugin-<name>.md` | `plugins/manifest.json` and the plugin\'s own files |';
 
 // Each list sits between a start marker and the text that follows it.
 const LISTS = [
-  { name: 'README.md', block: readmeList, start: '`npm run docs` renders those sources into HTML pages in the project root:',
-    end: ' Every page carries the same navigation', missing: 'the generated page sentence' },
-  { name: 'docs/DEVELOPING.md', block: developingTable, start: '| Generated page | Source |', end: '\n\n',
+  { name: 'README.md', block: readmeList, start: '`npm run docs` builds GitHub Wiki pages in `wiki/`:',
+    end: '\n\n', missing: 'the generated page sentence' },
+  { name: 'docs/DEVELOPING.md', block: developingTable, start: '| Wiki page | Source |', end: '\n\n',
     missing: 'the generated-page table' }
 ];
 
@@ -84,7 +85,6 @@ if (process.argv[1] && join(process.argv[1]) === fileURLToPath(import.meta.url))
       writeFileSync(join(ROOT, list.name), next);
       written++;
     }
-    for (const problem of problems) console.error('docs-page-list: ' + problem);
     console.log('docs-page-list: wrote ' + written + ' of ' + LISTS.length + ' page lists');
   }
 }

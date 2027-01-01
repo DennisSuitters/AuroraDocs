@@ -56,6 +56,10 @@ Complete every item that applies before untrusted writers or visitors reach the 
   and PHP demo servers bind loopback and refuse non-loopback clients and hosts by default.
 - Replace the demo save, revisions, forms, collaboration, CMS and upload endpoints with your own
   application routes. The shipped ones show the contract; they are not a complete application.
+- The PHP demo save and revision endpoints have an opt-in session layer in
+  `server/demo-auth.php`: set `AURORA_SAVE_REQUIRE_AUTH=1` and `AURORA_REVISIONS_REQUIRE_AUTH=1`
+  with `AURORA_AUTH_CONFIG` or `AURORA_AUTH_USERS` to require login, a per-session CSRF token and
+  owner isolation. The layer is still a demo; do not run an auth-off demo on a reachable address.
 - Start from [`examples/production-backend/`](examples/production-backend/) when you need a fuller
   shape. Its Node and PHP servers show session login, per-document ownership and role checks, CSRF
   tokens, Origin checks, rate limits, private storage and uploads, but use fixture accounts and a
@@ -67,6 +71,9 @@ Complete every item that applies before untrusted writers or visitors reach the 
 
 - Require a real signed-in session and a per-document ownership or role check before a save,
   revision, upload, publish, form submission or delete. A shared token is only a stopgap.
+  `filemanager/save.php` stores documents under `saved/<owner>/` when auth is required;
+  `revisions/index.php` accepts an `ownerColumns` map and passes the signed-in user to its
+  `authorize` callback as its sixth argument.
 - Run `node scripts/endpoint-contract.mjs` against your own routes after a change. With
   `--save-url`, `--revisions-url` and `--forms-url` it checks version conflicts, checksums, sidecar
   fields, markup profiles, CSRF and Origin refusal, body caps and form duplicate handling. Pass

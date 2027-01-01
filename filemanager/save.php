@@ -42,9 +42,15 @@ if (!$loopback && getenv('AURORA_DEMO_ALLOW_REMOTE') !== '1') {
 }
 
 require __DIR__ . '/../sanitizer/sanitize.php';
+require __DIR__ . '/../server/demo-auth.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+
+// Shared login, logout and session routes. They are guarded by the demo gate and loopback rule
+// above and by their own Origin/Sec-Fetch-Site check inside demo-auth.php.
+if (aurora_auth_handle_route()) exit;
 
 // Optional shared-token and Origin guards for a copied deployment. The demo gate above stays
 // mandatory; these are additional checks, not authentication.
@@ -69,6 +75,16 @@ if ($origin !== '') {
     }
 }
 
+// Opt-in session authentication. When AURORA_SAVE_REQUIRE_AUTH=1 (or AURORA_AUTH_REQUIRED=1, or
+// `requireAuth` in the AURORA_AUTH_CONFIG file) a signed-in session is required, writes need the
+// per-session CSRF token, and each user reads and writes only their own folder under saved/.
+$requireAuth = aurora_auth_required('AURORA_SAVE_REQUIRE_AUTH');
+if (!$requireAuth && (getenv('AURORA_AUTH_CONFIG') || getenv('AURORA_AUTH_USERS'))) {
+    $requireAuth = !empty(aurora_auth_config()['requireAuth']);
+}
+$authUser = $requireAuth ? aurora_auth_require_login() : null;
+if ($requireAuth && $_SERVER['REQUEST_METHOD'] === 'POST') aurora_auth_require_csrf();
+
 // Read a saved document back with its sidecar. A save written before checksums existed is
 // upgraded on read from the legacy `.markup` file, and the sidecar gains a checksum.
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
@@ -79,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['id'])) {
         exit;
     }
     $readDir = __DIR__ . '/saved';
+    if ($requireAuth) $readDir .= '/' . aurora_auth_owner_key($authUser);
     if (!is_dir($readDir)) {
         http_response_code(404);
         echo json_encode(['ok' => false, 'error' => 'Not found']);
@@ -166,7 +183,13 @@ if (strlen($html) > 2 * 1024 * 1024) {
 }
 
 $dir = __DIR__ . '/saved';
-if (!is_dir($dir)) @mkdir($dir, 0775, true);
+if ($requireAuth) {
+    $dir .= '/' . aurora_auth_owner_key($authUser);
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    @chmod($dir, 0700);
+} elseif (!is_dir($dir)) {
+    @mkdir($dir, 0775, true);
+}
 $file = $dir . '/' . $id . '.html';
 
 // Serialise the precondition check and the write per document, across PHP workers too. Without

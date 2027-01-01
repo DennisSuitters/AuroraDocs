@@ -1,8 +1,12 @@
 /* AuroraDocs — table column widths.
- * Drag the right edge of a column in the header row to resize it. The width is stored
+ * Drag the right edge of a column in the header row to resize it, or focus the handle and use
+ * Left/Right (Shift for 1 px) as the keyboard alternative to dragging. The width is stored
  * on a <col style="width:…"> inside a <colgroup>, so it is saved with the content and
  * survives sanitising. The handles are not part of the content: they are removed before
  * getHTML() and are never saved.
+ *
+ * The handles are 24 px targets with role="separator", an accessible name and aria-valuenow, so
+ * pointer, keyboard and screen-reader users can all resize a column.
  *
  * Public: tableSetColumnWidth(index, px) on the editor, applying to the table at the caret.
  */
@@ -92,6 +96,15 @@
     return idx + Math.max(1, cell.colSpan | 0) - 1;
   }
 
+  /** Largest width the column at index can take without squeezing the other columns. */
+  function columnRoom(editor, table, index) {
+    var cells = table.rows[0] ? table.rows[0].cells : [];
+    var total = 0;
+    for (var i = 0; i < cells.length; i++) total += Math.max(1, cells[i].colSpan | 0);
+    var others = Math.max(0, total - 1);
+    return Math.max(MIN_WIDTH, editor.editable.clientWidth - 24 - others * MIN_WIDTH);
+  }
+
   /** Adds a handle on the right edge of each header cell in the first row. */
   function addHandles(editor) {
     removeHandles(editor);
@@ -103,10 +116,17 @@
         var handle = document.createElement('div');
         handle.className = HANDLE_CLASS;
         handle.setAttribute('contenteditable', 'false');
-        handle.setAttribute('aria-hidden', 'true');
+        // A focusable separator: arrow keys resize, and a screen reader gets the column width.
+        handle.setAttribute('role', 'separator');
+        handle.setAttribute('aria-orientation', 'vertical');
+        handle.setAttribute('tabindex', '0');
+        handle.setAttribute('aria-label', editor.t('resizeColumn'));
+        handle.setAttribute('aria-valuemin', String(MIN_WIDTH));
         handle._cell = cell;
         handle._table = table;
+        handle._editor = editor;
         placeHandle(handle, cell, table);
+        handle.addEventListener('keydown', function (e) { onHandleKey(e, handle); });
         table.appendChild(handle);
       });
     });
@@ -116,9 +136,46 @@
   function placeHandle(handle, cell, table) {
     var tr = table.getBoundingClientRect();
     var cr = cell.getBoundingClientRect();
-    handle.style.left = (cr.right - tr.left - 3) + 'px';
+    // The handle is 24 px wide with its visible line centred on the cell edge.
+    handle.style.left = (cr.right - tr.left - 12) + 'px';
     handle.style.top = '0px';
     handle.style.height = tr.height + 'px';
+    var index = columnIndex(cell);
+    var width = Math.round(columnWidth(table, index));
+    if (width > 0) handle.setAttribute('aria-valuenow', String(width));
+    if (handle._editor) {
+      handle.setAttribute('aria-valuemax', String(Math.round(columnRoom(handle._editor, table, index))));
+    }
+  }
+
+  /** Arrow keys resize the focused column: 10 px, or 1 px with Shift. */
+  function onHandleKey(e, handle) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var table = handle._table, cell = handle._cell, editor = handle._editor;
+    if (!table || !cell || !editor || !editor.editable.contains(table)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var index = columnIndex(cell);
+    var before = columnWidth(table, index, true);
+    if (!(before > 0)) return;
+    var step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 1 : 10);
+    var room = columnRoom(editor, table, index);
+    var want = Math.max(MIN_WIDTH, Math.min(room, Math.round(before) + step));
+    if (want === Math.round(before)) return;
+    setWidth(table, index, want);
+    editor.afterEdit();
+    // afterEdit emits 'change', which rebuilds the handles; focus the rebuilt handle for the
+    // same cell so keyboard resizing continues. Match the cell first, then the table and column.
+    var next = null;
+    editor.editable.querySelectorAll('.' + HANDLE_CLASS).forEach(function (h) {
+      if (h._cell === cell) next = h;
+    });
+    if (!next) {
+      editor.editable.querySelectorAll('.' + HANDLE_CLASS).forEach(function (h) {
+        if (!next && h._table === table && columnIndex(h._cell) === index) next = h;
+      });
+    }
+    if (next) next.focus();
   }
 
   function removeHandles(editor) {
@@ -162,7 +219,6 @@
       drag = null;
       document.body.style.cursor = '';
       self.afterEdit();
-      addHandles(self);
     });
 
     // Keep the handles in place when the content or the window changes, and keep each

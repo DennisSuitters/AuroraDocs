@@ -52,6 +52,45 @@
         "items": { "$ref": "#/$defs/cspSource" }
       }
     },
+    "permissions": {
+      "type": "object",
+      "description": "Browser capabilities this entry uses beyond the core editor. Omitted means none are declared, so a legacy third-party entry stays loadable; every shipped entry declares this object, and `scripts/plugin-permissions.mjs --check` fails when the declaration and the source do not agree. This is a build-time audit and CSP contract, not a runtime sandbox.",
+      "additionalProperties": false,
+      "properties": {
+        "network": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Origins, hosts, schemes or 'self' the entry contacts beyond same-origin. 'self' means same-origin requests only; every listed source must be allowed by the entry's effective CSP policy.",
+          "items": { "$ref": "#/$defs/cspSource" }
+        },
+        "storage": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Persistent browser storage the entry uses.",
+          "items": { "enum": ["local", "session", "indexeddb"] }
+        },
+        "clipboard": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Clipboard direction the entry uses.",
+          "items": { "enum": ["read", "write"] }
+        },
+        "download": { "type": "boolean", "description": "The entry saves a file through an object URL or a download link." },
+        "media": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Capture or speech devices the entry uses.",
+          "items": { "enum": ["camera", "microphone", "speech"] }
+        },
+        "serviceWorker": { "type": "boolean", "description": "The entry registers or talks to a service worker." },
+        "notifications": { "type": "boolean", "description": "The entry shows browser notifications." },
+        "geolocation": { "type": "boolean", "description": "The entry reads the browser location." }
+      }
+    },
     "module": {
       "type": "object",
       "required": ["name", "file", "global", "description", "api", "csp"],
@@ -62,7 +101,8 @@
         "global": { "type": "string", "minLength": 1, "description": "The global the module defines." },
         "description": { "type": "string", "minLength": 1 },
         "api": { "type": "string", "minLength": 1, "description": "Heading id in docs/API.md." },
-        "csp": { "$ref": "#/$defs/csp" }
+        "csp": { "$ref": "#/$defs/csp" },
+        "permissions": { "$ref": "#/$defs/permissions" }
       }
     },
     "plugin": {
@@ -85,7 +125,8 @@
           "description": "A folder under plugins/ with an index.json the plugin fetches."
         },
         "note": { "type": "string", "minLength": 1, "description": "A sentence for the plugin page when the name alone misleads." },
-        "csp": { "$ref": "#/$defs/csp" }
+        "csp": { "$ref": "#/$defs/csp" },
+        "permissions": { "$ref": "#/$defs/permissions" }
       }
     }
   }

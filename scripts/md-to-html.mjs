@@ -180,7 +180,7 @@ export const PAGE_CSS = `
   h2 { font-size: 1.4rem; margin: 2.25rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   h3 { font-size: 1.1rem; margin: 1.5rem 0 .4rem; }
   a { color: var(--accent); }
-  a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   code { background: var(--code); padding: .1em .3em; border-radius: 4px; font-size: .9em; }
   pre { background: var(--code); padding: .75rem 1rem; border-radius: 8px; overflow-x: auto; }
   pre:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

@@ -26,6 +26,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../sanitizer/sanitize.php';
+require_once __DIR__ . '/../server/demo-auth.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -56,6 +57,10 @@ $remote = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 if (!in_array($remote, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true) && getenv('AURORA_DEMO_ALLOW_REMOTE') !== '1') {
     rv_fail('This demo endpoint accepts loopback requests only. Set AURORA_DEMO_ALLOW_REMOTE=1 only behind your own access checks.', 403);
 }
+
+// Shared login, logout and session routes (?action=login|logout|session). They are guarded by
+// the demo gate and loopback rule above and by their own Origin/Sec-Fetch-Site check.
+if (aurora_auth_handle_route()) exit;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     rv_fail('Use POST', 405);
@@ -91,6 +96,15 @@ if ($token !== '') {
     if (!is_string($sent) || !hash_equals($token, $sent)) {
         rv_fail('Invalid token.', 403);
     }
+}
+
+// Opt-in session authentication and per-table ownership. Enabling requireAuth or any
+// ownerColumns entry requires a signed-in session from server/demo-auth.php.
+$ownerColumns = isset($cfg['ownerColumns']) && is_array($cfg['ownerColumns']) ? $cfg['ownerColumns'] : [];
+$requireAuth = !empty($cfg['requireAuth']) || count($ownerColumns) > 0;
+$authUser = null;
+if ($requireAuth) {
+    $authUser = aurora_auth_require_login();
 }
 
 /**
@@ -157,13 +171,17 @@ if (!in_array($a, ['list', 'get', 'save', 'remove'], true)) {
     rv_fail('Unknown or missing action (a).');
 }
 
-// CSRF token for state-changing requests, when configured.
+// CSRF token for state-changing requests, when configured. With a session required, the
+// per-session CSRF token from server/demo-auth.php is checked as well.
 $csrfToken = isset($cfg['csrfToken']) ? (string)$cfg['csrfToken'] : '';
 if ($csrfToken !== '' && ($a === 'save' || $a === 'remove')) {
     $sentCsrf = $_SERVER['HTTP_X_AURORA_CSRF'] ?? $_SERVER['HTTP_X_REVISIONS_CSRF'] ?? ($_POST['_csrf'] ?? '');
     if (!is_string($sentCsrf) || !hash_equals($csrfToken, $sentCsrf)) {
         rv_fail('Invalid CSRF token.', 403);
     }
+}
+if ($requireAuth && ($a === 'save' || $a === 'remove')) {
+    aurora_auth_require_csrf();
 }
 
 // For get and remove, da holds the revision's id.
@@ -225,19 +243,42 @@ if ($sqlitePath !== null) {
 }
 
 // Access callback: the host application decides whether this user may act on this content row.
-// It gets the connected PDO handle so an ownership lookup can use the same database.
+// It gets the connected PDO handle and, as a sixth argument, the signed-in user (or null when
+// auth is off). Older callbacks that take five arguments keep working.
 $authorize = $cfg['authorize'] ?? null;
 if ($authorize !== null) {
     if (!is_callable($authorize)) {
         rv_fail('Invalid authorize callback in config.', 500);
     }
     try {
-        $allowed = $authorize($a, $t, $c, $contentId, $pdo);
+        $allowed = $authorize($a, $t, $c, $contentId, $pdo, $authUser);
     } catch (Throwable $e) {
         error_log('AuroraDocs revisions: authorize failed: ' . $e->getMessage());
         rv_fail('Not allowed.', 403);
     }
     if (!$allowed) {
+        rv_fail('Not allowed.', 403);
+    }
+}
+
+// Built-in ownership check: when the table declares an owner column, the signed-in user's id
+// must match the content row before any revision can be listed, read, saved or removed.
+if (isset($ownerColumns[$t])) {
+    $ownerColumn = (string)$ownerColumns[$t];
+    if (!rv_ident($ownerColumn)) {
+        rv_fail('Invalid ownerColumns value in config.', 500);
+    }
+    if ($authUser === null) {
+        rv_fail('Not allowed.', 403);
+    }
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM {$t} WHERE id = :id AND {$ownerColumn} = :uid");
+        $st->execute([':id' => $contentId, ':uid' => (string)$authUser['id']]);
+        if (!$st->fetchColumn()) {
+            rv_fail('Not allowed.', 403);
+        }
+    } catch (Throwable $e) {
+        error_log('AuroraDocs revisions: owner lookup failed: ' . $e->getMessage());
         rv_fail('Not allowed.', 403);
     }
 }

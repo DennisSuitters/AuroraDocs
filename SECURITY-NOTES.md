@@ -17,10 +17,27 @@ above to the PHP endpoint and to the Node reference endpoint in
 [`examples/save-endpoint/server.mjs`](examples/save-endpoint/server.mjs), and fails if any
 survives. Keep that check passing if you change either endpoint.
 
-The save endpoint is still a demo: it has no authentication or authorisation, and it writes into
-`filemanager/saved/`. `ALLOWED_ORIGIN` and `AURORA_SAVE_CSRF` add origin and token checks, but they
-are not a substitute for your session and ownership layer. Copy the sanitising step into your own
-endpoint before exposing it.
+The save endpoint is a demo, but it now has an opt-in session layer shared with
+`revisions/index.php` through [`server/demo-auth.php`](server/demo-auth.php). Set
+`AURORA_SAVE_REQUIRE_AUTH=1` (or `AURORA_AUTH_REQUIRED=1`, or `requireAuth` in the
+`AURORA_AUTH_CONFIG` file) to require a signed-in session, a per-session CSRF token on POST
+(`X-Aurora-CSRF` or `_csrf`) and per-owner storage under `filemanager/saved/<owner>/` (folder mode
+`0700`). Without that flag the endpoint keeps its local-demo behaviour and writes into
+`filemanager/saved/` with no login; run it only on loopback for demonstrations. `ALLOWED_ORIGIN`
+and `AURORA_SAVE_CSRF` remain available as extra origin and token guards. The production example
+in `examples/production-backend/` is still the full reference for a real deployment.
+
+`server/demo-auth.php` adds `?action=login` (JSON or form `username` and `password`),
+`?action=logout` (session and CSRF token required) and `?action=session` to both endpoints, after
+the demo gate and loopback check. Configure users in a PHP file named by `AURORA_AUTH_CONFIG` (a
+`users` map whose entries carry a `password_hash()` value and a stable `id`, plus optional
+`requireAuth`, `loginRateLimit` and `loginRateWindow`), or in `AURORA_AUTH_USERS` as JSON. Plain
+passwords are refused. The session cookie is `HttpOnly`, `SameSite=Lax`, `Path=/` and `Secure` on
+HTTPS; `X-Forwarded-Proto` counts as HTTPS only when `AURORA_AUTH_TRUST_PROXY=1` marks the proxy as
+trusted. Session files and login counters are keyed by the install path, not the `Host` header.
+Login calls `session_regenerate_id(true)`, rotates the CSRF token, verifies with `password_verify()`
+(a dummy hash runs for unknown names) and rate-limits failed attempts per client address and
+username (`AURORA_AUTH_LOGIN_LIMIT`, `AURORA_AUTH_LOGIN_WINDOW`).
 
 The demo endpoints run only when the operator opts in. `AURORA_DEMO_ENABLED=1` enables all of
 them for a local demo. Each endpoint also has its own flag so one demo can run alone:
@@ -88,10 +105,17 @@ without a failing check.
 
 ## Revisions endpoint — hardened and tested
 
-- `revisions/index.php` now supports an `authorize` callback called as
-  `($action, $table, $column, $id, $pdo)` before every list, get, save or remove request. Refusing
-  returns `403`. `revisions/auth-example.php` shows a session and ownership callback that queries the
-  content row; point `authorize` at your own policy and include it from `config.php`.
+- `revisions/index.php` supports an `authorize` callback called as
+  `($action, $table, $column, $id, $pdo, $user)` before every list, get, save or remove request;
+  the sixth argument is the signed-in user (or `null` when auth is off), and older five-argument
+  callbacks keep working. Refusing returns `403`. `revisions/auth-example.php` shows a session and
+  ownership callback that queries the content row; point `authorize` at your own policy and
+  include it from `config.php`.
+- With `requireAuth` (or `AURORA_REVISIONS_REQUIRE_AUTH=1`/`AURORA_AUTH_REQUIRED=1`) it requires a
+  session from `server/demo-auth.php` and the per-session CSRF token on save and remove. Setting
+  `ownerColumns` (for example `['articles' => 'author_id']`) also requires a session and limits
+  every action to content rows whose owner column matches the signed-in user's id; the column
+  name is validated as an identifier and its value is bound as a parameter.
 - It checks same-origin `Origin` and `Sec-Fetch-Site` headers, requires a matching CSRF token when
   `csrfToken` / `AURORA_REVISIONS_CSRF` is set (`X-Aurora-CSRF`, `X-Revisions-CSRF` header or
   `_csrf` field), and accepts loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set. It
@@ -102,6 +126,9 @@ without a failing check.
   web root is refused; point `dsn` or `AURORA_DB_DSN` outside the docroot for a persistent store.
 - `test/revisions-php.mjs` starts PHP with SQLite and checks the flags, CSRF, Origin, authorize
   callback, sanitisation, file mode and refusal of an in-project database.
+  `test/demo-hardening.mjs` starts both PHP endpoints with auth required and checks login, logout,
+  cookie flags, login rate limiting, per-session CSRF, owner isolation for documents and
+  revisions, and that auth-off demo mode still works.
 
 The old file manager backend (`filemanager/index.php`, `lib.php`) was removed with the old client;
 its review points (`fm_check_type`, `fm_record_reference`, `fm_resolve`) no longer apply. File

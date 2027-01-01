@@ -204,6 +204,7 @@
   "altPromptHint": "Say what the image shows, or mark it decorative if it adds nothing.",
   "imageResize": "Resize and rotate",
   "imageResizeHandle": "Resize image",
+  "resizeColumn": "Resize column",
   "imageRotateHandle": "Rotate image",
   "imageResizeOn": "Image resize is on",
   "imageResizeOff": "Image resize is off",

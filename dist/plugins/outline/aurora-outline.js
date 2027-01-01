@@ -22,6 +22,7 @@
     init: function (ed, options) {
       var opts = Object.assign({ levels: '123456', startOpen: false }, options || {});
       var panel = AuroraDocs.make('aside', { class: 'aurora-outline', 'aria-label': ed.t('outline') });
+      var opener = null;
       var head = AuroraDocs.make('div', { class: 'aurora-outline-head' });
       var closeBtn = AuroraDocs.make('button', { type: 'button', class: 'aurora-outline-close', 'aria-label': ed.t('outlineClose'), text: '×' });
       var title = AuroraDocs.make('strong', { text: ed.t('outline') });
@@ -52,7 +53,8 @@
         });
       }
 
-      function open() {
+      function open(btn) {
+        opener = btn || null;
         panel.hidden = false;
         ed.root.classList.add('aurora-outline-open');
         refresh();
@@ -61,8 +63,20 @@
         panel.hidden = true;
         panel.setAttribute('hidden', '');
         ed.root.classList.remove('aurora-outline-open');
+        opener = null;
       }
-      closeBtn.addEventListener('click', close);
+      function closeFromPanel() {
+        var target = opener;
+        opener = null;
+        close();
+        if (target && target.isConnected && target.focus) {
+          try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+        }
+      }
+      closeBtn.addEventListener('click', closeFromPanel);
+      panel.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFromPanel(); }
+      });
       var timer = null;
       ed.on('change', function () { clearTimeout(timer); timer = setTimeout(refresh, 250); });
       ed.on('destroy', function () { clearTimeout(timer); panel.remove(); });
@@ -70,7 +84,7 @@
 
       ed.addCommand({
         name: 'outline', group: 'view', label: 'outline', icon: 'toc', ribbonTab: 'view',
-        run: function () { panel.hidden ? open() : close(); }
+        run: function (editor, btn) { if (panel.hidden) open(btn); else close(); }
       });
 
       return {

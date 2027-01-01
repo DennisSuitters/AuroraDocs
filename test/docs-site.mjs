@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { chromium } from 'playwright-core';
 import { DOC_PAGES, pluginPage } from '../scripts/docs-pages.mjs';
+import { splitReleases } from '../scripts/changelog-pages.mjs';
 import { DEMOS } from '../scripts/plugin-demos.mjs';
 
 // Plugin commands that are disabled on purpose, with the state that enables them. It is empty today:
@@ -26,6 +27,9 @@ const PLUGIN_PAGES = shipped.map((entry) => pluginPage(entry.name));
 const ALL_PAGES = [...TARGETS, ...PLUGIN_PAGES, '404.html'];
 // search.html is a tool, not a page to find: it carries noindex, and the sitemap leaves it out.
 const SITEMAP_PAGES = TARGETS.concat(PLUGIN_PAGES).filter((target) => target !== 'search.html');
+// Every changelog release except the newest also gets its own page, and the sitemap lists it.
+const releasePages = splitReleases(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8')).releases.length - 1;
+const SITEMAP_COUNT = SITEMAP_PAGES.length + releasePages;
 let ok = 0, total = 0;
 const check = (name, pass, detail) => {
   total++; if (pass) ok++;
@@ -54,10 +58,10 @@ check('a build for another origin renders the pages again',
 const sitemap = read('sitemap.xml');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 check('the origin build writes a sitemap for the address it was given',
-  locs.length === SITEMAP_PAGES.length
+  locs.length === SITEMAP_COUNT
     && locs.every((url) => url.startsWith(TEST_ORIGIN + '/'))
     && SITEMAP_PAGES.every((target) => locs.includes(TEST_ORIGIN + '/' + target)),
-  locs.length + ' addresses for ' + SITEMAP_PAGES.length + ' pages');
+  locs.length + ' addresses for ' + SITEMAP_COUNT + ' pages');
 
 // The generated pages name what they are generated from, so their sitemap date is the commit that
 // touched those files too, not only the Markdown sources.
@@ -500,7 +504,16 @@ for (const entry of shipped) {
     if (cmd) {
       const before = await p.evaluate(() => document.getElementById('ad-demo-editor').innerHTML.length);
       const errsBefore = errs.length;
-      await p.click('#ad-demo-editor [data-cmd="' + cmd + '"]', { timeout: 2000 }).catch(() => {});
+      const direct = '#ad-demo-editor .aurora-toolbar [data-cmd="' + cmd + '"]';
+      const shown = await p.locator(direct).first().evaluate((b) => b.getClientRects().length > 0).catch(() => false);
+      if (shown) {
+        await p.click(direct, { timeout: 2000 }).catch(() => {});
+      } else {
+        // A narrow demo folds trailing commands into More; reach the command through that menu.
+        await p.click('#ad-demo-editor .aurora-toolbar-more', { timeout: 2000 }).catch(() => {});
+        await p.waitForTimeout(100);
+        await p.click('#ad-demo-editor .aurora-more-item[data-cmd="' + cmd + '"]', { timeout: 2000 }).catch(() => {});
+      }
       await p.waitForTimeout(150);
       const after = await p.evaluate((name) => {
         const editor = document.getElementById('ad-demo-editor');

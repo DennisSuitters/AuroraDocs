@@ -61,6 +61,71 @@ try {
   });
   check('the flat bar has one tab stop and arrow keys move it', roving.before === 1 && roving.active !== roving.first && roving.tabStops === 1, roving);
 
+  const caretInfo = await page.evaluate(() => {
+    const ed = window.auroraEditors.top;
+    const block = ed.toolbar.querySelector('[data-cmd="blockType"]');
+    const before = block && block.getAttribute('aria-expanded');
+    if (block) block.click();
+    const arrow = block ? getComputedStyle(block, '::before') : null;
+    return { before, open: block && block.getAttribute('aria-expanded'),
+      field: !!(block && block.classList.contains('aurora-btn-field')),
+      arrow: arrow ? { content: arrow.content, border: arrow.borderTopWidth, right: arrow.insetInlineEnd, display: arrow.display } : null,
+      padEnd: block ? getComputedStyle(block).paddingInlineEnd : '' };
+  });
+  check('dropdown fields show a down arrow on the right and an open state', caretInfo.field && caretInfo.open === 'true' && caretInfo.arrow && caretInfo.arrow.content === '""' && caretInfo.arrow.border === '5px' && caretInfo.arrow.display !== 'none' && caretInfo.arrow.right === '7px' && caretInfo.padEnd === '20px', caretInfo);
+  await page.hover('#editor-top .aurora-toolbar [data-cmd="blockType"]').catch(() => {});
+  await wait(80);
+  const hoverArrows = await page.evaluate(() => [...window.auroraEditors.top.toolbar.querySelectorAll('.aurora-btn-pop')]
+    .filter((b) => b.getClientRects().length)
+    .map((b) => ({ cmd: b.dataset.cmd, content: getComputedStyle(b, '::before').content, border: getComputedStyle(b, '::before').borderTopWidth, display: getComputedStyle(b, '::before').display })));
+  check('dropdown arrows stay visible on hover', hoverArrows.length > 0 && hoverArrows.every((a) => a.content === '""' && a.border === '5px' && a.display !== 'none'), hoverArrows.slice(0, 4));
+  await page.keyboard.press('Escape');
+  await wait(80);
+
+  const sizeMenus = await page.evaluate(async () => {
+    const ed = window.auroraEditors.top;
+    const read = () => {
+      const items = [...document.querySelectorAll('.aurora-popover .aurora-popover-item')];
+      return {
+        items: items.map((b) => ({ label: b.textContent.trim(), checked: b.getAttribute('aria-checked') === 'true', tick: getComputedStyle(b, '::after').content !== 'none' })),
+        checked: items.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent.trim()),
+        focused: document.activeElement ? document.activeElement.textContent.trim() : '',
+        checkedFocused: !!(document.activeElement && document.activeElement.getAttribute('aria-checked') === 'true'),
+        ticks: items.filter((b) => getComputedStyle(b, '::after').content !== 'none').length
+      };
+    };
+    const pick = async (style, text) => {
+      ed.setHTML(style ? '<p style="font-size:' + style + '">' + text + '</p>' : '<p>' + text + '</p>');
+      const p = ed.editable.querySelector('p');
+      ed.focus();
+      const r = document.createRange(); r.selectNodeContents(p); r.collapse(true);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      await new Promise((r2) => setTimeout(r2, 60));
+      ed.toolbar.querySelector('[data-cmd="fontSize"]').click();
+      await new Promise((r2) => setTimeout(r2, 250));
+      const out = read();
+      ed._closePopover();
+      await new Promise((r2) => setTimeout(r2, 60));
+      return out;
+    };
+    return { custom: await pick('24px', 'Sized text'), fallback: await pick('', 'Plain text') };
+  });
+  check('the font-size menu ticks and focuses the current size', sizeMenus.custom.checked.length === 1 && sizeMenus.custom.checked[0] === '24px' && sizeMenus.custom.focused === '24px' && sizeMenus.custom.checkedFocused && sizeMenus.custom.ticks === 1, sizeMenus.custom);
+  check('the font-size menu marks a computed size that is not in fontSizes', sizeMenus.fallback.checked.length === 1 && sizeMenus.fallback.checked[0] === '15px' && sizeMenus.fallback.focused === '15px' && sizeMenus.fallback.checkedFocused && sizeMenus.fallback.ticks === 1, sizeMenus.fallback);
+  const menuScope = await page.evaluate(async () => {
+    const ed = window.auroraEditors.top;
+    ed.toolbar.querySelector('[data-cmd="viewMenu"]').click();
+    await new Promise((r) => setTimeout(r, 250));
+    const list = document.querySelector('.aurora-popover .aurora-popover-list');
+    const first = list && list.querySelector('.aurora-popover-item');
+    const out = { openFirst: !!(list && list.hasAttribute('data-open-first')),
+      focusedFirst: !!first && document.activeElement === first, focused: document.activeElement ? document.activeElement.textContent.trim() : '' };
+    ed._closePopover();
+    await new Promise((r) => setTimeout(r, 60));
+    return out;
+  });
+  check('command menus still open on their first item', menuScope.openFirst && menuScope.focusedFirst, menuScope);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await wait(400);
   const narrow = await page.evaluate(() => {
@@ -69,18 +134,43 @@ try {
     return {
       more: !!more && !more.hidden,
       hidden: [...tb.querySelectorAll('[data-cmd][hidden]')].map((b) => b.dataset.cmd),
+      ghost: [...tb.querySelectorAll('[data-cmd][hidden], .aurora-toolbar-group[hidden], .aurora-sep[hidden]')].filter((n) => n.getClientRects().length).length,
       rows: [...new Set([...tb.querySelectorAll('[data-cmd]:not([hidden])')].map((b) => Math.round(b.getBoundingClientRect().top)))].length
     };
   });
-  check('a phone-width bar folds trailing commands into More', narrow.more && narrow.hidden.length > 0 && narrow.rows === 1, narrow);
+  check('a phone-width bar folds trailing commands into More', narrow.more && narrow.hidden.length > 0 && narrow.ghost === 0 && narrow.rows === 1, narrow);
   await page.locator('.aurora-toolbar-more').click();
-  await wait(150);
-  const moreMenu = await page.evaluate(() => [...document.querySelectorAll('.aurora-more-item')].map((b) => b.textContent.trim()));
-  check('the More menu lists the folded commands', moreMenu.length > 0, moreMenu.slice(0, 4));
+  await wait(200);
+  const moreMenu = await page.evaluate(() => [...document.querySelectorAll('.aurora-more-item')].map((b) => ({ cmd: b.dataset.cmd, text: b.textContent.trim(), icon: !!b.querySelector('svg') })));
+  check('the More menu lists the folded commands with icons', moreMenu.length > 0 && moreMenu.every((b) => b.cmd && b.icon), moreMenu.slice(0, 4));
   await page.keyboard.press('Escape');
+  await wait(80);
 
+  // A side toolbar is a narrow icon column on desktop and a horizontal row on phones.
+  await page.evaluate(async () => {
+    const host = document.createElement('div'); host.id = 'side-check'; host.style.width = '360px';
+    document.body.appendChild(host);
+    window._sideEd = await window.AuroraDocs.create('#side-check', {
+      placement: 'left', toolbar: ['blockType', 'foreColor'], langPath: '../lang/', iconPath: '../icons/'
+    });
+    await new Promise((r) => setTimeout(r, 350));
+  });
+  const sideRead = () => page.evaluate(() => {
+    const ed = window._sideEd;
+    const block = ed.toolbar.querySelector('[data-cmd="blockType"]');
+    const color = ed.toolbar.querySelector('[data-cmd="foreColor"]');
+    const a = getComputedStyle(block, '::before');
+    const sw = getComputedStyle(color.querySelector('.aurora-swatch-bar'));
+    return { arrow: a.content === '""' && a.borderTopWidth === '5px' && a.display !== 'none', pad: getComputedStyle(block).paddingInlineEnd, swatchRight: sw.right, swatchW: Math.round(color.querySelector('.aurora-swatch-bar').getBoundingClientRect().width) };
+  });
+  const sideNarrow = await sideRead();
+  check('a phone-width side toolbar shows dropdown arrows', sideNarrow.arrow && sideNarrow.pad === '20px' && sideNarrow.swatchRight === '19px', sideNarrow);
   await page.setViewportSize({ width: 1280, height: 900 });
   await wait(300);
+  const sideWide = await sideRead();
+  check('a desktop side rail hides dropdown arrows and keeps the colour bar wide', !sideWide.arrow && sideWide.pad === '7px' && sideWide.swatchRight === '8px' && sideWide.swatchW > 10, sideWide);
+  await page.evaluate(() => { window._sideEd.destroy(); document.getElementById('side-check').remove(); });
+  await wait(150);
   await page.evaluate(() => window.auroraEditors.top.openToolbarCustomize());
   await wait(300);
   const dialog = await page.evaluate(() => {

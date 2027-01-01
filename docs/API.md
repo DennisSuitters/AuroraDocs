@@ -1062,7 +1062,7 @@ Five tools are part of the core rather than plugins: find and replace, the word 
   entry, and each is controlled by one top-level option. Their options are also listed in the
   [options reference](OPTIONS.md#text-and-image-tools).
 
-#### Find and replace
+### Find and replace
 
 **Find** on the toolbar, `Ctrl+F` or `Ctrl+H` opens the bar in the full-width status slot, with
   `Ctrl+H` focusing the replace field. Matches are painted with the CSS Custom Highlight API, so the
@@ -1090,7 +1090,7 @@ The bar has checkboxes for **Whole word**, **Regex** and **Selection only** besi
   the count says so. Whole-word search uses Unicode word characters, so Cyrillic, Greek and accented
   letters count as letters.
 
-#### Word count
+### Word count
 
 The counter sits in the right status slot: words and characters, plus the selected-word count while
   a selection is inside the editing area. It follows typing, deletion, paste and `setHTML()`.
@@ -1112,7 +1112,7 @@ Methods: `wordCount()` returns `{ words, characters, selectedWords }`; `refreshW
   after a change made outside the editor. The `wordcount` event carries the same object. There is no
   toolbar command.
 
-#### Image resize and rotate
+### Image resize and rotate
 
 Click an image to select it. A dashed overlay appears over the picture with two handles: the square
   handle at the bottom-right resizes it, keeping its proportions, and the round handle above it
@@ -1145,7 +1145,7 @@ The handles are in the keyboard tab order and labelled. With the resize handle f
   Right resize by 10 px (Shift: 1 px); with the rotate handle focused, the arrow keys rotate by the
   `step`. The overlay is a labelled group, so a screen reader announces the controls.
 
-#### Alt-text prompt
+### Alt-text prompt
 
 After each edit, an image with no alt text, an empty alt, or an alt that is only a file name (such
   as `IMG_2041.jpg`) gets a small prompt beside it. A writer can type a description, or press

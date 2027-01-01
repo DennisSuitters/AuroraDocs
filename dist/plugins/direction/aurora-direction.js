@@ -72,8 +72,13 @@
       }
 
       function applyDocumentDir() {
-        var value = normalise(ed.getData('dir')) || 'ltr';
-        ed.editable.setAttribute('dir', value);
+        // A stored direction wins; otherwise follow the editor's direction (explicit option or the
+        // interface language), and leave the attribute off when it is the plain ltr default so the
+        // editable inherits from the root instead of overriding a host rule.
+        var stored = normalise(ed.getData('dir'));
+        var fallback = normalise(ed._direction);
+        if (stored || fallback) ed.editable.setAttribute('dir', stored || fallback);
+        else ed.editable.removeAttribute('dir');
       }
 
       function blockDir() {

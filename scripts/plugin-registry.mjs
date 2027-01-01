@@ -64,6 +64,9 @@ const entries = (manifest.modules || []).concat(manifest.plugins || []).map((ent
   // an integrity pin covers the library as well as the code.
   content: entry.content || null,
   contentFiles: entry.content ? contentFiles(entry.content) : [],
+  // The declared browser capabilities travel with the registry metadata, so a CDN or an audit
+  // reads the same permission list as plugins/manifest.json.
+  permissions: entry.permissions || {},
   source: fileInfo(entry.file),
   min: minInfo(entry.file)
 }));

@@ -33,24 +33,47 @@
 <!-- plugin-csp:start -->
 <h2 id="plugin-csp">Plugin CSP needs</h2>
 <p>This table is generated from <code>plugins/manifest.json</code> by <code>scripts/plugin-csp.mjs</code>.
-Plugins not listed need no sources beyond the policy in this page's meta tag.</p>
+Plugins not listed need no sources beyond the policy in this page's meta tag and declare no extra permissions.</p>
 <table>
-<caption>Additional sources each plugin needs</caption>
-<thead><tr><th>Plugin</th><th>Additional CSP sources</th></tr></thead>
+<caption>Additional sources and declared permissions for each plugin</caption>
+<thead><tr><th>Plugin</th><th>Additional CSP sources</th><th>Permissions</th></tr></thead>
 <tbody>
-<tr><td>`office-paste`</td><td>`connect-src https: http: data: blob:`</td></tr>
-<tr><td>`offline`</td><td>`worker-src 'self'`</td></tr>
-<tr><td>`docx`</td><td>`connect-src https: http: data: blob:`</td></tr>
-<tr><td>`collab`</td><td>`connect-src ws: wss: https: http:`</td></tr>
-<tr><td>`map`</td><td>`img-src https://tile.openstreetmap.org`<br>`connect-src https://nominatim.openstreetmap.org`</td></tr>
-<tr><td>`link-check`</td><td>`connect-src https: http:`</td></tr>
-<tr><td>`google-fonts`</td><td>`style-src https://fonts.googleapis.com`<br>`font-src https://fonts.gstatic.com`</td></tr>
-<tr><td>`ebook-export`</td><td>`connect-src https: http: data: blob:`</td></tr>
-<tr><td>`audio-note`</td><td>`media-src data: blob: https: http:`</td></tr>
+<tr><td><code>forms-runtime</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>content-index</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>office-paste</code></td><td><code>connect-src https: http: data: blob:</code></td><td>network <code>https:</code>, <code>http:</code>, <code>data:</code>, <code>blob:</code></td></tr>
+<tr><td><code>mention</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>templates</code></td><td>None</td><td>network <code>'self'</code><br>storage <code>local</code><br>clipboard <code>write</code><br>download</td></tr>
+<tr><td><code>offline</code></td><td><code>worker-src 'self'</code></td><td>network <code>'self'</code><br>storage <code>indexeddb</code><br>serviceWorker</td></tr>
+<tr><td><code>revisions</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>comments</code></td><td>None</td><td>clipboard <code>write</code><br>download</td></tr>
+<tr><td><code>markdown</code></td><td>None</td><td>clipboard <code>write</code></td></tr>
+<tr><td><code>docx</code></td><td><code>connect-src https: http: data: blob:</code></td><td>network <code>https:</code>, <code>http:</code>, <code>data:</code>, <code>blob:</code><br>download</td></tr>
+<tr><td><code>collab</code></td><td><code>connect-src ws: wss: https: http:</code></td><td>network <code>ws:</code>, <code>wss:</code>, <code>https:</code>, <code>http:</code></td></tr>
+<tr><td><code>spellcheck</code></td><td>None</td><td>storage <code>local</code></td></tr>
+<tr><td><code>snippets</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>map</code></td><td><code>img-src https://tile.openstreetmap.org</code><br><code>connect-src https://nominatim.openstreetmap.org</code></td><td>network <code>https://nominatim.openstreetmap.org</code></td></tr>
+<tr><td><code>link-suggest</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>link-check</code></td><td><code>connect-src https: http:</code></td><td>network <code>https:</code>, <code>http:</code></td></tr>
+<tr><td><code>google-fonts</code></td><td><code>style-src https://fonts.googleapis.com</code><br><code>font-src https://fonts.gstatic.com</code></td><td>network <code>https://fonts.googleapis.com</code>, <code>https://fonts.gstatic.com</code></td></tr>
+<tr><td><code>forms</code></td><td>None</td><td>storage <code>local</code></td></tr>
+<tr><td><code>content-meta</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>media-library</code></td><td>None</td><td>network <code>'self'</code></td></tr>
+<tr><td><code>translations</code></td><td><code>connect-src https: http:</code></td><td>network <code>https:</code>, <code>http:</code></td></tr>
+<tr><td><code>publish-queue</code></td><td><code>connect-src https: http:</code></td><td>network <code>https:</code>, <code>http:</code><br>storage <code>session</code><br>clipboard <code>write</code></td></tr>
+<tr><td><code>sitemap</code></td><td>None</td><td>clipboard <code>write</code><br>download</td></tr>
+<tr><td><code>version-compare</code></td><td>None</td><td>storage <code>local</code></td></tr>
+<tr><td><code>citations</code></td><td>None</td><td>storage <code>local</code><br>clipboard <code>write</code></td></tr>
+<tr><td><code>ebook-export</code></td><td><code>connect-src https: http: data: blob:</code></td><td>network <code>https:</code>, <code>http:</code>, <code>data:</code>, <code>blob:</code><br>download</td></tr>
+<tr><td><code>style-check</code></td><td>None</td><td>network <code>'self'</code><br>storage <code>local</code></td></tr>
+<tr><td><code>text-to-speech</code></td><td>None</td><td>media <code>speech</code></td></tr>
+<tr><td><code>dictation</code></td><td>None</td><td>media <code>speech</code></td></tr>
+<tr><td><code>data-table</code></td><td>None</td><td>clipboard <code>write</code></td></tr>
+<tr><td><code>audio-note</code></td><td><code>media-src data: blob: https: http:</code></td><td>media <code>microphone</code></td></tr>
 </tbody>
 </table>
 <p>The full policy in the meta tag merges the base policy with every plugin's sources. A page
-that loads only a few plugins can use the base policy plus those rows.</p>
+that loads only a few plugins can use the base policy plus those rows. Permission declarations
+are checked against the plugin source by <code>scripts/plugin-permissions.mjs --check</code>.</p>
 <!-- plugin-csp:end -->
 
 <h2 id="setup">Setup code</h2>

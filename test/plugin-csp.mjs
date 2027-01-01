@@ -56,8 +56,10 @@ check('the docs table names every plugin and module',
 const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(exampleText);
 check('examples/csp.html carries the policy generated from every entry',
   Boolean(meta) && meta[1] === policyForAll(MANIFEST), meta ? meta[1] : 'meta tag missing');
-check('examples/csp.html lists every plugin with additional sources',
-  entries.filter((entry) => Object.keys(entry.csp).length).every((entry) => exampleText.includes('`' + entry.name + '`')));
+check('examples/csp.html lists every plugin with additional sources as HTML code cells',
+  entries.filter((entry) => Object.keys(entry.csp).length)
+    .every((entry) => exampleText.includes('<td><code>' + entry.name + '</code></td>'))
+    && !/<td>[^<]*`/.test(exampleText));
 
 function needs(name, directive, source) {
   const policy = policyForPlugin(name, MANIFEST);

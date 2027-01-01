@@ -19,6 +19,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `id` | container id, else `aurora-N` | Identifier used for the editor namespace, draft key and the `id` sent with a save. |
 | `lang` | `'en'` | Language code. Loads `<langPath><lang>.json`; English is built in. The file is fetched once per `langPath` + `lang` on the page and shared by every editor that asks for it. |
 | `langPath` | `'lang/'` | Folder containing language JSON files. |
+| `direction` | `null` | Interface and document direction: `'ltr'`, `'rtl'` or `'auto'`. `null` follows `lang`: right-to-left languages (`ar`, `he`, `fa`, `ur`, and base tags such as `ar-EG`) get `'rtl'`; an explicit value wins. The direction is set on the editor root and copied to dialogs, menus and popups. |
 | `strings` | `null` | Inline string overrides, `{ key: 'text' }`. |
 | `theme` | `'light'` | `'light'`, `'dark'`, `'hc'`, `'custom'` or `'auto'` (follows `data-theme` on `<body>` live, or the system colour scheme when `data-theme` is absent). |
 | `styles` | `null` | CSS variables for the custom theme, e.g. `{ '--aurora-accent': '#0a0' }`. |
@@ -74,7 +75,7 @@ const editor = await AuroraDocs.create('#editor', {
 | `colors` | 16 swatches | Colour palette used by the text and background colour pickers. |
 | `fonts` | 7 font families | `[{ name, family }]` entries for the font menu. |
 | `externalFonts` | `[]` | Extra `{ name, family, href }` fonts. The stylesheet at `href` is loaded before the editor starts; a failed load is skipped. |
-| `fontSizes` | `[10, 12, 14, 16, 18, 24, 32]` | Sizes offered by the font-size menu. |
+| `fontSizes` | `[10, 12, 14, 16, 18, 24, 32]` | Sizes offered by the font-size menu. The current size, such as a CSS or custom size, is also listed and ticked when it is not in this list. |
 | `fontUnits` | `['px', 'pt', 'em', 'rem', '%']` | Units offered beside a custom font size. |
 | `blockTypes` | `['p', 'h1', 'h2', 'h3', 'blockquote', 'pre']` | Paragraph styles offered by the block-type menu. |
 | `classes` | `[]` | Classes offered by the class-menu plugin. |

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "generatedBy": "scripts/plugin-registry.mjs",
   "aliases": {
     "themeSelect": "theme-select",
@@ -16,6 +16,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "markdown-core/aurora-markdown-core.js",
         "bytes": 21674,
@@ -35,6 +36,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "forms-runtime/aurora-forms-runtime.js",
         "bytes": 23355,
@@ -54,6 +60,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "content-index/aurora-content-index.js",
         "bytes": 14687,
@@ -73,6 +84,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "spreadsheet-paste/aurora-spreadsheet-paste.js",
         "bytes": 7477,
@@ -92,6 +104,14 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ]
+      },
       "source": {
         "name": "office-paste/aurora-office-paste.js",
         "bytes": 32591,
@@ -111,6 +131,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "class-menu/aurora-class-menu.js",
         "bytes": 2378,
@@ -130,6 +151,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "mention/aurora-mention.js",
         "bytes": 7537,
@@ -280,6 +306,18 @@
           "sha256": "cdff871a92b104f3090a893a1058911cfd3dab2c2b6682ccc8af464239b1a2c5"
         }
       ],
+      "permissions": {
+        "network": [
+          "'self'"
+        ],
+        "storage": [
+          "local"
+        ],
+        "clipboard": [
+          "write"
+        ],
+        "download": true
+      },
       "source": {
         "name": "templates/aurora-templates.js",
         "bytes": 100586,
@@ -299,6 +337,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "example/aurora-example-full.js",
         "bytes": 7954,
@@ -318,6 +357,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "theme-select/aurora-theme-select.js",
         "bytes": 4771,
@@ -337,6 +377,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "code-lang/aurora-code-lang.js",
         "bytes": 5322,
@@ -356,6 +397,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "cell-style/aurora-cell-style.js",
         "bytes": 6435,
@@ -375,6 +417,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "toc/aurora-toc.js",
         "bytes": 11927,
@@ -394,6 +437,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "checklist/aurora-checklist.js",
         "bytes": 7790,
@@ -413,15 +457,16 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "outline/aurora-outline.js",
-        "bytes": 3896,
-        "sha256": "fe3e90ddc425d50135c4fda5bc6b54cc59f1f3a8acac51557a9ad90184b301a1"
+        "bytes": 4435,
+        "sha256": "e01aba1a8238cddd5022bb635af1c488a31022f6c3102ecb4bded9d4857b2702"
       },
       "min": {
         "name": "dist/plugins/outline/aurora-outline.min.js",
-        "bytes": 2363,
-        "sha256": "cbb8c9110ffdc76ee155adcd121d8b2bb8df42cb2efbfa895ed214f1ef15e5ff"
+        "bytes": 2611,
+        "sha256": "53a4a43b1ff90ccf89195e8506cdf0b6a6826ac970c4c0da45b82e6fc70e204b"
       }
     },
     {
@@ -432,15 +477,24 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ],
+        "storage": [
+          "indexeddb"
+        ],
+        "serviceWorker": true
+      },
       "source": {
         "name": "offline/aurora-offline.js",
-        "bytes": 12309,
-        "sha256": "d2c16b6d40d4446abab711be9383a037bf3b4fe7e46770c13c36394ed7a000f7"
+        "bytes": 40735,
+        "sha256": "befd6cf8f4c699875c82b5d068fe91c4145f3da8c1edf99f34f7b013671c0477"
       },
       "min": {
         "name": "dist/plugins/offline/aurora-offline.min.js",
-        "bytes": 6567,
-        "sha256": "7561505e6f821c3ca03d93f12c7a06ba5ce40fe9c492cb4d9e943db3afe5f220"
+        "bytes": 18611,
+        "sha256": "bf3e22c09f6be58a55c2a30d1daa7d258dee8a651b308e6cc425e47cbc8f6346"
       }
     },
     {
@@ -451,6 +505,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "revisions/aurora-revisions.js",
         "bytes": 31625,
@@ -470,6 +529,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "track-changes/aurora-track-changes.js",
         "bytes": 34012,
@@ -489,6 +549,12 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "clipboard": [
+          "write"
+        ],
+        "download": true
+      },
       "source": {
         "name": "comments/aurora-comments.js",
         "bytes": 24964,
@@ -508,6 +574,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "limit/aurora-limit.js",
         "bytes": 5030,
@@ -529,6 +596,11 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "clipboard": [
+          "write"
+        ]
+      },
       "source": {
         "name": "markdown/aurora-markdown.js",
         "bytes": 31348,
@@ -548,6 +620,15 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ],
+        "download": true
+      },
       "source": {
         "name": "docx/aurora-docx.js",
         "bytes": 66161,
@@ -567,15 +648,23 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "ws:",
+          "wss:",
+          "https:",
+          "http:"
+        ]
+      },
       "source": {
         "name": "collab/aurora-collab.js",
-        "bytes": 33766,
-        "sha256": "be8514cf120a402f1868605d48e41cbe16345b6f4c887dc659f35c2a8b7bb888"
+        "bytes": 34002,
+        "sha256": "5828ee971415889014bf821be645ae113a84fb3ce2e2f5c9e6b81099e066dcb5"
       },
       "min": {
         "name": "dist/plugins/collab/aurora-collab.min.js",
-        "bytes": 14745,
-        "sha256": "12123cf458b61ef6b330f779e3cebdb550e6eff18295f06216da02aa02fcaa0b"
+        "bytes": 14837,
+        "sha256": "2452dbae3205ab322009da1fb8ad187a2f36b200dd44c652e95da08a65bcf898"
       }
     },
     {
@@ -586,6 +675,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "slash/aurora-slash.js",
         "bytes": 12147,
@@ -605,6 +695,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "storage": [
+          "local"
+        ]
+      },
       "source": {
         "name": "spellcheck/aurora-spellcheck.js",
         "bytes": 2500,
@@ -624,6 +719,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "blocks/aurora-blocks.js",
         "bytes": 4019,
@@ -724,6 +820,11 @@
           "sha256": "08649a091fe724b8aa142e44900613517d7c2416b9d59adda3b224a1162c2813"
         }
       ],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "snippets/aurora-snippets.js",
         "bytes": 17065,
@@ -743,6 +844,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https://nominatim.openstreetmap.org"
+        ]
+      },
       "source": {
         "name": "map/aurora-map.js",
         "bytes": 20982,
@@ -762,6 +868,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "seo/aurora-seo.js",
         "bytes": 25138,
@@ -781,6 +888,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "link-suggest/aurora-link-suggest.js",
         "bytes": 6922,
@@ -800,6 +912,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "footnotes/aurora-footnotes.js",
         "bytes": 26937,
@@ -819,6 +932,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "math/aurora-math.js",
         "bytes": 13787,
@@ -840,6 +954,12 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:"
+        ]
+      },
       "source": {
         "name": "link-check/aurora-link-check.js",
         "bytes": 19870,
@@ -859,6 +979,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "a11y-check/aurora-a11y-check.js",
         "bytes": 18780,
@@ -878,15 +999,16 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "direction/aurora-direction.js",
-        "bytes": 4817,
-        "sha256": "c72a3ed370c70675036fd83cff3130ab154e31a139870dcf298c3c5781ccc507"
+        "bytes": 5222,
+        "sha256": "42cedc267719f86e87fe4dce84d161738fc627eb74adf2f73ef4acb3c50b65c1"
       },
       "min": {
         "name": "dist/plugins/direction/aurora-direction.min.js",
-        "bytes": 1765,
-        "sha256": "693f6b511e262c69840b5833f0da1a39fb3a68d567a22dc06de19e36be471cf2"
+        "bytes": 1818,
+        "sha256": "d0f5464ea94cc4350de83e992bbae20a19b24a93769e41b5a2f29daf04fc0245"
       }
     },
     {
@@ -897,6 +1019,12 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https://fonts.googleapis.com",
+          "https://fonts.gstatic.com"
+        ]
+      },
       "source": {
         "name": "google-fonts/aurora-google-fonts.js",
         "bytes": 11308,
@@ -918,6 +1046,11 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "storage": [
+          "local"
+        ]
+      },
       "source": {
         "name": "forms/aurora-forms.js",
         "bytes": 58782,
@@ -937,6 +1070,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "content-meta/aurora-content-meta.js",
         "bytes": 22504,
@@ -977,6 +1115,11 @@
           "sha256": "035944e8f074b1b3dba5fb7dbc4753657695bcbf263705a26cf514ad2b3bb871"
         }
       ],
+      "permissions": {
+        "network": [
+          "'self'"
+        ]
+      },
       "source": {
         "name": "media-library/aurora-media-library.js",
         "bytes": 14022,
@@ -996,6 +1139,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "workflow/aurora-workflow.js",
         "bytes": 14174,
@@ -1017,6 +1161,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "content-links/aurora-content-links.js",
         "bytes": 7722,
@@ -1038,6 +1183,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "slug-history/aurora-slug-history.js",
         "bytes": 10881,
@@ -1059,6 +1205,12 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:"
+        ]
+      },
       "source": {
         "name": "translations/aurora-translations.js",
         "bytes": 18099,
@@ -1080,6 +1232,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "relations/aurora-relations.js",
         "bytes": 11498,
@@ -1101,6 +1254,18 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:"
+        ],
+        "storage": [
+          "session"
+        ],
+        "clipboard": [
+          "write"
+        ]
+      },
       "source": {
         "name": "publish-queue/aurora-publish-queue.js",
         "bytes": 48905,
@@ -1122,6 +1287,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "preview/aurora-preview.js",
         "bytes": 5855,
@@ -1143,6 +1309,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "media-files/aurora-media-files.js",
         "bytes": 8792,
@@ -1164,6 +1331,12 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "clipboard": [
+          "write"
+        ],
+        "download": true
+      },
       "source": {
         "name": "sitemap/aurora-sitemap.js",
         "bytes": 10730,
@@ -1183,6 +1356,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "storage": [
+          "local"
+        ]
+      },
       "source": {
         "name": "version-compare/aurora-version-compare.js",
         "bytes": 14201,
@@ -1202,6 +1380,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "cross-references/aurora-cross-references.js",
         "bytes": 13517,
@@ -1221,6 +1400,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "section-numbers/aurora-section-numbers.js",
         "bytes": 15751,
@@ -1240,6 +1420,14 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "storage": [
+          "local"
+        ],
+        "clipboard": [
+          "write"
+        ]
+      },
       "source": {
         "name": "citations/aurora-citations.js",
         "bytes": 64358,
@@ -1259,6 +1447,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "merge-fields/aurora-merge-fields.js",
         "bytes": 17170,
@@ -1278,6 +1467,15 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "https:",
+          "http:",
+          "data:",
+          "blob:"
+        ],
+        "download": true
+      },
       "source": {
         "name": "ebook-export/aurora-ebook-export.js",
         "bytes": 45060,
@@ -1297,6 +1495,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "callouts/aurora-callouts.js",
         "bytes": 6312,
@@ -1316,6 +1515,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "collapsible/aurora-collapsible.js",
         "bytes": 5911,
@@ -1335,6 +1535,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "chart/aurora-chart.js",
         "bytes": 54104,
@@ -1354,6 +1555,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "glossary/aurora-glossary.js",
         "bytes": 17594,
@@ -1373,6 +1575,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "lorem-ipsum/aurora-lorem-ipsum.js",
         "bytes": 5164,
@@ -1392,6 +1595,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "code-highlight/aurora-code-highlight.js",
         "bytes": 10623,
@@ -1411,6 +1615,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "document-properties/aurora-document-properties.js",
         "bytes": 7552,
@@ -1430,6 +1635,14 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "network": [
+          "'self'"
+        ],
+        "storage": [
+          "local"
+        ]
+      },
       "source": {
         "name": "style-check/aurora-style-check.js",
         "bytes": 31055,
@@ -1449,6 +1662,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "special-chars/aurora-special-chars.js",
         "bytes": 10574,
@@ -1468,6 +1682,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "tabs/aurora-tabs.js",
         "bytes": 4056,
@@ -1487,6 +1702,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "document-index/aurora-document-index.js",
         "bytes": 13692,
@@ -1506,6 +1722,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "table-of-figures/aurora-table-of-figures.js",
         "bytes": 7996,
@@ -1527,6 +1744,7 @@
       ],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "gallery/aurora-gallery.js",
         "bytes": 15463,
@@ -1546,6 +1764,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "anchors/aurora-anchors.js",
         "bytes": 8876,
@@ -1565,6 +1784,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "print-layout/aurora-print-layout.js",
         "bytes": 17717,
@@ -1584,6 +1804,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "watermark/aurora-watermark.js",
         "bytes": 15818,
@@ -1603,6 +1824,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "qr-code/aurora-qr-code.js",
         "bytes": 42703,
@@ -1622,6 +1844,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "timeline/aurora-timeline.js",
         "bytes": 16223,
@@ -1641,6 +1864,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "reading-time/aurora-reading-time.js",
         "bytes": 6045,
@@ -1660,15 +1884,20 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "media": [
+          "speech"
+        ]
+      },
       "source": {
         "name": "text-to-speech/aurora-text-to-speech.js",
-        "bytes": 23726,
-        "sha256": "e36a3d774d37625be6e0fe1c585da46d84a9c825215afcae3f9c18cb1e9628f2"
+        "bytes": 24556,
+        "sha256": "fa1b1b4677ad4a067e993041b9d4de725723cf5268d7d07e71d2567f9f9d60d9"
       },
       "min": {
         "name": "dist/plugins/text-to-speech/aurora-text-to-speech.min.js",
-        "bytes": 9974,
-        "sha256": "77c446b0a764e55c8af09f7c2f3888b9408bbc10d76947ee310ffcd470016d99"
+        "bytes": 10392,
+        "sha256": "4c083f3bc0341418e444dd64c688f9bef5afb0ff80b70a2ed10cb1b0e042fc70"
       }
     },
     {
@@ -1679,6 +1908,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "sign-off/aurora-sign-off.js",
         "bytes": 23316,
@@ -1698,6 +1928,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "table-of-authorities/aurora-table-of-authorities.js",
         "bytes": 14895,
@@ -1717,15 +1948,20 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "media": [
+          "speech"
+        ]
+      },
       "source": {
         "name": "dictation/aurora-dictation.js",
-        "bytes": 13203,
-        "sha256": "2da3abf88fc14c2afb10186344384eb09e188a9a5d599949d40b4d321735ff00"
+        "bytes": 13713,
+        "sha256": "db83e91f47be5a3fdd7ebc2d690ae4d49fd313a93f82123a2e0f9d04c70209f4"
       },
       "min": {
         "name": "dist/plugins/dictation/aurora-dictation.min.js",
-        "bytes": 5949,
-        "sha256": "8aab7e847bef975b396de49d1dbc1c96c710c02631028a7e4c041ceebe1a8630"
+        "bytes": 6183,
+        "sha256": "5b00f44cda47febee200944231107024a668c34d9bbd0b11487265d750d58862"
       }
     },
     {
@@ -1736,6 +1972,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "clipboard": [
+          "write"
+        ]
+      },
       "source": {
         "name": "data-table/aurora-data-table.js",
         "bytes": 34994,
@@ -1755,6 +1996,7 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {},
       "source": {
         "name": "image-annotate/aurora-image-annotate.js",
         "bytes": 30122,
@@ -1774,6 +2016,11 @@
       "requires": [],
       "content": null,
       "contentFiles": [],
+      "permissions": {
+        "media": [
+          "microphone"
+        ]
+      },
       "source": {
         "name": "audio-note/aurora-audio-note.js",
         "bytes": 32240,

@@ -29,6 +29,108 @@ step. The flags are guards against publishing a demo by accident, not authentica
   endpoints accept loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set; a
   non-loopback `HOST` on the Node server also needs that variable.
 
+To put a session in front of the demo PHP endpoints without replacing them, set
+`AURORA_SAVE_REQUIRE_AUTH=1` or `AURORA_REVISIONS_REQUIRE_AUTH=1` (or `AURORA_AUTH_REQUIRED=1`)
+and configure `server/demo-auth.php` through `AURORA_AUTH_CONFIG` or `AURORA_AUTH_USERS`. Both
+endpoints then answer `?action=login`, `?action=logout` and `?action=session`, require the
+`X-Aurora-CSRF` token from the session on writes, and store saved files under `saved/<owner>/`.
+On `revisions/index.php`, list ownership columns per table in `ownerColumns`, and read the
+optional sixth `authorize` argument `$user` to check the signed-in account. `AURORA_AUTH_TRUST_PROXY=1`
+lets `X-Forwarded-Proto` mark a request as HTTPS when a trusted proxy ends TLS. See
+[SECURITY.md](../SECURITY.md) and [SECURITY-NOTES.md](../SECURITY-NOTES.md) for the deployment rules.
+
+## Reusable adapters
+
+Two framework-agnostic adapters implement the contract below without extra dependencies:
+`server/aurora-backend.mjs` (Node 22, uses `server/render.mjs`) and `server/aurora-backend.php`
+(PHP 8, uses `sanitizer/sanitize.php`). They share one request shape, one set of guards and one
+storage layout, so a host can use Node or PHP without rewriting the endpoints. Both sanitise on the
+server, write private files (`0700` folders, `0600` files) outside the project root, and reject a
+body, Origin, CSRF token, role or ownership check that does not pass.
+
+Node, with a plain HTTP server:
+
+```js
+import http from 'node:http';
+import { createAuroraBackend } from './server/aurora-backend.mjs';
+
+const backend = createAuroraBackend({
+  storageDir: '/var/lib/aurora',
+  authenticate: async (request) => lookupUser(request.headers.authorization),
+  authorize: async (action, user, context) => checkAccess(action, user, context),
+  csrf: { token: process.env.AURORA_BACKEND_CSRF },
+  allowedOrigin: 'https://docs.example.com'
+});
+
+http.createServer(backend.httpHandler).listen(8112, '127.0.0.1');
+// Or mount one route in a framework that passes Node req/res objects:
+//   app.post('/api/save', backend.handleSave);
+//   app.all('/api/revisions', backend.handleRevisions);
+//   app.post('/api/forms', backend.handleForms);
+//   app.post('/api/uploads', backend.handleUploads);
+// A Fetch-style runtime calls `await backend.handle(request)` and gets a Response.
+```
+
+PHP, from any router:
+
+```php
+require_once __DIR__ . '/server/aurora-backend.php';
+
+$backend = new AuroraBackend([
+    'storageDir' => '/var/lib/aurora',
+    'authenticate' => fn(array $request): ?array => lookupUser($request['headers'] ?? []),
+    'authorize' => fn(string $action, array $user, array $context): bool => checkAccess($action, $user, $context),
+    'csrf' => ['token' => getenv('AURORA_BACKEND_CSRF')],
+    'allowedOrigin' => 'https://docs.example.com',
+]);
+$backend->handleGlobals();
+```
+
+A framework that owns the response can call `$backend->handle($request)` with an array of
+`method`, `path`, `headers`, `query`, `body` and optional `post`, then send the returned `status`,
+`headers` and `body`. `$backend->fromGlobals()` builds that array from PHP's globals.
+
+Routes are `/save` (`GET ?id=<id>` and `POST`), `/revisions` (`POST`), `/forms` (`POST`) and
+`/uploads` (`POST` and `GET /uploads/<name>`). `routes` and `uploads.urlPrefix` change the paths.
+
+Callbacks and options:
+
+- `authenticate` gets `{ method, path, headers, query, ip }` and returns a user array or object with
+  an `id` (or `username` or `name`) and a `role`, or `null`. Save, revisions and uploads require a
+  user when `authenticate` is set; forms stay public unless `forms.requireAuth` is true. Without an
+  `authenticate` callback the adapter uses the anonymous editor role.
+- `authorize(action, user, context)` returns `true` to allow and `false` to answer `403`. Actions are
+  `save.read`, `save.write`, `revisions.list`, `revisions.get`, `revisions.save`, `revisions.remove`,
+  `forms.submit`, `uploads.write` and `uploads.read`. The context carries `docId`, `document`
+  (`owner`, `markup`, `checksum`, `saved` or `null`), `table`, `column`, `revisionId`, `fields`,
+  `filename` or `contentType` as they apply. A user with role `viewer` or `readOnly: true` cannot
+  write, even when `authorize` allows it.
+- `csrf` is a token string or `{ token, validate, headerName, fieldName }`. `validate` gets
+  `{ token, header, field, user, request }`. State changes check the `X-Aurora-CSRF` header or the
+  `_csrf` form field; uploads use the header. A missing or wrong token answers `403`.
+- `allowedOrigin` is one origin or an array. Without it the adapter expects the request scheme and
+  `Host`; `trustProxy: true` reads `x-forwarded-proto`. A foreign `Origin`, or a write with
+  `Sec-Fetch-Site: cross-site`, answers `403`.
+- `rateLimit` defaults to 120 requests per IP per minute for each of the `save`, `revisions`, `forms`
+  and `uploads` buckets. Pass a number, `{ limit, windowMs, buckets: { forms: 10 } }`, or `false`
+  to turn it off. A refused request answers `429` with `Retry-After`.
+- `tables` is an optional allowlist for revision table and column names, such as
+  `{ articles: ['body'] }`. Without it any safe identifier is accepted.
+- `forms` takes `required` (`['name', 'email']` by default), `emailFields` (`['email']`),
+  `schema` (the same `{ version: 1, fields }` shape as `examples/forms-endpoint/schema.json`,
+  including field conditions), `validate(fields)`, `requireAuth` and `rejectUnknown`. Duplicate
+  fields, a filled `_gotcha`, a repeated `_idempotency` key and field limits are handled as in the
+  reference forms endpoint.
+- Size limits default to 2 MB for a save or revision, 64 KB for a form and 512 KB for an upload;
+  `maxRevisions` keeps the newest 50 revisions per document cell. Revision `dd` data may hold only
+  `cms.*` keys.
+
+`examples/backend-adapter/` has a minimal Node server and PHP router that mount the adapters.
+Neither has login: add the callbacks from the host application first. Run the adapter checks with
+`node test/backend-adapter.mjs`; it starts temporary Node and PHP servers, runs
+`scripts/endpoint-contract.mjs` against both, and checks sanitising, checksums, preconditions,
+size caps, roles, ownership, CSRF, Origin, revisions, forms and uploads with the same results.
+
 ## The contract
 
 The editor sends `multipart/form-data`:
@@ -399,3 +501,58 @@ The runtime adds `_idempotency` and exposes `settle()`: disable duplicate sends 
   form receiver, schema, CSRF and idempotency paths. `test/package-install.mjs` proves the
 sanitiser is in the published package; keep `sanitizer/` in your deployment even if you use the Node
 endpoint.
+
+## Server-side export
+
+`server/export.mjs` builds the same document packages as the browser plugins with Node 22 built-ins
+and no DOM. Every export sanitises its input with `server/render.mjs` first, so scripts, event
+handlers and unsafe URLs never reach a file.
+
+```js
+import { toDocx, toEpub, toOdt, toEmailHtml, toEmailText, exportBuffer } from './server/export.mjs';
+import fs from 'node:fs';
+
+const meta = { title: 'Quarterly report', author: 'Ada Lovelace', lang: 'en-US', date: '2026-12-31T10:00:00Z' };
+const docx = await toDocx(html, meta);            // Buffer (.docx, WordprocessingML)
+const epub = await toEpub(html, { ...meta, chapterLevel: 1, tocDepth: 2 }); // Buffer (EPUB 3)
+const odt  = await toOdt(html, meta);             // Buffer (OpenDocument text)
+const mail = toEmailHtml(html, { subject: 'News', preheader: 'Revenue up', baseUrl: 'https://example.com/news/', brandColor: '#0b7285', dark: true });
+const text = toEmailText(html);                   // plain-text part for a multipart message
+```
+
+`exportBuffer(format, html, options)` takes `docx`, `epub`, `odt`, `email` (or `html`) and rejects any
+other format with a clear error. `toDocx`, `toEpub` and `toOdt` resolve with a Buffer; `toEmailHtml`
+and `toEmailText` return strings. The CLI example runs one export:
+
+```bash
+node examples/server-export.mjs report.html report.docx --title "Report" --author "Ada"
+node examples/server-export.mjs report.html book.epub --format epub --chapter-level 1
+node examples/server-export.mjs report.html book.odt
+node examples/server-export.mjs report.html mail.html --subject "News" --preheader "Hello"
+```
+
+Options: `title`, `author`, `subject`, `description`, `date` (any ISO string or Date), `lang`,
+`version`, `identifier`, `chapterLevel` (1-6, EPUB chapters), `tocDepth` (1-6), `assets` and
+`compress`. The ZIP writer stores the EPUB and ODT `mimetype` entry first and uncompressed and
+deflates the text entries; DOCX entries are deflated too. Output is deterministic: the same input
+and options give identical bytes, using a fixed 1980-01-01 timestamp unless `date` is set. A stable
+identifier is derived from the metadata and text when `identifier` is absent.
+
+Pictures come from `data:` URLs or from `assets`, a Map or object keyed by the source string with a
+Buffer/Uint8Array, base64 string, or `{ bytes, mime }`. Remote pictures are not fetched by default;
+`allowFetch: true` with `allowedHosts` uses `server/safe-fetch.mjs`, including its private-address
+and MIME checks. A picture that cannot be read is skipped, not a failed export.
+
+Mapping: DOCX covers headings, paragraphs, bold/italic/underline/strike/subscript/superscript,
+inline code, code blocks, links, nested ordered and unordered lists (start and type), tables with
+header rows, images, figures and captions, block quotes and page breaks. EPUB splits chapters at
+`chapterLevel`, builds navigation and package metadata, embeds images and writes XHTML chapters.
+ODT writes `content.xml`, `styles.xml`, `meta.xml`, `META-INF/manifest.xml` and `Pictures/`. Email HTML wraps
+the content in a 640 px shell table, inlines presentation styles and the palette, resolves relative
+links and images against `baseUrl`, adds a hidden preheader, responsive rules and optional dark
+rules, and turns a paragraph holding only a link into a call-to-action button.
+
+Limits: this is a structural export, not a layout engine. Word headers/footers, footnotes,
+comments, tracked changes as revisions, merged table cells, exact print pagination and browser-only
+CSS layout are not carried; those stay in the browser plugins. `test/server-export.mjs` verifies the
+ZIP structure, XML parts, sanitising, determinism, assets and the CLI example.

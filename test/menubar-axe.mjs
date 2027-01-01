@@ -13,7 +13,10 @@ await p.goto(`${BASE}/index.html`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.auroraEditors && window.auroraEditors.top, null, { timeout: 10000 });
 await p.waitForTimeout(300);
 for (const theme of ['light', 'dark']) {
-  if (theme === 'dark') await p.evaluate(() => { const e = window.auroraEditors.top; e.root.classList.add('aurora-theme-dark'); e.root.classList.remove('aurora-theme-light'); });
+  if (theme === 'dark') {
+    await p.evaluate(() => { const e = window.auroraEditors.top; e.root.classList.add('aurora-theme-dark'); e.root.classList.remove('aurora-theme-light'); });
+    await p.waitForTimeout(250); // let the 0.15 s colour transition finish before axe reads colours
+  }
   await p.evaluate(axe);
   const res = await p.evaluate(async () => {
     const tb = window.auroraEditors.top.toolbar.querySelector('.aurora-menubar');

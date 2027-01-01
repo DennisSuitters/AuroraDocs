@@ -166,15 +166,24 @@ async function openCommand(page, cmd, opts = {}) {
       if (plugin && plugin.clear) plugin.clear();
     });
   }
-  if (opts.viaDom) {
-    await page.evaluate((name) => {
-      const ed = window.adDemoEditor;
-      const btn = ed && ed.root && ed.root.querySelector('[data-cmd="' + name + '"]');
-      if (btn) btn.click();
-    }, cmd);
+  const clickDom = () => page.evaluate((name) => {
+    const ed = window.adDemoEditor;
+    const btn = ed && ed.root && ed.root.querySelector('[data-cmd="' + name + '"]');
+    if (btn) btn.click();
+  }, cmd);
+  if (opts.viaDom) { await clickDom(); return; }
+  const onBar = page.locator('#ad-demo-editor [data-cmd="' + cmd + '"]:visible');
+  if (await onBar.count()) { await onBar.first().click(); return; }
+  // A bar with many commands folds trailing plugin commands into the More menu.
+  const more = page.locator('#ad-demo-editor .aurora-toolbar-more:visible');
+  if (await more.count()) {
+    await more.first().click();
+    const item = page.locator('.aurora-more-menu .aurora-more-item[data-cmd="' + cmd + '"]');
+    await item.waitFor({ state: 'visible', timeout: 4000 });
+    await item.click();
     return;
   }
-  await page.click('#ad-demo-editor [data-cmd="' + cmd + '"]');
+  await clickDom();
 }
 
 async function runFlow(page, demo, opts = {}) {
@@ -321,35 +330,58 @@ async function themeReport(page) {
 }
 
 async function iconReport(page, cmds) {
-  return page.evaluate((names) => {
+  const describe = (cmd, where) => page.evaluate(({ name, scope }) => {
     const host = document.getElementById('ad-demo-editor');
     const shapes = 'path,circle,rect,line,polyline,polygon,ellipse,use';
-    return names.map((cmd) => {
-      const btn = host.querySelector('[data-cmd="' + cmd + '"]');
-      if (!btn) return { cmd, exists: false };
-      const r = btn.getBoundingClientRect();
-      const svg = btn.querySelector('.aurora-icon svg') || btn.querySelector('svg');
-      if (!svg) return { cmd, exists: true, hasSvg: false };
-      const sr = svg.getBoundingClientRect();
-      const parts = [...svg.querySelectorAll(shapes)];
-      let ink = false;
-      for (const part of parts) {
-        const cs = getComputedStyle(part);
-        const isPaint = (name, opacityName) => {
-          const paint = cs[name];
-          return paint && paint !== 'none' && paint !== 'rgba(0, 0, 0, 0)'
-            && parseFloat(cs[opacityName]) > 0 && parseFloat(cs.opacity) > 0;
-        };
-        if (isPaint('fill', 'fillOpacity') || isPaint('stroke', 'strokeOpacity')) { ink = true; break; }
-      }
-      return {
-        cmd, exists: true, hasSvg: true, parts: parts.length, ink,
-        visible: r.width > 0 && r.height > 0,
-        inside: sr.width > 0 && sr.height > 0 && sr.left >= r.left - 1 && sr.right <= r.right + 1
-          && sr.top >= r.top - 1 && sr.bottom <= r.bottom + 1
+    const el = scope === 'more'
+      ? document.querySelector('.aurora-more-menu .aurora-more-item[data-cmd="' + name + '"]')
+      : ([...host.querySelectorAll('[data-cmd="' + name + '"]')]
+          .find((node) => node.getClientRects().length > 0)
+          || host.querySelector('[data-cmd="' + name + '"]'));
+    if (!el) return { cmd: name, exists: false };
+    const r = el.getBoundingClientRect();
+    const svg = el.querySelector('.aurora-more-icon svg') || el.querySelector('.aurora-icon svg') || el.querySelector('svg');
+    if (!svg) return { cmd: name, exists: true, hasSvg: false };
+    const sr = svg.getBoundingClientRect();
+    const parts = [...svg.querySelectorAll(shapes)];
+    let ink = false;
+    for (const part of parts) {
+      const cs = getComputedStyle(part);
+      const isPaint = (prop, opacityProp) => {
+        const paint = cs[prop];
+        return paint && paint !== 'none' && paint !== 'rgba(0, 0, 0, 0)'
+          && parseFloat(cs[opacityProp]) > 0 && parseFloat(cs.opacity) > 0;
       };
-    });
-  }, cmds);
+      if (isPaint('fill', 'fillOpacity') || isPaint('stroke', 'strokeOpacity')) { ink = true; break; }
+    }
+    return {
+      cmd: name, exists: true, hasSvg: true, parts: parts.length, ink,
+      visible: r.width > 0 && r.height > 0,
+      inside: sr.width > 0 && sr.height > 0 && sr.left >= r.left - 1 && sr.right <= r.right + 1
+        && sr.top >= r.top - 1 && sr.bottom <= r.bottom + 1,
+      more: scope === 'more'
+    };
+  }, { name: cmd, scope: where });
+
+  const report = [];
+  for (const cmd of cmds) {
+    const folded = await page.evaluate((name) => {
+      const host = document.getElementById('ad-demo-editor');
+      const bar = [...host.querySelectorAll('[data-cmd="' + name + '"]')]
+        .find((node) => node.getClientRects().length > 0);
+      const more = host.querySelector('.aurora-toolbar-more');
+      return !bar && !!(more && more.getClientRects().length > 0);
+    }, cmd);
+    if (!folded) { report.push(await describe(cmd, 'bar')); continue; }
+    await page.locator('#ad-demo-editor .aurora-toolbar-more:visible').first().click();
+    await page.waitForSelector('.aurora-more-menu .aurora-more-item[data-cmd="' + cmd + '"]',
+      { state: 'visible', timeout: 4000 });
+    report.push(await describe(cmd, 'more'));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.aurora-more-menu'), null,
+      { timeout: 3000 }).catch(() => {});
+  }
+  return report;
 }
 
 async function layoutReport(page, demo) {
@@ -449,19 +481,45 @@ async function waitDialogClosed(page) {
 }
 
 async function keyboardCheck(page, demo, tag) {
-  const selector = '#ad-demo-editor [data-cmd="' + demo.openCmd + '"]';
-  const result = await page.evaluate((sel) => {
+  const cmd = demo.openCmd;
+  const barSelector = '#ad-demo-editor [data-cmd="' + cmd + '"]';
+  const moreSelector = '#ad-demo-editor .aurora-toolbar-more';
+  const path = await page.evaluate((name) => {
     const ed = window.adDemoEditor;
-    if (sel.indexOf('a11yCheck') >= 0) {
+    if (name === 'a11yCheck') {
       const plugin = ed && ed.getPlugin ? ed.getPlugin('a11y-check') : null;
       if (plugin && plugin.clear) plugin.clear();
     }
-    const btn = [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0)
-      || document.querySelector(sel);
-    if (btn && typeof btn.focus === 'function') btn.focus();
-    return !!btn;
-  }, selector);
-  await page.keyboard.press('Enter');
+    const host = document.getElementById('ad-demo-editor');
+    const visible = (el) => !!el && el.getClientRects().length > 0;
+    const btn = [...host.querySelectorAll('[data-cmd="' + name + '"]')].find(visible);
+    if (btn) { btn.focus(); return 'bar'; }
+    const more = host.querySelector('.aurora-toolbar-more');
+    if (visible(more)) { more.focus(); return 'more'; }
+    return 'none';
+  }, cmd);
+  let result = path !== 'none';
+  if (path === 'more') {
+    // A folded plugin command opens from the More menu: open it with Enter, Tab to the item,
+    // then run it with Enter, the same keys a keyboard user presses.
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.aurora-more-menu .aurora-more-item[data-cmd="' + cmd + '"]',
+      { state: 'visible', timeout: 4000 });
+    let reached = false;
+    for (let i = 0; i < 40 && !reached; i++) {
+      reached = await page.evaluate((name) => {
+        const el = document.activeElement;
+        return !!(el && el.getAttribute && el.getAttribute('data-cmd') === name
+          && el.closest && el.closest('.aurora-more-menu'));
+      }, cmd);
+      if (!reached) await page.keyboard.press('Tab');
+    }
+    result = result && reached;
+    await page.keyboard.press('Enter');
+  } else if (path === 'bar') {
+    await page.keyboard.press('Enter');
+  }
+  const triggerSelector = path === 'more' ? moreSelector : barSelector;
   await page.waitForTimeout(120);
   if (demo.kind === 'status') {
     const info = await demo.summary(page);
@@ -473,14 +531,14 @@ async function keyboardCheck(page, demo, tag) {
     await page.keyboard.press('Escape');
     await waitDialogClosed(page);
     const state = await page.evaluate((sel) => {
-      const btn = [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0)
-        || document.querySelector(sel);
+      const visible = (el) => !!el && el.getClientRects().length > 0;
+      const btn = [...document.querySelectorAll(sel)].find(visible) || document.querySelector(sel);
       return {
         closed: ![...document.querySelectorAll('dialog[open], .aurora-dialog')].some((el) => el.getClientRects().length > 0),
         focusBack: !!btn && document.activeElement === btn,
         active: document.activeElement ? (document.activeElement.getAttribute('data-cmd') || document.activeElement.tagName) : ''
       };
-    }, selector);
+    }, triggerSelector);
     check(tag + ' opens from the keyboard and Escape closes it and returns focus',
       result && demo.verify(info) && state.closed && state.focusBack, JSON.stringify(state));
     return;
@@ -491,13 +549,13 @@ async function keyboardCheck(page, demo, tag) {
     await page.waitForFunction(() => ![...document.querySelectorAll('.aurora-comments')]
       .some((el) => el.getClientRects().length > 0), null, { timeout: 4000, polling: 100 }).catch(() => {});
     const state = await page.evaluate((sel) => {
-      const btn = [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length > 0)
-        || document.querySelector(sel);
+      const visible = (el) => !!el && el.getClientRects().length > 0;
+      const btn = [...document.querySelectorAll(sel)].find(visible) || document.querySelector(sel);
       return {
         closed: ![...document.querySelectorAll('.aurora-comments')].some((el) => el.getClientRects().length > 0),
         focusBack: !!btn && document.activeElement === btn
       };
-    }, selector);
+    }, triggerSelector);
     check(tag + ' opens from the keyboard and Escape closes it and returns focus',
       result && demo.verify(info) && state.closed && state.focusBack, JSON.stringify(state));
     return;
@@ -538,7 +596,7 @@ for (const demo of PAGES) {
         JSON.stringify(theme));
 
       const icons = await iconReport(page, demo.cmds);
-      check(tag + ' toolbar plugin icon is visible, inside its button and draws ink',
+      check(tag + ' toolbar plugin icon is visible, inside its button or More item and draws ink',
         icons.every((i) => i.exists && i.hasSvg && i.visible && i.inside && i.ink && i.parts > 0),
         JSON.stringify(icons));
 

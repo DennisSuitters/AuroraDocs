@@ -35,18 +35,32 @@ try {
       for (const cmd of ['blockType', 'font', 'fontSize', 'foreColor', 'backColor']) {
         await p.keyboard.press('Escape'); await p.waitForTimeout(80);
         const btn = p.locator(`${scope} .aurora-toolbar button[data-cmd="${cmd}"]`).first();
-        await btn.scrollIntoViewIfNeeded().catch(() => {});
-        await btn.click().catch(() => {});
+        const shown = await btn.evaluate((b) => b.getClientRects().length > 0).catch(() => false);
+        let fromMore = false;
+        if (shown) {
+          await btn.scrollIntoViewIfNeeded().catch(() => {});
+          await btn.click().catch(() => {});
+        } else {
+          // A narrow bar folds trailing commands into More; open the command from there instead.
+          fromMore = true;
+          const more = p.locator(`${scope} .aurora-toolbar-more`).first();
+          await more.click().catch(() => {});
+          await p.waitForTimeout(120);
+          const item = p.locator(`.aurora-more-item[data-cmd="${cmd}"]`).first();
+          await item.click().catch(() => {});
+        }
         await p.waitForTimeout(150);
         const m = await p.evaluate(([scope, cmd]) => {
           const pop = document.querySelector('.aurora-popover');
           const btn = document.querySelector(`${scope} .aurora-toolbar button[data-cmd="${cmd}"]`);
-          if (!pop || !btn) return { open: !!pop };
-          const pr = pop.getBoundingClientRect(), br = btn.getBoundingClientRect();
+          const more = document.querySelector(`${scope} .aurora-toolbar-more`);
+          const anchor = btn && btn.getClientRects().length ? btn : more;
+          if (!pop || !anchor) return { open: !!pop };
+          const pr = pop.getBoundingClientRect(), br = anchor.getBoundingClientRect();
           return { open: true, above: Math.round(br.top - pr.bottom), below: Math.round(pr.top - br.bottom), inView: pr.top >= 0 && pr.bottom <= innerHeight };
         }, [scope, cmd]);
         const gap = side === 'below' ? m.below : m.above;
-        check(`${label} ${scope} ${cmd} opens ${side} its button`, !!m.open && gap >= 0 && gap <= 8 && m.inView, JSON.stringify(m));
+        check(`${label} ${scope} ${cmd} opens ${side} its ${fromMore ? 'More' : ''} button`, !!m.open && gap >= 0 && gap <= 8 && m.inView, JSON.stringify(m));
       }
     }
     check(`${label} no page errors`, errors.length === 0, errors.join(' | '));

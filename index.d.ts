@@ -630,6 +630,8 @@ export interface AuroraDocsOptions extends AuroraCallbacks {
   id?: string | null;
   lang?: string;
   langPath?: string;
+  /** Interface and document direction: 'ltr', 'rtl' or 'auto'. Default null follows lang: right-to-left languages such as ar, he, fa and ur get 'rtl'; an explicit value wins. */
+  direction?: 'ltr' | 'rtl' | 'auto' | null;
   strings?: Record<string, string> | null;
   theme?: AuroraTheme;
   styles?: Record<string, string> | null;
@@ -967,6 +969,8 @@ export interface AuroraCollabPluginOptions {
   endpoint?: string | null;
   /** Bearer token or a function returning one; also appended to the WebSocket URL. */
   token?: string | null | ((context: { room: string }) => string | null);
+  /** CSRF token (or a function returning one) sent as X-Aurora-CSRF for cookie-session snapshots. */
+  csrf?: string | null | (() => string | null);
   saveDebounce?: number;
   onStatus?: (connected: boolean, context: { room: string; client: string }) => void;
 }

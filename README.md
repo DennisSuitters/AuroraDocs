@@ -3,7 +3,7 @@
 AuroraDocs is a plain-JavaScript WYSIWYG editor. It has no build step and no dependencies,
 and it never calls `document.execCommand()`: every edit is a DOM and Range operation.
 
-Version 1.0.1. MIT licensed. The documentation lives in this repository: the guide below, the
+Version 1.0.2. MIT licensed. The documentation lives in this repository: the guide below, the
 complete [features](docs/FEATURES.md), every [option](docs/OPTIONS.md) and the API reference. Run
 `npm run docs` to write them as HTML pages in the project root, then open `docs.html` through your
 local Apache vhost. Nothing is published online.
@@ -153,10 +153,10 @@ instead of the `js/aurora-*.js` list above, then add the plugins you use. See [B
 
 Two more bundles cover the common cases:
 
-- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1211.4 KB, 358.7 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
+- `dist/auroradocs.full.min.js` is the core **plus every shipped plugin** in one file (1229.5 KB, 363.9 KB gzip). Nothing else is needed for the whole editor. The `example` API-demo plugin is left out; load it from `plugins/example/` when you need it. If that is more than you need,
   [builder.html](builder.html) shows the real size of each plugin and copies the script tags for
   just the set you choose.
-- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (408.2 KB, 118.7 KB gzip, against 124.0 KB for the full core). Tables already in the content still load, sanitise
+- `dist/auroradocs.lite.min.js` leaves out table editing and column resizing (412.5 KB, 119.9 KB gzip, against 125.4 KB for the full core). Tables already in the content still load, sanitise
   and save; the table button and dialog are simply absent.
 
 ### Loading plugins without script tags
@@ -318,41 +318,49 @@ page weight fails the fast gate instead of waiting for the browser suite.
 Every limit, its recorded history and the tools that move one are in the developer guide:
 [Size budgets](docs/DEVELOPING.md#size-budgets). `npm run sizes:check` is part of `npm run check`.
 
-## Documentation on localhost
+## Documentation
 
-All documentation is inside this project: this README, [`docs/`](docs/), the examples and their
-pages. There is no online documentation site.
+`npm run docs` builds GitHub Wiki pages in `wiki/`:
+`Home.md` (this guide), `Features.md`, `Options-Reference.md`, `API-Reference.md`,
+`Files-and-Sizes.md`, `Theming.md`, `Keyboard-Shortcuts.md`, `Recipes.md`,
+`Plugins.md` (with a page per plugin), `Plugin-Guide.md`, `Plugin-Reference.md`,
+`Build-a-CMS.md` (the CMS guide), `Run-a-CMS.md` (the run and publish jobs),
+`Examples.md` (the gallery of the example pages), `Build-a-Bundle.md`, `Saving-and-Serving.md`,
+`Framework-Integration.md`, `Compatibility.md`, `Troubleshooting.md`, `Accessibility-Testing.md`,
+`Accessibility-Statement.md`, `Migrating-to-1.0.md`, `Translating.md`, `Quickstart-es.md`,
+`Quickstart-ar.md`, `Changelog.md`, `Security-Notes.md`, `Security-Policy-and-Deployment.md`,
+`Developing.md`, `Icons.md` (the full icon set), `Search.md`.
 
-`npm run docs` renders those sources into HTML pages in the project root:
-`docs.html` (this guide), `features.html`, `options.html`, `api.html`, `files.html`, `theming.html`,
-`shortcuts.html`, `recipes.html`, `plugins.html` (with a page per plugin), `plugin-guide.html`,
-`plugin-reference.html`, `cms.html` (the CMS guide),
-`cms-operations.html` (the run and publish jobs),
-`examples.html` (the gallery of the example pages), `builder.html`, `save.html`, `frameworks.html`,
-`compatibility.html`, `troubleshooting.html`, `a11y.html`, `a11y-statement.html`, `migrating.html`,
-`translating.html`, `changelog.html`, `security.html`, `security-deployment.html`,
-`developing.html`, `icons.html` (the full icon set), `search.html`. Every page carries the same navigation, an "On this page" list and previous/next
-links, so the set is cross-linked, and `index.html` (the demo editor) links into it. The search page
-filters an index of every heading in the browser; nothing is sent anywhere. The pages reference `css/`, `js/`, `dist/`, `examples/`, `docs/` and `vendor/` in place, so there is nothing to copy and no bundled web
-server: open `docs.html` through your existing Apache 2 and PHP setup, for example
-<http://localhost/docs.html> when the project root is the document root. `npm run docs:build` is the
-same build command.
+The `wiki/` folder holds `Home.md`, `_Sidebar.md`, `_Footer.md`, one Markdown page for every topic
+below, a generated page for each plugin (`Plugin-<name>.md`), and copied images under `wiki/images/`.
+Copy or push the folder to the GitHub wiki repository. Links to repository files and examples use
+the GitHub address from `git remote origin`; pass `--repo <url>` or set `AD_REPO_URL` for another
+address, and `--ref <branch>` for another branch.
+
+Each plugin's live example is a standalone HTML page in `examples/plugins/<name>.html`. Run
+`npm run serve` and open <http://127.0.0.1:8080/examples/plugins/index.html> to browse them in a
+browser. The other example pages stay in `examples/`.
+
+The older local HTML documentation site (the generated HTML pages in the project root) is still
+available with `npm run docs:html` (or `npm run docs:build`) for the example pages and the browser
+test suite; `npm run docs:origin -- <url>` builds that site with an origin.
 
 `playground.html` is a separate local demo: 27 plugins, no backend, nothing saved. Open it with
 `npm run serve` (<http://127.0.0.1:8080/playground.html>). It is not part of the documentation pages.
 
 The editor's sanitiser policy — allowed tags, attributes, CSS properties, URL schemes, the YouTube
-embed rule — has one source: [`sanitizer/rules.json`](sanitizer/rules.json). The browser sanitiser
-and the server-side one in [`sanitizer/sanitize.php`](sanitizer/sanitize.php) both come from it, and
-`test/sanitize-corpus.mjs` runs the same payloads through both.
+embed rule — has one source: [`sanitizer/rules.json`](sanitizer/rules.json). The browser sanitiser,
+the server-side one in [`sanitizer/sanitize.php`](sanitizer/sanitize.php) and the Python 3 port in
+[`sanitizer/sanitize.py`](sanitizer/sanitize.py) all come from it; `test/sanitize-corpus.mjs` and
+`test/python-sanitize.mjs` check the same payloads across them.
 
 ### Printing and PDF
 
 Every page prints on its own: the navigation, contents list, previous/next links and search box are
 hidden, code blocks and tables are kept off page breaks, and links print as underlined text, so
-**Print → Save as PDF** in the browser gives a clean copy of the page you are reading. The
-documentation is HTML rather than a combined handbook, so a whole-set PDF means printing the pages
-you need or the pages in reading order; the editor's own print and DOCX export are separate from
+**Print → Save as PDF** in the browser gives a clean copy of the page you are reading. The legacy
+HTML documentation site is not a combined handbook, so a whole-set PDF means printing the pages you
+need or the pages in reading order; the editor's own print and DOCX export are separate from
 this ([Word and PDF](docs/PLUGIN-REFERENCE.md#word-documents-printing-and-pdf)).
 
 ## Examples
@@ -406,6 +414,7 @@ Every option has a default. Pass only what you change.
 | `id` | `'aurora-N'` | Identifier sent with a save, and used for the editor's namespace and draft key. When it is not set, the container's own `id` is used where there is one, so a reload finds the same draft. |
 | `lang` | `'en'` | Loads `<langPath><lang>.json`, once per `langPath` + `lang` for the whole page. The English strings are built in, so the editor still works without the file. |
 | `langPath` | `'lang/'` | Folder of language files. |
+| `direction` | `null` | Interface and document direction: `'ltr'`, `'rtl'` or `'auto'`. `null` follows `lang`: right-to-left languages (`ar`, `he`, `fa`, `ur`, and base tags such as `ar-EG`) get `'rtl'`; an explicit value wins. The direction is set on the editor root and copied to dialogs, menus and popups. |
 | `strings` | `null` | Inline string overrides, `{ key: 'text' }`. |
 | `theme` | `'light'` | `'light'`, `'dark'`, `'hc'` (high contrast: black on white) or `'custom'`. `'auto'` follows `data-theme` on `<body>` (empty or missing is light) and keeps following it live; `setTheme()` with a name opts out again. |
 | `styles` | `null` | CSS variables for the custom theme, for example `{'--aurora-accent': '#0a0'}`. |
@@ -660,8 +669,11 @@ save, preview, print, plugin and restore paths under `require-trusted-types-for 
 `lang/_template.json` is the English key set with a note for translators. Copy it to
 `lang/<code>.json`, translate the values and keep the keys. Plugin strings can be translated in
 the same file; a language file wins over a plugin's own table. Missing keys fall back to English.
-See [docs/TRANSLATING.md](docs/TRANSLATING.md), `test/i18n-keys.mjs` and
-`test/lang-template.mjs`.
+English, German, Spanish (`lang/es.json`) and Arabic (`lang/ar.json`) ship with the editor. The
+`direction` option follows `lang` by default, so Arabic and other right-to-left languages set
+`dir="rtl"` on the editor, dialogs and panels; set `direction: 'ltr'` or `'rtl'` to override it.
+See [docs/TRANSLATING.md](docs/TRANSLATING.md), the Spanish and Arabic quick starts
+(`quickstart-es.html`, `quickstart-ar.html`), `test/i18n-keys.mjs` and `test/lang-template.mjs`.
 
 ## Releasing
 

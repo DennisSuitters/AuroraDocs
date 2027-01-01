@@ -51,6 +51,18 @@ return [
     // or the '_csrf' POST field. Empty = off. Read from AURORA_REVISIONS_CSRF by default.
     'csrfToken' => getenv('AURORA_REVISIONS_CSRF') ?: '',
 
+    // Require a signed-in session from server/demo-auth.php before any action. When enabled,
+    // save and remove also need the per-session CSRF token (X-Aurora-CSRF or _csrf), and the
+    // signed-in user is passed to the authorize callback as its sixth argument. Set the config
+    // value or AURORA_REVISIONS_REQUIRE_AUTH=1 (or AURORA_AUTH_REQUIRED=1) to enable it.
+    'requireAuth' => getenv('AURORA_REVISIONS_REQUIRE_AUTH') === '1' || getenv('AURORA_AUTH_REQUIRED') === '1',
+
+    // Optional per-table ownership column: ['articles' => 'author_id', 'pages' => 'author_id'].
+    // When a table has an entry here, the signed-in user's id must match that column on the
+    // content row for list, get, save and remove. Enabling any entry also requires a session.
+    // The column name is validated as an SQL identifier and bound as a query parameter.
+    'ownerColumns' => [],
+
     // Optional access callback. Called for every request after the database connects, as:
     //   function (string $action, string $table, string $column, int $id, PDO $pdo): bool
     // where $action is list, get, save or remove and $id is the content row id. Return false to

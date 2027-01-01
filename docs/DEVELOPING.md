@@ -66,7 +66,8 @@ function, and `createChecker()` prints PASS/FAIL lines and returns an exit statu
 **Environment.** Node ≥ 22 (`.nvmrc` pins 22.23.5, the version `size-baseline.json` was measured
 with; playwright-core 1.66 needs ≥ 20, the jsdom checks need ≥ 22; `AURORA_NODE=/path/to/node22`
 runs them with that binary), Chromium, PHP 8 for the demo endpoints, and `python3` for the workflow
-syntax check. Chromium is taken from `CHROME`, or
+syntax check and the `sanitizer/sanitize.py` parity test (`test/python-sanitize.mjs`, part of
+`npm run check`). Chromium is taken from `CHROME`, or
 the first of `/usr/bin/chromium`, `chromium-browser`, `google-chrome` and `google-chrome-stable`
 that exists. The Firefox and WebKit checks need those browsers installed
 (`npx playwright install firefox webkit`) and, on a bare Linux host, their system libraries
@@ -174,22 +175,32 @@ check; `test/workflows.mjs` asserts the CI levers and the summary step.
 
 ## The documentation pages
 
-`npm run docs` runs `node build-docs.mjs` and writes the documentation as HTML **into the project
-root**, beside the files the pages describe. A build whose inputs are unchanged prints
-`build-docs: inputs unchanged; <count> pages are current.` and renders no page again; it still writes the
-three host files below. The stamp records the origin too, so a build for another address renders the
-pages again. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway, and a page older than its sources is
-rebuilt. There is no separate output folder and no documentation
-server: the local Apache vhost (or any static file server) serves the repository itself, so
+`npm run docs` runs `node scripts/build-wiki.mjs` and writes GitHub Wiki Markdown pages into
+`wiki/`, plus one standalone live example page for each plugin under `examples/plugins/`. The wiki
+folder holds `Home.md`, `_Sidebar.md`, `_Footer.md`, one page per documentation topic and plugin,
+and copied images under `wiki/images/`; copy or push it to the GitHub wiki repository. Links to
+repository files and examples use the repository address from `git remote origin`; pass `--repo
+<url>` or set `AD_REPO_URL` to change it, and `--ref <branch>` for another branch. Plugin pages link
+their live example under `examples/plugins/<name>.html`. `test/wiki-docs.mjs` runs this build and
+fails when a wiki page, internal link, anchor, copied image or live plugin example page is missing
+or resolves to a file that is not there; it is part of `npm run check`.
+
+`npm run docs:html` (and `npm run docs:build`) runs `node build-docs.mjs` and still writes the older
+local HTML documentation site **into the project root**, beside the files the pages describe. The
+example pages and the browser test suite use that site. A build whose inputs are unchanged prints
+`build-docs: inputs unchanged; <count> pages are current.` and renders no page again; it still writes
+the three host files below. The stamp records the origin too, so a build for another address renders
+the pages again. `--force` (or `AD_DOCS_FORCE=1`) rebuilds anyway, and a page older than its sources
+is rebuilt. The local Apache vhost (or any static file server) serves the repository itself, so
 `http://localhost/docs.html` works when the project root is the document root.
 
-The same build writes files for the host from the page set. `sitemap.xml` and `robots.txt` need the
+The HTML build writes files for the host from the page set. `sitemap.xml` and `robots.txt` need the
 address the pages answer on, so the build writes them only when `--origin <url>` or `AD_DOCS_ORIGIN`
 names it. Without an origin it writes neither file and removes an older copy: a sitemap full of
 `http://localhost:8080` would send a public host's crawlers to the wrong machine. Pass
 `--origin http://localhost:8080` when you want a sitemap for the address `npm run serve` prints, or
-run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same build with the
-address already in place. The sitemap lists every documentation page and every plugin page; the
+run `AD_DOCS_ORIGIN=https://docs.example.com npm run docs:origin`, which is the same HTML build with
+the address already in place. The sitemap lists every documentation page and every plugin page; the
 hand-written editor demo, the example pages, `search.html` and the not-found page stay out of it,
 and the crawler rules allow them, since a reader can find them. `search.html` answers a query, so it
 keeps its `noindex`. With an origin, every page gets a `<lastmod>` from the newest commit that
@@ -197,50 +208,51 @@ touched what it was generated from; a tree with no git history gets none, and th
 pages name that address in a `<link rel="canonical">`, the `og:url`, `og:title`, `og:description`,
 `og:type`, `og:site_name` and `og:image` tags, and `twitter:card`. The image is `og-image.png` at the
 root; the build stops if an origin is set and it is missing. `404.html` carries `noindex` and no
-address of its own.
-The build also writes `404.html`, with the same navigation, for a host to serve when an address
-matches no page. `test/docs-site.mjs` reads that page with the rest of the page set: its bar must
-hold every page, and every link on it must reach a file or an anchor.
+address of its own. The build also writes `404.html`, with the same navigation, for a host to serve
+when an address matches no page. `test/docs-site.mjs` reads that page with the rest of the page set.
 `docs-redirects.conf` holds page paths only, so the build always writes it; include it in the vhost,
 or rename it to `.htaccess` beside the pages, so an old address answers with a redirect. It starts
-with `ErrorDocument 404 /404.html`, so a missing address shows that page. The build
-refuses a manifest with a repeated target, a missing source, or an old address that is still a page.
+with `ErrorDocument 404 /404.html`, so a missing address shows that page. The build refuses a
+manifest with a repeated target, a missing source, or an old address that is still a page.
 
-| Generated page | Source |
+| Wiki page | Source |
 | --- | --- |
-| `docs.html` | `README.md` |
-| `features.html` | `docs/FEATURES.md` |
-| `options.html` | `docs/OPTIONS.md` |
-| `api.html` | `docs/API.md` |
-| `files.html` | `docs/FILES.md` |
-| `theming.html` | `docs/THEMING.md` |
-| `shortcuts.html` | `docs/SHORTCUTS.md` |
-| `recipes.html` | `docs/RECIPES.md` |
-| `plugins.html` | `plugins/manifest.json` and the files on disk |
-| `plugin-guide.html` | `docs/PLUGINS.md` |
-| `plugin-reference.html` | `docs/PLUGIN-REFERENCE.md` |
-| `cms.html` | `docs/CMS.md` |
-| `cms-operations.html` | `docs/CMS-OPERATIONS.md` |
-| `examples.html` | the curated example list in `index.html` |
-| `builder.html` | `scripts/build-builder.mjs` |
-| `save.html` | `docs/SAVE-ENDPOINTS.md` |
-| `frameworks.html` | `docs/FRAMEWORKS.md` |
-| `compatibility.html` | `docs/COMPATIBILITY.md` |
-| `troubleshooting.html` | `docs/TROUBLESHOOTING.md` |
-| `a11y.html` | `docs/A11Y-TESTING.md` |
-| `a11y-statement.html` | `docs/A11Y-STATEMENT.md` |
-| `migrating.html` | `docs/MIGRATING.md` |
-| `translating.html` | `docs/TRANSLATING.md` |
-| `changelog.html` | `CHANGELOG.md` |
-| `security.html` | `SECURITY-NOTES.md` |
-| `security-deployment.html` | `SECURITY.md` |
-| `developing.html` | `docs/DEVELOPING.md` (this page) |
-| `icons.html` | `icons/names.json` and `icons/*.svg` |
-| `search.html` | the search index collected while building the other pages |
-| `plugins/<name>/index.html` | `plugins/manifest.json` and the plugin's own files |
+| `Home.md` | `README.md` |
+| `Features.md` | `docs/FEATURES.md` |
+| `Options-Reference.md` | `docs/OPTIONS.md` |
+| `API-Reference.md` | `docs/API.md` |
+| `Files-and-Sizes.md` | `docs/FILES.md` |
+| `Theming.md` | `docs/THEMING.md` |
+| `Keyboard-Shortcuts.md` | `docs/SHORTCUTS.md` |
+| `Recipes.md` | `docs/RECIPES.md` |
+| `Plugins.md` | `plugins/manifest.json` and the files on disk |
+| `Plugin-Guide.md` | `docs/PLUGINS.md` |
+| `Plugin-Reference.md` | `docs/PLUGIN-REFERENCE.md` |
+| `Build-a-CMS.md` | `docs/CMS.md` |
+| `Run-a-CMS.md` | `docs/CMS-OPERATIONS.md` |
+| `Examples.md` | the curated example list in `index.html` |
+| `Build-a-Bundle.md` | `scripts/build-builder.mjs` |
+| `Saving-and-Serving.md` | `docs/SAVE-ENDPOINTS.md` |
+| `Framework-Integration.md` | `docs/FRAMEWORKS.md` |
+| `Compatibility.md` | `docs/COMPATIBILITY.md` |
+| `Troubleshooting.md` | `docs/TROUBLESHOOTING.md` |
+| `Accessibility-Testing.md` | `docs/A11Y-TESTING.md` |
+| `Accessibility-Statement.md` | `docs/A11Y-STATEMENT.md` |
+| `Migrating-to-1.0.md` | `docs/MIGRATING.md` |
+| `Translating.md` | `docs/TRANSLATING.md` |
+| `Quickstart-es.md` | `docs/QUICKSTART-ES.md` |
+| `Quickstart-ar.md` | `docs/QUICKSTART-AR.md` |
+| `Changelog.md` | `CHANGELOG.md` |
+| `Security-Notes.md` | `SECURITY-NOTES.md` |
+| `Security-Policy-and-Deployment.md` | `SECURITY.md` |
+| `Developing.md` | `docs/DEVELOPING.md` (this page) |
+| `Icons.md` | `icons/names.json` and `icons/*.svg` |
+| `Search.md` | the page manifest and the headings of each source page |
+| `Plugin-<name>.md` | `plugins/manifest.json` and the plugin's own files |
 
 **Plugin folders.** `plugins/<name>/` holds a plugin's readable source, its generated browser-only ES
-module entry, its generated demo page (`index.html`) and any content it reads; the entry is a thin import
+module entry and any content it reads; its standalone live example page is generated under
+`examples/plugins/<name>.html` (the legacy HTML docs build still writes `plugins/<name>/index.html`); the entry is a thin import
 of the core module and the classic script, except for the two lazy-chunk plugins whose inline body
 uses `import.meta.url`; `build-min` writes its minified script under `dist/plugins/`. One library does not sit in its plugin's folder: the
 Blocks picker's source is `plugins/snippets/aurora-snippets.js`, while its blocks are in
@@ -413,7 +425,14 @@ with one plugin), a create/destroy leak loop, long tasks, the full playground lo
 the same environment (Node, platform, runner class, cores). CI compares with the previous
 default-branch measurement rather than the developer baseline, so a slowdown under a generous
 ceiling stays visible; a run with no previous artifact is not judged. `npm run perf:write` records a
-new baseline. The runtime is checked, not just the bytes: startup requests are counted, feature-only
+new baseline. `test/perf-large.mjs` covers large documents instead: a 50,000-word document and a
+100,000-word document through load, typing in the middle and at the end, pasting 200 paragraphs,
+saving (`getHTML` plus sanitise), creating an editor with large initial content, undo, the outline
+and a `.docx` export. Its ceilings are loose, and it writes `perf-large-latest.json` with the same
+environment block; `node scripts/perf-large-summary.mjs` compares that file with
+`perf-large-baseline.json` (pass `--write` to record a new baseline, or `--baseline <file>` to
+compare another run). `.github/workflows/perf.yml` runs the check on pull requests and keeps each
+measurement as an artifact for the next run. The runtime is checked, not just the bytes: startup requests are counted, feature-only
 assets must stay unfetched until used, a slow-4G profile measures time-to-interactive,
 parser-blocking scripts and render-blocking styles have budgets, the service worker has entry and
 byte caps and must serve a cached asset offline, `getHTML()` has a size and stability budget, and
@@ -436,3 +455,32 @@ becomes a task somebody owns.
 There is no separate deploy output, and no deploy configuration is shipped: the documentation is
 local HTML in the repository. Publishing the editor itself is a package release (`npm run release`),
 not a documentation build.
+
+## Releasing a version
+
+A release is a reviewed commit, a signed tag and the tag-triggered workflow:
+
+1. `npm run release -- 1.1.0` bumps the version in `package.json`, `package-lock.json`, `VERSION`,
+   `js/auroradocs.js` and `README.md`, adds the CHANGELOG heading, rebuilds `dist/` and updates the
+   size records. Fill in the changelog section, rebuild the docs and hashes (`npm run build:hashes`),
+   then run `npm run check`.
+2. `node scripts/changelog-check.mjs --tags` checks the changelog shape (newest release matches
+   `package.json`, versions descend, real dates, no empty releases or bullets) and that each local
+   release tag points at a commit whose `package.json` carries that version. Use `--json` for a
+   machine-readable report. Add `--tags` after tagging; without it the check is offline.
+3. `node scripts/sbom.mjs --out auroradocs-sbom.cdx.json` writes the deterministic CycloneDX 1.5
+   SBOM from the lockfile and installed packages; `node scripts/sbom.mjs --check` fails when the
+   committed `auroradocs-sbom.cdx.json` no longer matches the lockfile. The timestamp is fixed to
+   `1970-01-01T00:00:00Z` unless `--timestamp` or `SOURCE_DATE_EPOCH` is set, so the file is
+   reproducible. Commit the regenerated SBOM with the release.
+4. Commit the release, then create a signed annotated tag:
+   `git tag -s v1.1.0 -m 1.1.0`. Verify it with `node scripts/verify-tag.mjs v1.1.0
+   --require-signature`: it checks that the tag is annotated, that the commit's `package.json`
+   version matches the tag name and that the signature verifies. Without
+   `--require-signature` an unsigned annotated tag passes with a clear note; an invalid signature
+   always fails.
+5. Push with `git push --follow-tags`. The release workflow checks the changelog, the SBOM, the
+   tarball and the registry, uploads the SBOM as a workflow artifact, publishes with npm provenance
+   and compares the published tarball with the checkout. `scripts/release-preflight.mjs` runs the
+   same offline metadata, changelog, SBOM and tarball checks locally and reports the tag signature
+   state.

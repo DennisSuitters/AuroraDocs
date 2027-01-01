@@ -8,7 +8,10 @@ test/.timings.json
 test/.results.json
 test/.result-history.json
 test/.docs-build.json
+test/.wiki-pages.json
+test/.live-examples.json
 perf-latest.json
+perf-large-latest.json
 _*-test.html
 *.log
 
@@ -43,6 +46,8 @@ revisions/*.sqlite-journal
 /security.html
 /security-deployment.html
 /developing.html
+/quickstart-es.html
+/quickstart-ar.html
 /search.html
 /search-index.json
 /404.html
@@ -61,3 +66,6 @@ revisions/*.sqlite-journal
 /sitemap.xml
 /robots.txt
 /docs-redirects.conf
+# The GitHub Wiki build and its standalone live plugin examples.
+/wiki/
+/examples/plugins/

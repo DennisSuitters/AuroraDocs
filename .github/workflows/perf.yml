@@ -1,0 +1,95 @@
+name: perf
+
+# Large-document timings on pull requests: 50k and 100k words through load, typing, paste and
+# save. The ceilings are generous; the trend step compares this run with the previous successful
+# run on the default branch (an artifact, never the committed developer baseline), so a slowdown
+# that stays under a ceiling is still visible. The summary does not fail the job on timing noise.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # Read the previous run's measurement artifact to compare against.
+  actions: read
+
+jobs:
+  large-document:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Read the browser version
+        id: playwright
+        run: echo "version=$(node -p \"require('./node_modules/playwright-core/package.json').version\")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        run: npx "playwright@${{ steps.playwright.outputs.version }}" install --with-deps chromium
+      - name: Locate Chromium
+        id: chrome
+        run: |
+          path=$(find "$HOME/.cache/ms-playwright" -type f -path '*chrome-linux*/chrome' | head -1)
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      # The previous successful run on the default branch is the only comparable baseline: a
+      # shared runner and a developer machine are not the same environment.
+      - name: Find the previous CI measurement
+        id: perf-prev
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/perf.yml/runs?branch=${{ github.event.repository.default_branch }}&status=success&per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null || true)
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Take the previous large-document measurement
+        if: steps.perf-prev.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: perf-large-latest
+          run-id: ${{ steps.perf-prev.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: perf-large-previous
+      - name: Serve the project
+        run: |
+          node scripts/serve.mjs --port 8765 --host 127.0.0.1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8765/package.json && break; sleep 0.3; done
+      - name: Large-document budgets
+        run: node test/perf-large.mjs
+        env:
+          AD_BASE: http://127.0.0.1:8765
+          CHROME: ${{ steps.chrome.outputs.path }}
+      - name: Performance trend
+        if: always()
+        run: |
+          if [ -f perf-large-previous/perf-large-latest.json ]; then
+            node scripts/perf-large-summary.mjs --baseline perf-large-previous/perf-large-latest.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo '**Large-document performance trend:** no previous CI measurement to compare with, so'
+              echo 'this run is not judged. The committed `perf-large-baseline.json` was recorded on a'
+              echo 'developer machine and is deliberately not used. This run records the first'
+              echo 'measurement for the next one to compare against.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep this measurement for the next run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-large-latest
+          path: perf-large-latest.json
+          if-no-files-found: ignore
+          retention-days: 90

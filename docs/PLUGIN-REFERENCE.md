@@ -19,94 +19,95 @@ The base policy and each plugin's additional sources are recorded in `plugins/ma
 Pages that use a plugin add only the sources its row lists to the policy from the guide.
 
 <!-- plugin-csp:start -->
-The table below is generated from the `csp` fields in `plugins/manifest.json`. An entry
-with **None** needs no sources beyond the base policy. Add the listed sources to a page's
-policy only when that plugin is loaded. Run `node scripts/plugin-csp.mjs` after changing the
-manifest; `node scripts/plugin-csp.mjs --check` fails when this table or `examples/csp.html`
-is out of date.
+The table below is generated from the `csp` and `permissions` fields in `plugins/manifest.json`.
+An entry with **None** needs no sources beyond the base policy; permission columns list the
+capabilities the entry declares, checked by `scripts/plugin-permissions.mjs`. Add the listed
+sources to a page's policy only when that plugin is loaded. Run `node scripts/plugin-csp.mjs`
+after changing the manifest; `node scripts/plugin-csp.mjs --check` fails when this table or
+`examples/csp.html` is out of date.
 
-| Entry | Kind | Additional CSP sources |
-| --- | --- | --- |
-| `markdown-core` | module | None |
-| `forms-runtime` | module | None |
-| `content-index` | module | None |
-| `spreadsheet-paste` | plugin | None |
-| `office-paste` | plugin | `connect-src https: http: data: blob:` |
-| `class-menu` | plugin | None |
-| `mention` | plugin | None |
-| `templates` | plugin | None |
-| `example` | plugin | None |
-| `theme-select` | plugin | None |
-| `code-lang` | plugin | None |
-| `cell-style` | plugin | None |
-| `toc` | plugin | None |
-| `checklist` | plugin | None |
-| `outline` | plugin | None |
-| `offline` | plugin | `worker-src 'self'` |
-| `revisions` | plugin | None |
-| `track-changes` | plugin | None |
-| `comments` | plugin | None |
-| `limit` | plugin | None |
-| `markdown` | plugin | None |
-| `docx` | plugin | `connect-src https: http: data: blob:` |
-| `collab` | plugin | `connect-src ws: wss: https: http:` |
-| `slash` | plugin | None |
-| `spellcheck` | plugin | None |
-| `blocks` | plugin | None |
-| `snippets` | plugin | None |
-| `map` | plugin | `img-src https://tile.openstreetmap.org`<br>`connect-src https://nominatim.openstreetmap.org` |
-| `seo` | plugin | None |
-| `link-suggest` | plugin | None |
-| `footnotes` | plugin | None |
-| `math` | plugin | None |
-| `link-check` | plugin | `connect-src https: http:` |
-| `a11y-check` | plugin | None |
-| `direction` | plugin | None |
-| `google-fonts` | plugin | `style-src https://fonts.googleapis.com`<br>`font-src https://fonts.gstatic.com` |
-| `forms` | plugin | None |
-| `content-meta` | plugin | None |
-| `media-library` | plugin | None |
-| `workflow` | plugin | None |
-| `content-links` | plugin | None |
-| `slug-history` | plugin | None |
-| `translations` | plugin | None |
-| `relations` | plugin | None |
-| `publish-queue` | plugin | None |
-| `preview` | plugin | None |
-| `media-files` | plugin | None |
-| `sitemap` | plugin | None |
-| `version-compare` | plugin | None |
-| `cross-references` | plugin | None |
-| `section-numbers` | plugin | None |
-| `citations` | plugin | None |
-| `merge-fields` | plugin | None |
-| `ebook-export` | plugin | `connect-src https: http: data: blob:` |
-| `callouts` | plugin | None |
-| `collapsible` | plugin | None |
-| `chart` | plugin | None |
-| `glossary` | plugin | None |
-| `lorem-ipsum` | plugin | None |
-| `code-highlight` | plugin | None |
-| `document-properties` | plugin | None |
-| `style-check` | plugin | None |
-| `special-chars` | plugin | None |
-| `tabs` | plugin | None |
-| `document-index` | plugin | None |
-| `table-of-figures` | plugin | None |
-| `gallery` | plugin | None |
-| `anchors` | plugin | None |
-| `print-layout` | plugin | None |
-| `watermark` | plugin | None |
-| `qr-code` | plugin | None |
-| `timeline` | plugin | None |
-| `reading-time` | plugin | None |
-| `text-to-speech` | plugin | None |
-| `sign-off` | plugin | None |
-| `table-of-authorities` | plugin | None |
-| `dictation` | plugin | None |
-| `data-table` | plugin | None |
-| `image-annotate` | plugin | None |
-| `audio-note` | plugin | `media-src data: blob: https: http:` |
+| Entry | Kind | Additional CSP sources | Permissions |
+| --- | --- | --- | --- |
+| `markdown-core` | module | None | None |
+| `forms-runtime` | module | None | network `'self'` |
+| `content-index` | module | None | network `'self'` |
+| `spreadsheet-paste` | plugin | None | None |
+| `office-paste` | plugin | `connect-src https: http: data: blob:` | network `https:`, `http:`, `data:`, `blob:` |
+| `class-menu` | plugin | None | None |
+| `mention` | plugin | None | network `'self'` |
+| `templates` | plugin | None | network `'self'`<br>storage `local`<br>clipboard `write`<br>download |
+| `example` | plugin | None | None |
+| `theme-select` | plugin | None | None |
+| `code-lang` | plugin | None | None |
+| `cell-style` | plugin | None | None |
+| `toc` | plugin | None | None |
+| `checklist` | plugin | None | None |
+| `outline` | plugin | None | None |
+| `offline` | plugin | `worker-src 'self'` | network `'self'`<br>storage `indexeddb`<br>serviceWorker |
+| `revisions` | plugin | None | network `'self'` |
+| `track-changes` | plugin | None | None |
+| `comments` | plugin | None | clipboard `write`<br>download |
+| `limit` | plugin | None | None |
+| `markdown` | plugin | None | clipboard `write` |
+| `docx` | plugin | `connect-src https: http: data: blob:` | network `https:`, `http:`, `data:`, `blob:`<br>download |
+| `collab` | plugin | `connect-src ws: wss: https: http:` | network `ws:`, `wss:`, `https:`, `http:` |
+| `slash` | plugin | None | None |
+| `spellcheck` | plugin | None | storage `local` |
+| `blocks` | plugin | None | None |
+| `snippets` | plugin | None | network `'self'` |
+| `map` | plugin | `img-src https://tile.openstreetmap.org`<br>`connect-src https://nominatim.openstreetmap.org` | network `https://nominatim.openstreetmap.org` |
+| `seo` | plugin | None | None |
+| `link-suggest` | plugin | None | network `'self'` |
+| `footnotes` | plugin | None | None |
+| `math` | plugin | None | None |
+| `link-check` | plugin | `connect-src https: http:` | network `https:`, `http:` |
+| `a11y-check` | plugin | None | None |
+| `direction` | plugin | None | None |
+| `google-fonts` | plugin | `style-src https://fonts.googleapis.com`<br>`font-src https://fonts.gstatic.com` | network `https://fonts.googleapis.com`, `https://fonts.gstatic.com` |
+| `forms` | plugin | None | storage `local` |
+| `content-meta` | plugin | None | network `'self'` |
+| `media-library` | plugin | None | network `'self'` |
+| `workflow` | plugin | None | None |
+| `content-links` | plugin | None | None |
+| `slug-history` | plugin | None | None |
+| `translations` | plugin | `connect-src https: http:` | network `https:`, `http:` |
+| `relations` | plugin | None | None |
+| `publish-queue` | plugin | `connect-src https: http:` | network `https:`, `http:`<br>storage `session`<br>clipboard `write` |
+| `preview` | plugin | None | None |
+| `media-files` | plugin | None | None |
+| `sitemap` | plugin | None | clipboard `write`<br>download |
+| `version-compare` | plugin | None | storage `local` |
+| `cross-references` | plugin | None | None |
+| `section-numbers` | plugin | None | None |
+| `citations` | plugin | None | storage `local`<br>clipboard `write` |
+| `merge-fields` | plugin | None | None |
+| `ebook-export` | plugin | `connect-src https: http: data: blob:` | network `https:`, `http:`, `data:`, `blob:`<br>download |
+| `callouts` | plugin | None | None |
+| `collapsible` | plugin | None | None |
+| `chart` | plugin | None | None |
+| `glossary` | plugin | None | None |
+| `lorem-ipsum` | plugin | None | None |
+| `code-highlight` | plugin | None | None |
+| `document-properties` | plugin | None | None |
+| `style-check` | plugin | None | network `'self'`<br>storage `local` |
+| `special-chars` | plugin | None | None |
+| `tabs` | plugin | None | None |
+| `document-index` | plugin | None | None |
+| `table-of-figures` | plugin | None | None |
+| `gallery` | plugin | None | None |
+| `anchors` | plugin | None | None |
+| `print-layout` | plugin | None | None |
+| `watermark` | plugin | None | None |
+| `qr-code` | plugin | None | None |
+| `timeline` | plugin | None | None |
+| `reading-time` | plugin | None | None |
+| `text-to-speech` | plugin | None | media `speech` |
+| `sign-off` | plugin | None | None |
+| `table-of-authorities` | plugin | None | None |
+| `dictation` | plugin | None | media `speech` |
+| `data-table` | plugin | None | clipboard `write` |
+| `image-annotate` | plugin | None | None |
+| `audio-note` | plugin | `media-src data: blob: https: http:` | media `microphone` |
 
 Base policy for the core alone:
 
@@ -961,12 +962,14 @@ Server-side, the endpoint sanitises the HTML before it stores it (removes script
   in `server.token`.
 3b. Protect the endpoint before exposing it. Set `csrfToken` (or `AURORA_REVISIONS_CSRF`) to
   require `X-Aurora-CSRF`, `X-Revisions-CSRF` or `_csrf` on `save` and `remove`, and point
-  `authorize` at your own callback `(action, table, column, id, $pdo) => bool`; see
-  `revisions/auth-example.php` for a session and ownership example. The endpoint checks `Origin`
-  and `Sec-Fetch-Site`, accepts loopback clients only unless `AURORA_DEMO_ALLOW_REMOTE=1` is set,
-  and runs with `AURORA_DEMO_REVISIONS=1` (or the global `AURORA_DEMO_ENABLED=1`).
-  `AURORA_REVISIONS_CONFIG` selects another config file. `test/revisions-php.mjs` exercises these
-  checks with SQLite.
+  `authorize` at your own callback `(action, table, column, id, $pdo, $user = null) => bool`; see
+  `revisions/auth-example.php` for a session and ownership example. Set `requireAuth` (or
+  `AURORA_REVISIONS_REQUIRE_AUTH=1`) to use `server/demo-auth.php` for session login and CSRF, and
+  `ownerColumns` (for example `['articles' => 'author_id']`) to limit rows to the signed-in user.
+  The endpoint checks `Origin` and `Sec-Fetch-Site`, accepts loopback clients only unless
+  `AURORA_DEMO_ALLOW_REMOTE=1` is set, and runs with `AURORA_DEMO_REVISIONS=1` (or the global
+  `AURORA_DEMO_ENABLED=1`). `AURORA_REVISIONS_CONFIG` selects another config file.
+  `test/revisions-php.mjs` exercises these checks with SQLite.
 4. The revisions table (`aurora_revisions`, named by `revisionTable` in `config.php`) is created on
   first use, using the MySQL or SQLite schema for your driver. It stores `id` (the revision's own
   id), `rid` (the content row's id), `t`, `c`, `label`, `author`, `da` and `created_at`. An older
@@ -2155,6 +2158,7 @@ The relay is deliberately small: every client sends JSON and the server broadcas
 | `debounce` | `180` | Milliseconds between patch sends. |
 | `endpoint` | `null` | Optional REST snapshot URL. A GET with `?room=` loads `{ rev, html }`; a debounced POST stores the same shape. |
 | `token` | `null` | A bearer token or a function returning one. REST calls send `Authorization: Bearer …`; the WebSocket sends `aurora-token.<base64url>` as a subprotocol (not in the URL). |
+| `csrf` | `null` | CSRF token or a function returning one, sent as `X-Aurora-CSRF` on snapshot POSTs for a cookie-session login (`/login` or `/session` returns it). |
 | `tokenInQuery` | `false` | Legacy opt-in that appends `token=` to the WebSocket URL for old relays; new deployments should keep it off. |
 | `saveDebounce` | `1000` | Milliseconds between snapshot POSTs. |
 | `onStatus` | `null` | Called with `(connected, { room, client })` when the transport opens or closes, for a connection badge in the host UI. |
@@ -2169,7 +2173,9 @@ The peer presence strip is a labelled `role="group"`, so assistive technology an
 
 With an `endpoint`, a reconnect also reloads the newest durable snapshot, so a client that was away
   does not depend on another tab still being open. The endpoint must authenticate the request and
-  derive the room and user from the session; never trust the client-supplied `client` field.
+  derive the room and user from the session; never trust the client-supplied `client` field. A
+  cookie-session server also needs the CSRF token from `/login` or `/session` on snapshot POSTs;
+  pass it as `csrf` or use a Bearer `token`.
   `editor.getPlugin('collab')` returns `connected()`, `peers()`, `observer()`, `snapshot()` and
   `close()`.
 
@@ -2199,15 +2205,20 @@ collab.rev();        // the revision the editor is working from
   `open()`, `close()`, `toggle()`, `refresh()` and `headings()`.
 
 `plugins/offline/aurora-offline.js` keeps a durable copy in IndexedDB and, when `endpoint` is set,
-  queues a JSON POST for each edit. Failed POSTs stay marked pending and retry on the browser's
-  `online` event; the editor works normally with no server. On load, a differing copy offers
-  **Restore** or **Discard**. `getPlugin('offline')` exposes `save()`, `load()`, `clear()`,
-  `sync()`, `pending()` and `status()`.
+  queues a JSON POST for each edit in an outbox shared with the service worker. Failed POSTs retry
+  with exponential backoff and jitter while the browser is online, up to `maxAttempts`; when the
+  browser supports Background Sync, the plugin asks for `aurora-offline-sync` and the worker can
+  finish the queue in the background. The editor works normally with no server. On load, a
+  differing copy offers **Restore** or **Discard**. Writes stay under `quotaShare` of the storage
+  estimate; when a write would cross it, other synced drafts are evicted oldest first. Drafts
+  still waiting to sync are never evicted, so a write may report `quota` instead of dropping
+  someone else's unsent work; the status reports `evicted` or `quota` without losing the editor
+  text.
 
 ```js
 const editor = await AuroraDocs.create('#editor', {
   plugins: ['outline', 'offline'],
-  pluginOptions: { offline: { endpoint: '/api/drafts/42' } }
+  pluginOptions: { offline: { endpoint: '/api/drafts/42', quotaShare: 0.8 } }
 });
 ```
 
@@ -2215,18 +2226,46 @@ const editor = await AuroraDocs.create('#editor', {
 | --- | --- | --- |
 | `endpoint` | `null` | URL that receives the draft as JSON. Without it the copy stays local. |
 | `key` | editor id | IndexedDB record name. |
+| `interval` | `600` | Milliseconds of quiet before a draft is written. |
 | `passphrase` | `null` | Encrypts the stored draft with AES-GCM (WebCrypto). The key is derived with PBKDF2 and never stored. |
-| `worker` | `null` | App-shell service worker URL; `registerWorker()` uses it. |
+| `serviceWorker` | `null` | App-shell service worker `{ url, scope }`; `registerWorker()` uses it. |
+| `quotaShare` | `0.8` | Fraction of the storage quota drafts may use before old drafts are evicted. |
+| `conflictStrategy` | `'keep-local'` | What a `409` does: `'keep-local'` (wait for `resolveSync()`), `'local'`, `'server'`, `'merge'`, `'newest'`, or a function returning one of them. |
+| `maxAttempts` | `5` | Retry cap for transient sync failures (network, 408, 425, 429 and 5xx). |
+| `retryDelay` | `1500` | Base delay in milliseconds for the retry backoff. |
+| `syncOrigins` | `[]` | Extra origins the service worker may POST to. By default it posts only to the page's own origin. |
+| `persist` | `true` | Ask `navigator.storage.persist()` for persistent storage when available; the request never blocks. |
 
-With a `passphrase`, `locked()` is true until `unlock(passphrase)` succeeds; `encrypted()` reports
-  whether the stored copy is encrypted. A wrong passphrase rejects `unlock()` and leaves the draft
-  locked.
+`getPlugin('offline')` exposes `save()`, `load()`, `clear()`, `sync()`, `pending()`, `status()`,
+  `conflict()`, `conflictInfo()`, `attempts()`, `outbox()`, `resolveSync()`, `storageInfo()`,
+  `registerWorker()`, `registerBackgroundSync()`, `encrypted()` and `locked()`. `status()` is one of
+  `locked`, `quota`, `conflict`, `pending`, `evicted` or `saved`. `storageInfo()` resolves
+  `{ usage, quota, share, quotaShare, persisted, evicted, full }` from the browser's storage
+  estimate. A failed write from `QuotaExceededError` removes the other synced drafts and retries
+  once; unsynced drafts stay, and if storage is still full it reports `quota` and keeps the draft
+  in the editor.
 
-A sync that comes back `409 Conflict` keeps the local copy and records the server copy rather than
-  overwriting the writer's work; `conflict()` describes it and `resolveSync('local' | 'server')`
-  picks which copy wins. `registerWorker({ url, scope })` registers the shipped service worker
+With a `passphrase`, `locked()` is true until the stored copy unlocks with that passphrase;
+  `encrypted()` reports whether the copy is encrypted. A wrong passphrase leaves the draft locked.
+  The plaintext stays only in memory while the editor is open and is not written to the shared
+  outbox, because the service worker has no passphrase; an open page retries the sync, and a
+  reload resumes it after unlock. Background Sync is skipped for encrypted drafts. Merge works on
+  the in-memory copy and falls back to rebasing because the stored base is not kept in plaintext.
+
+A sync that comes back `409 Conflict` keeps the local copy and records the server copy
+  (`conflictInfo()`); `resolveSync('local')` re-sends the local copy on top of the server revision,
+  `resolveSync('server')` loads the server copy into the editor and drops the local draft, and
+  `resolveSync('merge')` combines non-overlapping local and server edits against the last synced
+  base (or rebases the local copy when there is no base). With `conflictStrategy: 'newest'`, a
+  server copy whose `saved` or `at` time is newer than the local draft wins; a function receives
+  `{ server, local, rev, baseRev, key }` and returns `'local'`, `'server'`, `'merge'` or
+  `'keep-local'`. `registerWorker({ url, scope })` registers the shipped service worker
   (`sw/aurora-offline-sw.js`, copy it beside your page); without a `scope` it takes the worker's own
-  directory, so a page in a subfolder works without extra configuration.
+  directory, so a page in a subfolder works without extra configuration. The worker (cache version
+  `auroradocs-offline-v4`) also handles the `aurora-offline-sync` event, reads the `outbox` store
+  (IndexedDB version 3), POSTs each entry, removes it on success, keeps it on conflict or failure,
+  tells open pages through a `navigator.serviceWorker` message, and rejects the sync promise for a
+  transient failure below the entry's retry cap so the browser retries later.
 
 ## Version compare plugin
 
@@ -2731,7 +2770,8 @@ Each finding also has an **Ignore** button. An ignored wording leaves the report
 ## Text to speech plugin
 
 `plugins/text-to-speech/aurora-text-to-speech.js` adds **Read aloud**, which opens a small control
-  panel under the editor with Play, Pause/Resume, Stop, a speed selector and a voice selector.
+  panel under the editor with Play, Pause/Resume, Stop, Close, a speed selector and a voice selector.
+  The panel closes with its Close button or Escape.
   Speech uses the browser Web Speech API; the selection inside the editor is read when there is
   one, otherwise the whole document. Long text is split into sentence-sized chunks and read in
   order. The panel shows the current sentence and the editor highlights it with the CSS Custom

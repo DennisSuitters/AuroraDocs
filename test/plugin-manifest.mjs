@@ -8,6 +8,7 @@ import { pluginFiles } from '../scripts/plugin-files.mjs';
 import { minPluginPath } from '../scripts/plugin-paths.mjs';
 import { GROUPS } from '../scripts/plugin-groups.mjs';
 import { validateCsp, validateManifest } from '../scripts/plugin-csp.mjs';
+import { validatePermissions } from '../scripts/plugin-permissions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS = path.join(ROOT, 'plugins');
@@ -95,6 +96,7 @@ const validateEntries = (list, def) => {
       shapeProblems.push(label + ': note must be a non-empty string');
     }
     if (e.csp !== undefined) shapeProblems.push(...validateCsp(e.csp, label));
+    if (e.permissions !== undefined) shapeProblems.push(...validatePermissions(e.permissions, label));
   }
 };
 validateEntries(manifest.modules, schema.$defs.module);
@@ -104,6 +106,14 @@ check('the schema requires csp metadata for modules and plugins',
   schema.$defs.module.required.includes('csp') && schema.$defs.plugin.required.includes('csp')
     && Boolean(schema.$defs.csp) && Boolean(schema.$defs.cspSource),
   'schema $defs.csp');
+check('the schema allows permissions metadata on modules and plugins',
+  Boolean(schema.$defs.permissions)
+    && Boolean(schema.$defs.module.properties.permissions) && Boolean(schema.$defs.plugin.properties.permissions),
+  'schema $defs.permissions');
+check('every manifest entry declares a permissions object',
+  entries.every((e) => e.permissions && typeof e.permissions === 'object' && !Array.isArray(e.permissions)),
+  entries.filter((e) => !e.permissions || typeof e.permissions !== 'object' || Array.isArray(e.permissions))
+    .map((e) => e.name).join(', '));
 const cspProblems = validateManifest(manifest);
 check('every entry declares valid CSP metadata', cspProblems.length === 0, cspProblems.slice(0, 6).join('; '));
 

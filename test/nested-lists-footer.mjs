@@ -46,15 +46,17 @@ const caretEndOfLi = (p, i) => p.evaluate((i) => { const e = window.auroraEditor
 // 3. The search footer keeps its notice inside the footer at every width.
 for (const vp of [{ width: 1280, height: 800 }, { width: 768, height: 900 }, { width: 375, height: 812 }]) {
   const { p, errors } = await openDemo(vp);
-  await p.evaluate(() => window.auroraEditors.top.notify('Found 3 matches', 'ok', 60000));
-  await p.locator('#editor-top button[data-cmd="search"]').first().click().catch(() => {});
+  // Open the bar directly: on narrow widths the toolbar folds its commands into More.
+  await p.evaluate(() => { const ed = window.auroraEditors.top; ed.notify('Found 3 matches', 'ok', 60000); ed.openSearch(); });
   await p.waitForTimeout(400);
   const m = await p.evaluate(() => {
     const top = window.auroraEditors.top; const st = top.root.querySelector('.aurora-status');
-    const n = top.statusLeft.getBoundingClientRect(), s = st.getBoundingClientRect();
-    return { noticeW: Math.round(n.width), insideFooter: n.left >= s.left - 1 && n.right <= s.right + 1, inViewport: n.right <= window.innerWidth + 1 };
+    const n = top.statusLeft.getBoundingClientRect(), s = st.getBoundingClientRect(), r = top.statusRight.getBoundingClientRect();
+    return { wideShown: !top.statusWide.hidden && top.statusWide.getBoundingClientRect().width > 0, noticeW: Math.round(n.width), insideFooter: n.left >= s.left - 1 && n.right <= s.right + 1, inViewport: n.right <= window.innerWidth + 1, rightEdgeGap: Math.round(s.right - r.right), rightTextAlign: getComputedStyle(top.statusRight).textAlign };
   });
+  check(m.wideShown, `search footer at ${vp.width}px: search bar is open in the wide slot`);
   check(m.noticeW > 60 && m.insideFooter && m.inViewport, `search footer at ${vp.width}px: notice visible inside the footer (${m.noticeW}px wide)`);
+  if (vp.width > 640) check(m.rightEdgeGap >= 9 && m.rightEdgeGap <= 11 && m.rightTextAlign === 'right', `search footer at ${vp.width}px: right info stays right-aligned (gap ${m.rightEdgeGap}px)`);
   check(errors.length === 0, `search footer at ${vp.width}px: no page errors`);
   await p.context().close();
 }

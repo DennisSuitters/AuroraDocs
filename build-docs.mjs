@@ -18,7 +18,7 @@ import { splitReleases } from './scripts/changelog-pages.mjs';
 import { DOC_PAGES, navigation, pageProblems, pluginPage } from './scripts/docs-pages.mjs';
 import { hostFileContents } from './scripts/docs-host-files.mjs';
 import { descriptionOf, descriptionProblems } from './scripts/docs-descriptions.mjs';
-import { pluginDemo } from './scripts/plugin-demos.mjs';
+import { pluginDemo, demoScript } from './scripts/plugin-demos.mjs';
 import {
   setupSource as readSetupSource,
   escapeHtml as escapeSnippet,
@@ -90,8 +90,9 @@ if (ORIGIN && !existsSync(join(ROOT, 'og-image.png'))) {
  * The date of the newest commit that touched each page's inputs, in the sitemap's form. One pass
  * over the log: the newest commit comes first, so the first date a page's inputs are named in is
  * the date to use. A Markdown page has one source; a generated page says what it reads, so a plugin
- * page moves with its plugin and the catalog with the manifest. A tree without git, or an input not
- * committed yet, has no date, which is allowed.
+ * page moves with its plugin and the catalog with the manifest. A page whose inputs are not
+ * committed yet (a new page on a working tree) falls back to the newest file time of those inputs,
+ * so its sitemap date does not wait for a commit. A tree without git has no dates, which is allowed.
  */
 function lastmodDates() {
   const dates = {};
@@ -104,12 +105,16 @@ function lastmodDates() {
     return null;
   }
   const byFile = new Map();
+  const inputsFor = new Map();
   const add = (target, files) => {
+    const inputs = inputsFor.get(target) || [];
     for (const file of files) {
+      if (!inputs.includes(file)) inputs.push(file);
       const targets = byFile.get(file) || [];
       if (!targets.includes(target)) targets.push(target);
       byFile.set(file, targets);
     }
+    inputsFor.set(target, inputs);
   };
   const markdown = DOC_PAGES.filter((page) => page.source).map((page) => page.source);
   for (const page of DOC_PAGES) if (page.source) add(page.target, [page.source]);
@@ -135,6 +140,19 @@ function lastmodDates() {
     const targets = byFile.get(line.trim());
     if (!date || !targets) continue;
     for (const target of targets) if (!dates[target]) dates[target] = date;
+  }
+  // An input with no commit yet has no history date. Use its newest file time instead, so a new
+  // page on a working tree still gets a date; committed inputs keep the commit date.
+  for (const [target, files] of inputsFor) {
+    if (dates[target]) continue;
+    let newest = 0;
+    for (const file of files) {
+      try {
+        const mtime = statSync(join(ROOT, file)).mtimeMs;
+        if (mtime > newest) newest = mtime;
+      } catch { /* a generated or optional input may not exist yet */ }
+    }
+    if (newest) dates[target] = new Date(newest).toISOString().slice(0, 10);
   }
   return dates;
 }
@@ -898,54 +916,6 @@ const pluginsBody = '<h1>Plugins</h1>' +
 indexPage('plugins.html', 'Plugins', pluginsBody);
 writePage('plugins.html', { title: 'Plugins', body: pluginsBody, from: 'plugins/manifest.json' });
 
-/**
- * The demo harness: options as JSON, a status line, and a setup button when a plugin needs one.
- * `demo.loadByName` mounts through AuroraDocs.loadPlugins() instead of <script> tags;
- * `demo.focus` puts the caret where a selection-dependent command becomes enabled.
- */
-function demoJs(demo, options) {
-  const name = options.plugins[0];
-  const caretSelector = demo.focus === 'code' ? 'pre code' : demo.focus === 'cell' ? 'td'
-    : demo.focus === 'text' ? 'p' : null;
-  const caret = caretSelector
-    ? "        var target = ed.editable && ed.editable.querySelector('" + caretSelector + "');\n" +
-      '        if (target) {\n' +
-      '          var range = document.createRange();\n' +
-      '          range.setStart(target.firstChild || target, 0);\n' +
-      '          range.collapse(true);\n' +
-      '          var selection = window.getSelection();\n' +
-      '          if (selection) { selection.removeAllRanges(); selection.addRange(range); }\n' +
-      '          if (ed.focus) ed.focus();\n' +
-      '        }\n'
-    : '';
-  const status = demo.loadByName
-    ? 'The editor above is live, loaded by name from plugins/manifest.json.'
-    : 'The editor above is live. The plugin is loaded and its button is in the toolbar.';
-  return '(function () {\n' +
-    "  var status = document.getElementById('ad-demo-status');\n" +
-    '  function set(text) { status.textContent = text; }\n' +
-    "  window.addEventListener('unhandledrejection', function (e) {\n" +
-    "    set('The demo reported an error: ' + ((e.reason && e.reason.message) || e.reason));\n" +
-    '  });\n' +
-    "  try {\n" +
-    (demo.loadByName
-      ? "    AuroraDocs.loadPlugins(['" + name + "'], { base: '../../plugins/' })\n" +
-        '      .then(function () {\n' +
-        "        return AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + ');\n' +
-        '      })\n'
-      : "    Promise.resolve(AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + '))\n') +
-    '      .then(function (ed) {\n' +
-    '        window.adDemoEditor = ed;\n' +
-    "        set('" + status + "');\n" +
-    caret +
-    '      })\n' +
-    "      .catch(function (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); });\n" +
-    "  } catch (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); }\n" +
-    (demo.setup ? "  document.getElementById('ad-demo-setup').addEventListener('click', function () {\n" +
-      demo.setup.code + '  });\n' : '') +
-    '})();';
-}
-
 const pluginHead = '<link rel="stylesheet" href="../../dist/auroradocs.min.css">\n<style>\n' +
   '  .ad-demo { border: 1px solid var(--line); border-radius: 10px; margin: 1rem 0; overflow: hidden; }\n' +
   '  #ad-demo-editor { min-height: 280px; }\n' +
@@ -1000,7 +970,7 @@ for (const e of pluginEntries) {
   if (demo.options) demoOptions.pluginOptions = demo.options;
   // A by-name demo loads the plugin (and its dependencies) through the manifest, so it carries no
   // plugin <script> tags at all: the loader is what the page exercises.
-  const demoScript = demo.skip ? '' :
+  const demoTags = demo.skip ? '' :
     ['<script src="../../dist/auroradocs.min.js"></script>']
       .concat(demo.loadByName ? [] : (e.requires || []).map((r) => {
         const dep = pluginEntries.find((p) => p.name === r);
@@ -1008,7 +978,7 @@ for (const e of pluginEntries) {
       }))
       .filter(Boolean)
       .concat(demo.loadByName ? [] : ['<script src="../../' + escapeHtml(minRel) + '"></script>'])
-      .concat(['<script>' + demoJs(demo, demoOptions) + '</script>'])
+      .concat(['<script>' + demoScript(demo, demoOptions) + '</script>'])
       .join('\n');
   const demoBlock = demo.skip
     ? '<h2 id="try-it">Try it</h2><p class="plugin-note">' + demo.skip + '</p>'
@@ -1023,7 +993,7 @@ for (const e of pluginEntries) {
       (demo.setup ? '<p class="ad-demo-setup"><button type="button" class="ad-demo-button" id="ad-demo-setup">' +
         escapeHtml(demo.setup.label) + '</button></p>' : '') +
       '<p class="ad-demo-status" id="ad-demo-status" role="status">Loading the plugin…</p></div>' +
-      demoScript;
+      demoTags;
   const body = '<h1><code>' + escapeHtml(e.name) + '</code></h1>' +
     '<p class="lead">' + (moduleNames.has(e.name) ? 'Base module' : 'Plugin') +
       (e.description ? ' · ' + escapeHtml(e.description) : '.') + '</p>' +

@@ -2,6 +2,44 @@
 
 All notable changes to AuroraDocs. The version number is in `package.json`, `VERSION` and `AuroraDocs.VERSION`.
 
+## 1.0.2 (2026-12-31)
+
+Follow-up batch for 1.0.1: endpoint and collaboration hardening, reusable backend adapters, a plugin permission model, offline sync, server export, a Python sanitiser, more languages with right-to-left support, accessibility and browser coverage, large-document performance guards and release supply-chain checks.
+
+### Changes
+- The toolbar has a cleaner, lighter look: white surfaces in the light theme, 32 px rounded controls, accent-tinted hover and active states, soft separators, field-like font, size and style selectors with a down arrow on the right, and modern popovers with rounded items. Dropdown buttons show their open state, and the More overflow menu shows each folded command with its icon, shortcut, disabled state and active state. Folded controls, groups and separators now leave the layout, so the More menu works on narrow screens and text menu bars.
+- The demo endpoints can now require a session. `server/demo-auth.php` adds login, logout, session and CSRF endpoints with hashed passwords, session regeneration, `HttpOnly`/`SameSite=Lax`/`Secure` cookies and a login rate limit. `filemanager/save.php` accepts `AURORA_SAVE_REQUIRE_AUTH=1`, requires the session CSRF token on writes and stores documents under `saved/<owner>/`, refusing reads and overwrites of another owner's document. `revisions/index.php` accepts `AURORA_REVISIONS_REQUIRE_AUTH=1`, checks the session CSRF token on save and remove, passes the signed-in user as a sixth `authorize` argument and supports `ownerColumns` for per-table ownership. The auth-off demo gate and all existing behaviour stay.
+- Reusable backend adapters in `server/aurora-backend.mjs` and `server/aurora-backend.php` give any Node or PHP host the save, revision, form and upload routes with the shared server sanitiser, checksums, ETag/If-Match/If-None-Match preconditions, atomic sidecars, body caps, Origin and CSRF hooks, rate-limit and ownership callbacks, private storage and upload type checks. `examples/backend-adapter/` shows a minimal Node server and PHP router mount, and `docs/SAVE-ENDPOINTS.md` documents the options and callbacks.
+- The collaboration reference server (`examples/collab-endpoint/server.mjs`) gains login and session auth, Bearer and WebSocket subprotocol tokens, per-account room allow lists, durable sanitised snapshot storage with `baseRev` conflict replies, logout and session routes, snapshot rate limits and storage status in `/health`. Demo mode without auth matches the earlier relay. `test/collab-server.mjs` covers the paths.
+- The offline plugin stores queued saves in an IndexedDB v3 outbox, checks `navigator.storage.estimate()` and evicts other drafts to stay under a configurable `quotaShare`, handles quota errors and reports `storageInfo()`. Retries use backoff with an attempt cap, conflicts carry `conflictInfo()` and `conflictStrategy`, and `resolveSync()` accepts `'merge'` beside `'local'` and `'server'`. With a supporting service worker, the plugin registers Background Sync (`aurora-offline-sync`) and `sw/aurora-offline-sw.js` sends the outbox entries, keeps failures for retry and reports back to open pages. `test/offline-v2.mjs` covers quota, retry, conflict and worker paths.
+- Plugins now declare their capabilities in the manifest `permissions` field (`network`, `storage`, `clipboard`, `download`, `media`, `serviceWorker`, `notifications`, `geolocation`). Every shipped entry declares its permissions, `scripts/plugin-permissions.mjs --check` compares declarations with the source (including lazy chunks) and checks network sources against the entry's CSP, and the registry, plugin reference and CSP example carry the metadata. `docs/PLUGINS.md` explains that this is a build-time audit and CSP contract, not a runtime sandbox.
+- `sanitizer/sanitize.py` adds a pure Python 3 runtime driven by `sanitizer/rules.json`: `sanitize_html()`, `sanitize_report()`, `policy_info()`, URL and CSS checks, markup profiles and a JSON stdin/stdout CLI. `test/python-sanitize.mjs` checks HTML, CSS, URL and report parity with `server/render.mjs` and `sanitizer/sanitize.php`, and documents the deliberate differences.
+- `server/export.mjs` adds server-side DOCX, EPUB, ODT and email HTML export with Node built-ins only, using `server/render.mjs` for sanitising and a deterministic ZIP writer (stored `mimetype` first for EPUB and ODT, fixed timestamps, embedded `data:` or supplied assets). `examples/server-export.mjs` is a small CLI. `test/server-export.mjs` validates the archives, XML, sanitising, determinism and browser parity, and `docs/SAVE-ENDPOINTS.md` documents the mapping and limits.
+- Spanish (`lang/es.json`) and Arabic (`lang/ar.json`) join the interface languages. The new `direction` option is `null` by default and follows `lang`, so right-to-left languages (`ar`, `he`, `fa`, `ur` and base tags such as `ar-EG`) set `dir="rtl"` on the editor root and copy it to dialogs, menus, popovers and side panels; an explicit direction wins. Localized quick-start pages cover Spanish (`quickstart-es.html`) and Arabic (`quickstart-ar.html`), and `docs/TRANSLATING.md` describes both.
+- Release supply chain: `scripts/sbom.mjs` generates a deterministic CycloneDX SBOM (`auroradocs-sbom.cdx.json`, `--check` keeps it current), `scripts/changelog-check.mjs` validates release sections, versions and tags, and `scripts/verify-tag.mjs` checks an annotated tag, its version and its signature state. The release workflow runs the changelog and SBOM checks before publishing and uploads the SBOM as an artifact; `docs/DEVELOPING.md` documents signed tags and the commands.
+
+### Fixes
+- Documentation now builds as GitHub Wiki Markdown pages in `wiki/` with `_Sidebar.md`, `_Footer.md`, copied images and a page per plugin; each plugin's live example moves to a standalone page under `examples/plugins/<name>.html` with a browser index. The legacy HTML documentation site stays available through `npm run docs:html` for the example pages and browser tests. `test/wiki-docs.mjs` runs the wiki build and checks every page, internal link, anchor, copied image and live plugin example page, and is part of `npm run check` and `test/run-all.sh`.
+- The manual screen-reader pass fixed keyboard and dialog issues: popover menus now move with Arrow keys, Home and End and wrap at the ends, and a nested menu role inside a popover no longer makes Orca announce "menu" twice. Initial dialog focus goes to the first body control (the Link dialog puts it in the URL field), and nested AuroraBox dialogs no longer carry a second dialog role. Tab and Shift+Tab now wrap inside a dialog shell instead of falling to the page body. Choosing a More menu or grouped menu item returns focus to its button when the command does not move focus itself, instead of dropping it on the page body; the Read aloud panel gains a Close button and Escape handling, and closing the Outline and Dictation panels returns focus to their toolbar button. Navigation summaries on the documentation pages and the bundle builder use the shared 3 px focus ring. `docs/A11Y-TESTING.md` records the partial Orca 46.1 Linux pass and its gaps, and `docs/A11Y-STATEMENT.md` states what it does and does not prove.
+- An icon that loads after the toolbar is drawn no longer breaks the More overflow fold: the replaced control joins the fold list, keeps its folded state and stays reachable after the window is narrowed and widened again. `test/plugin-demo-flows.mjs` opens folded demo commands from the More menu, checks the icon there, and covers the keyboard path with Enter and Tab and focus return to the More button.
+- The editing area shows a visible focus ring when focus reaches it from the keyboard, so the Tab stop after the toolbar is not invisible. Forced-colours mode uses the system highlight colour.
+- The API reference uses level-three headings under **Built-in text and image tools**, so the page heading order is valid.
+- The font-size menu marks the current size with a tick and opens with focus on that size, including a current size that is not in `fontSizes`. The custom size field starts at the current size. Other list menus also open on their checked item.
+- The search bar fills its own full-width line in the status bar, so the notice and the right-hand counts stay below it; the right-hand area keeps its right alignment there, and the word-count, limit, workflow and publish-queue badges stay right-aligned with and without the search bar. Narrow screens still stack and left-align the status bar as before.
+- Status-bar text and notices in the dark theme use light colours, so the message, the profile badge and the word count stay readable on the dark bar. The light and high-contrast themes keep their colours.
+- The offline plugin keeps encrypted drafts out of the shared outbox, so their HTML is never written in plaintext to IndexedDB; an open page retries the sync and a reload resumes it after unlock. Quota eviction now removes only other synced drafts and never deletes an unsynced draft or its outbox entry. Merge keeps the merged HTML in memory after an encrypted update, so its queued and sent payload has content.
+- Demo auth keys its session files and login counters by the install path, not the `Host` header, so a changed Host cannot bypass the login limit or split sessions; `X-Forwarded-Proto` is trusted only with `AURORA_AUTH_TRUST_PROXY=1`. The collaboration server requires an `Origin` header on writes, requires the session CSRF token on cookie-authenticated snapshot writes, and runs a dummy scrypt check for unknown usernames; the collab plugin accepts `csrf` and sends `X-Aurora-CSRF`.
+- `scripts/plugin-permissions.mjs` no longer mistakes a regex literal such as `/https?:\/\//` for a line comment; `examples/csp.html` shows inline code elements instead of literal backticks; column resizing no longer rebuilds its handles twice after an edit.
+- Accessibility for WCAG 2.2 AA: editor chrome controls, colour swatches, popover and context-menu items, template tiles, dialog close buttons and column handles now meet the 24 px minimum target size; focus rings are visible on popovers, context-menu and overflow items and Google Fonts choices; checkbox label rows keep a 24 px height; table column handles are keyboard `role="separator"` controls (Left/Right resizes by 10 px, Shift by 1 px, focus stays on the handle), with the new `resizeColumn` string. `test/a11y-wcag22.mjs` adds axe WCAG 2.2 AA scans, target-size, focus-visibility, keyboard-resize and 320 px reflow checks.
+- Cross-browser coverage grows: `test/cross-browser-extended.mjs` runs 34 engine-portable checks on Firefox and WebKit covering save round trips, paste, find and replace, tables, dialogs, drafts, offline sync, exports, print preview and axe results. `cross-engine.yml` and `tests.yml` run it on both engines, and `docs/COMPATIBILITY.md` states the real counts.
+- Large-document performance: `test/perf-large.mjs` adds typing in the middle and end, pasting 200 paragraphs, saving and creating from large initial content at 50k and 100k words. `scripts/perf-large-summary.mjs`, `perf-large-baseline.json`, `test/perf-large-trend.mjs` and `.github/workflows/perf.yml` record and compare the readings on pull requests.
+- `test/docs-site.mjs` now counts the extra page for older changelog releases in the sitemap, so a second release keeps the sitemap check accurate. `build-docs.mjs` dates a page whose inputs are not committed yet from the newest file time of those inputs, so the sitemap dates new pages before their first commit; committed pages keep their commit date.
+
+### Updates
+- Docs, types and generated pages follow the work: `README.md` and `docs/OPTIONS.md` list `direction`; `SECURITY.md` and `SECURITY-NOTES.md` describe the demo endpoint auth; `docs/SAVE-ENDPOINTS.md` covers adapters and server export; `docs/PLUGINS.md` and `docs/PLUGIN-REFERENCE.md` cover permissions and the offline changes; `docs/TRANSLATING.md`, `docs/COMPATIBILITY.md`, `docs/DEVELOPING.md`, `docs/A11Y-STATEMENT.md` and `docs/A11Y-TESTING.md` describe the new checks and honest remaining limits.
+- New checks are wired into `npm run check` and `test/run-all.sh`: `demo-hardening`, `backend-adapter`, `collab-server`, `python-sanitize`, `plugin-permissions`, `release-chain`, `server-export`, `perf-large-trend`, `lang-new`, `a11y-wcag22`, `offline-v2` and `cross-browser-extended`. Package scripts `release:check`, `sbom`, `sbom:check`, `verify:tag`, `perf:large`, `perf:large:write` and `perf:large:summary` are added.
+- Version bumped to 1.0.2, with rebuilt dist files, generated docs pages, `build-stamp.json`, `dist-hashes.json`, size records and SBOM.
+
 ## 1.0.1 (2026-12-31)
 
 Security, deployment and plugin layout follow-up for 1.0.0.
@@ -1796,8 +1834,8 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
 - `index.d.ts` declares the options, every documented method, the built-in events and the plugin
   API. `package.json` gains `types`, an `exports` map, `unpkg`/`jsdelivr`, `homepage` and `author`;
   `test/types.mjs` compiles a usage fixture with `tsc --strict`.
-- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (118.7 KB
-  gzip against 124.0 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (358.7 KB
+- `dist/auroradocs.lite.min.js` is the core without table editing and column resizing (119.9 KB
+  gzip against 125.4 KB); `dist/auroradocs.full.min.js` is the core plus every plugin (363.9 KB
   gzip). Both ship readable twins and source maps, and `build-min.mjs --check` covers all 39
   outputs. `test/build-variants.mjs` loads each bundle alone.
 - `AuroraDocs.loadPlugins(names, opts)` reads `plugins/manifest.json`, resolves `requires` and
@@ -1999,13 +2037,16 @@ DOCX import/export, real-time collaboration, equations (TeX to HTML and OMML) an
   and no English string is left untranslated.
 
 ### Known limits
-- `filemanager/save.php` is a demo endpoint. It sanitises with the shared policy (no regular
-  expressions), but it has no authentication, authorisation or CSRF protection. It is disabled
-  unless `AURORA_DEMO_ENABLED=1`; that guard prevents accidents, not attackers. Put it behind your
-  session layer before exposing it (see SECURITY-NOTES.md).
-- `revisions/index.php` is a demo endpoint too. Its own stopgap sanitiser is not the shared policy,
-  it has no session or ownership check, and its SQLite file sits under the web root. It is also
-  disabled unless `AURORA_DEMO_ENABLED=1`. Review it before use; SECURITY-NOTES.md lists the points.
+- `filemanager/save.php` is a demo endpoint. At 1.0.0 it sanitised with the shared policy but had no
+  authentication, authorisation or CSRF protection. It is disabled unless `AURORA_DEMO_ENABLED=1`;
+  that guard prevents accidents, not attackers. 1.0.2 adds opt-in session authentication, CSRF and
+  per-owner storage through `server/demo-auth.php`; keep it disabled or put it behind your session
+  layer before exposing it (see SECURITY-NOTES.md).
+- `revisions/index.php` is a demo endpoint too. At 1.0.0 it used its own stopgap sanitiser, had no
+  session or ownership check, and kept SQLite under the web root. It is also disabled unless
+  `AURORA_DEMO_ENABLED=1`. 1.0.2 uses the shared sanitiser policy, refuses a SQLite file inside the
+  web root, and adds opt-in session auth, `ownerColumns` ownership and a sixth `$user` argument for
+  `authorize`. Review it before use; SECURITY-NOTES.md lists the points.
 - The lock is for viewers, not security: the page's own code can still change a locked editor.
 - Clipboard paste is checked with fixtures in `test/fixtures/clipboard/`. They follow the formats
   Excel, LibreOffice Calc, Word, Google Docs and Google Sheets write, but they were assembled from

@@ -466,6 +466,54 @@ export const DEMOS = {
  */
 export const LOAD_BY_NAME = new Set(['toc', 'snippets', 'outline']);
 
+/**
+ * The demo script: options as JSON, a status line, and a setup button when a plugin needs one.
+ * `demo.loadByName` mounts through AuroraDocs.loadPlugins() instead of <script> tags;
+ * `demo.focus` puts the caret where a selection-dependent command becomes enabled.
+ */
+export function demoScript(demo, options) {
+  const name = options.plugins[0];
+  const caretSelector = demo.focus === 'code' ? 'pre code' : demo.focus === 'cell' ? 'td'
+    : demo.focus === 'text' ? 'p' : null;
+  const caret = caretSelector
+    ? "        var target = ed.editable && ed.editable.querySelector('" + caretSelector + "');\n" +
+      '        if (target) {\n' +
+      '          var range = document.createRange();\n' +
+      '          range.setStart(target.firstChild || target, 0);\n' +
+      '          range.collapse(true);\n' +
+      '          var selection = window.getSelection();\n' +
+      '          if (selection) { selection.removeAllRanges(); selection.addRange(range); }\n' +
+      '          if (ed.focus) ed.focus();\n' +
+      '        }\n'
+    : '';
+  const status = demo.loadByName
+    ? 'The editor above is live, loaded by name from plugins/manifest.json.'
+    : 'The editor above is live. The plugin is loaded and its button is in the toolbar.';
+  return '(function () {\n' +
+    "  var status = document.getElementById('ad-demo-status');\n" +
+    '  function set(text) { status.textContent = text; }\n' +
+    "  window.addEventListener('unhandledrejection', function (e) {\n" +
+    "    set('The demo reported an error: ' + ((e.reason && e.reason.message) || e.reason));\n" +
+    '  });\n' +
+    '  try {\n' +
+    (demo.loadByName
+      ? "    AuroraDocs.loadPlugins(['" + name + "'], { base: '../../plugins/' })\n" +
+        '      .then(function () {\n' +
+        "        return AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + ');\n' +
+        '      })\n'
+      : "    Promise.resolve(AuroraDocs.create(document.getElementById('ad-demo-editor'), " + JSON.stringify(options) + '))\n') +
+    '      .then(function (ed) {\n' +
+    '        window.adDemoEditor = ed;\n' +
+    "        set('" + status + "');\n" +
+    caret +
+    '      })\n' +
+    "      .catch(function (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); });\n" +
+    "  } catch (err) { set('The demo could not start: ' + (err && err.message ? err.message : err)); }\n" +
+    (demo.setup ? "  document.getElementById('ad-demo-setup').addEventListener('click', function () {\n" +
+      demo.setup.code + '  });\n' : '') +
+    '})();';
+}
+
 /** The generic demo body: the manifest's description, then one line on what to do. */
 export function pluginDemo(entry) {
   if (SKIPS[entry.name]) return { skip: SKIPS[entry.name] };

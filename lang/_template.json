@@ -205,6 +205,7 @@
   "altPromptHint": "Say what the image shows, or mark it decorative if it adds nothing.  ⟦pseudo⟧",
   "imageResize": "Resize and rotate  ⟦pseudo⟧",
   "imageResizeHandle": "Resize image  ⟦pseudo⟧",
+  "resizeColumn": "Resize column",
   "imageRotateHandle": "Rotate image  ⟦pseudo⟧",
   "imageResizeOn": "Image resize is on  ⟦pseudo⟧",
   "imageResizeOff": "Image resize is off  ⟦pseudo⟧",

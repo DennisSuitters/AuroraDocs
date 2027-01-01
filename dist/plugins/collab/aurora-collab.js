@@ -214,7 +214,7 @@
     init: function (ed, options) {
       var opts = Object.assign({
         room: 'default', url: null, name: 'Guest', client: id(), color: null, observer: false,
-        debounce: 180, endpoint: null, token: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
+        debounce: 180, endpoint: null, token: null, csrf: null, tokenInQuery: false, saveDebounce: 1000, onStatus: null,
         // A peer that switched profile while this client also switched can be resolved by the host.
         // Return 'remote' to follow that peer (through requestMarkup, so a lossy switch still asks)
         // or 'local' to keep this document's profile. The default keeps the local profile and reports
@@ -411,6 +411,9 @@
       function headers() {
         var h = { 'Content-Type': 'application/json' };
         if (tokenValue) h.Authorization = 'Bearer ' + tokenValue;
+        // A cookie session needs the CSRF token from /login or /session on snapshot writes.
+        var csrf = typeof opts.csrf === 'function' ? opts.csrf() : opts.csrf;
+        if (csrf) h['X-Aurora-CSRF'] = String(csrf);
         return h;
       }
       /** Applies recorded local splices to a snapshot, so neither side's text disappears. */

@@ -14,7 +14,16 @@ try {
   console.log('dark theme    dirty', dark.fg, 'on', dark.bg, '=> ratio', ratio(dark.fg, dark.bg));
   const okLight = +ratio(light.fg, light.bg) >= 4.5, okDark = +ratio(dark.fg, dark.bg) >= 4.5;
   console.log(okLight && okDark ? 'PASS dirty colour meets 4.5:1 in both themes' : 'FAIL dirty colour contrast');
-  exitCode = okLight && okDark ? 0 : 1;
+  const darkNotice = await p.evaluate(() => { const ed = window.AuroraDocs.get('#dk');
+    const bg = getComputedStyle(ed.root.querySelector('.aurora-status')).backgroundColor;
+    ed.notify('Saved', 'ok', 60000); const ok = getComputedStyle(ed.statusLeft).color;
+    ed.notify('Failed', 'error', 60000); const err = getComputedStyle(ed.statusLeft).color;
+    return { bg, ok, err, text: getComputedStyle(ed.statusLeft.parentNode.querySelector('.aurora-extra')).color, base: getComputedStyle(ed.root.querySelector('.aurora-status')).color }; });
+  const okRatio = +ratio(darkNotice.ok, darkNotice.bg), errRatio = +ratio(darkNotice.err, darkNotice.bg), baseRatio = +ratio(darkNotice.base, darkNotice.bg);
+  console.log('dark theme    notice ok', darkNotice.ok, '=> ratio', okRatio, '| error', darkNotice.err, '=> ratio', errRatio, '| bar text => ratio', baseRatio);
+  const noticesOk = okRatio >= 4.5 && errRatio >= 4.5 && baseRatio >= 4.5;
+  console.log(noticesOk ? 'PASS dark notice and status text meet 4.5:1' : 'FAIL dark notice contrast');
+  exitCode = okLight && okDark && noticesOk ? 0 : 1;
 } finally {
   await opened.close();
 }

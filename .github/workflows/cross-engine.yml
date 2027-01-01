@@ -68,6 +68,7 @@ jobs:
       - name: ${{ matrix.engine }}
         run: |
           AD_BROWSER=${{ matrix.engine }} node test/cross-browser.mjs
+          AD_BROWSER=${{ matrix.engine }} node test/cross-browser-extended.mjs
           AD_BROWSER=${{ matrix.engine }} node test/print-preview.mjs
           # The cascade-layer contract is engine-independent, so the same field fixture runs here.
           AD_BROWSER=${{ matrix.engine }} node test/css-isolation.mjs

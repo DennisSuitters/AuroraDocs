@@ -4,7 +4,7 @@
     "dist/auroradocs.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 126.4,
+        "ceiling": 127.6,
         "floor": 1.5,
         "history": [
           {
@@ -353,11 +353,17 @@
             "ceiling": 126.4,
             "measured": 124,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 127.6,
+            "measured": 125.2,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 103.2,
+        "ceiling": 104.4,
         "floor": 0.2,
         "history": [
           {
@@ -670,11 +676,17 @@
             "ceiling": 103.2,
             "measured": 102.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 104.4,
+            "measured": 103.3,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 430.6,
+        "ceiling": 435.3,
         "floor": 2,
         "history": [
           {
@@ -1179,11 +1191,29 @@
             "ceiling": 430.6,
             "measured": 427.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 432.6,
+            "measured": 429.7,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 433.6,
+            "measured": 430.7,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 435.3,
+            "measured": 432.4,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 112.6,
+        "ceiling": 113.8,
         "floor": 1,
         "history": [
           {
@@ -1514,6 +1544,12 @@
             "ceiling": 112.6,
             "measured": 110.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 113.8,
+            "measured": 111.9,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -1521,7 +1557,7 @@
     "dist/auroradocs.lite.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 120.6,
+        "ceiling": 121.6,
         "floor": 1,
         "history": [
           {
@@ -1876,11 +1912,17 @@
             "ceiling": 120.6,
             "measured": 118.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 121.6,
+            "measured": 119.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 99.3,
+        "ceiling": 100.3,
         "floor": 0.5,
         "history": [
           {
@@ -2169,11 +2211,17 @@
             "ceiling": 99.3,
             "measured": 97.9,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 100.3,
+            "measured": 98.9,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 410.6,
+        "ceiling": 414.2,
         "floor": 1.5,
         "history": [
           {
@@ -2672,11 +2720,29 @@
             "ceiling": 410.6,
             "measured": 408.2,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 411.6,
+            "measured": 409.2,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 412.6,
+            "measured": 410.2,
+            "reason": "Icon patch keeps fold node references"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 414.2,
+            "measured": 411.8,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 107.75,
+        "ceiling": 108.65,
         "floor": 0.75,
         "history": [
           {
@@ -2965,6 +3031,12 @@
             "ceiling": 107.75,
             "measured": 106.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 108.65,
+            "measured": 107,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       }
@@ -2972,7 +3044,7 @@
     "dist/auroradocs.full.min.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 360.8,
+        "ceiling": 366.6,
         "floor": 2,
         "history": [
           {
@@ -3471,11 +3543,23 @@
             "ceiling": 360.8,
             "measured": 357.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 365.7,
+            "measured": 362.8,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 366.6,
+            "measured": 363.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 285.6,
+        "ceiling": 289.6,
         "floor": 2,
         "history": [
           {
@@ -3950,11 +4034,23 @@
             "ceiling": 285.6,
             "measured": 282.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 288.6,
+            "measured": 285.7,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 289.6,
+            "measured": 286.7,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 1216.3,
+        "ceiling": 1233.7,
         "floor": 4,
         "history": [
           {
@@ -4645,11 +4741,29 @@
             "ceiling": 1216.3,
             "measured": 1211.4,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 1230.2,
+            "measured": 1225.3,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 1231.1,
+            "measured": 1226.2,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 1233.7,
+            "measured": 1228.8,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 310.7,
+        "ceiling": 315.1,
         "floor": 2,
         "history": [
           {
@@ -5112,6 +5226,12 @@
             "ceiling": 310.7,
             "measured": 307.8,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 315.1,
+            "measured": 312.2,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
           }
         ]
       }
@@ -5119,7 +5239,7 @@
     "dist/auroradocs.min.css": {
       "maxBrotliRatio": 0.22,
       "gzip": {
-        "ceiling": 21.8,
+        "ceiling": 23.1,
         "floor": 0.5,
         "history": [
           {
@@ -5240,6 +5360,12 @@
             "ceiling": 21.8,
             "measured": 20.95,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 23.1,
+            "measured": 21.7,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       },
@@ -5339,7 +5465,7 @@
         ]
       },
       "raw": {
-        "ceiling": 133.4,
+        "ceiling": 138.2,
         "floor": 1,
         "history": [
           {
@@ -5610,11 +5736,17 @@
             "ceiling": 133.4,
             "measured": 131.45,
             "reason": "Follow-up batch: search and typography core work, formatting tracking, chart SVG/series/table, Word review paste, portable templates, timeline CSS and full plugin API types"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 138.2,
+            "measured": 136.3,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 19.9,
+        "ceiling": 20.9,
         "floor": 0.4,
         "history": [
           {
@@ -5711,6 +5843,12 @@
             "ceiling": 19.9,
             "measured": 18.54,
             "reason": "core feature additions for editing, tables, search, spacing and smart typing"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 20.9,
+            "measured": 19.6,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       }
@@ -5718,7 +5856,7 @@
     "dist/auroradocs.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 215,
+        "ceiling": 217.8,
         "floor": 1,
         "history": [
           {
@@ -6151,11 +6289,23 @@
             "ceiling": 215,
             "measured": 213.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 216.3,
+            "measured": 214.4,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 217.8,
+            "measured": 215.9,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 173.6,
+        "ceiling": 175.9,
         "floor": 1,
         "history": [
           {
@@ -6552,11 +6702,23 @@
             "ceiling": 173.6,
             "measured": 171.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 174.6,
+            "measured": 172.7,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 175.9,
+            "measured": 174,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 799.9,
+        "ceiling": 812.7,
         "floor": 2,
         "history": [
           {
@@ -7205,11 +7367,41 @@
             "ceiling": 799.9,
             "measured": 797,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 804.9,
+            "measured": 802,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 805.9,
+            "measured": 803,
+            "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 806.8,
+            "measured": 803.9,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 811.4,
+            "measured": 808.5,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 812.7,
+            "measured": 809.8,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 190,
+        "ceiling": 192.6,
         "floor": 1,
         "history": [
           {
@@ -7630,6 +7822,18 @@
             "ceiling": 190,
             "measured": 188.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 191.1,
+            "measured": 189.2,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 192.6,
+            "measured": 190.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -7637,7 +7841,7 @@
     "dist/auroradocs.esm.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 215,
+        "ceiling": 217.8,
         "floor": 1,
         "history": [
           {
@@ -8064,11 +8268,23 @@
             "ceiling": 215,
             "measured": 213.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 216.3,
+            "measured": 214.4,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 217.8,
+            "measured": 215.9,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 173.5,
+        "ceiling": 176,
         "floor": 1,
         "history": [
           {
@@ -8483,11 +8699,23 @@
             "ceiling": 173.5,
             "measured": 171.6,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 174.5,
+            "measured": 172.6,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 176,
+            "measured": 174.1,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 799.9,
+        "ceiling": 812.7,
         "floor": 2,
         "history": [
           {
@@ -9148,11 +9376,41 @@
             "ceiling": 799.9,
             "measured": 797,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 804.9,
+            "measured": 802,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 805.8,
+            "measured": 802.9,
+            "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 806.8,
+            "measured": 803.9,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 811.3,
+            "measured": 808.4,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 812.7,
+            "measured": 809.8,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 190,
+        "ceiling": 192.6,
         "floor": 1,
         "history": [
           {
@@ -9573,6 +9831,18 @@
             "ceiling": 190,
             "measured": 188.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 191.1,
+            "measured": 189.2,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 192.6,
+            "measured": 190.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -9580,7 +9850,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 206,
+        "ceiling": 207.9,
         "floor": 1,
         "history": [
           {
@@ -10013,11 +10283,23 @@
             "ceiling": 206,
             "measured": 204.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 207,
+            "measured": 205.1,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 207.9,
+            "measured": 206,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 166.6,
+        "ceiling": 168.6,
         "floor": 1,
         "history": [
           {
@@ -10432,11 +10714,23 @@
             "ceiling": 166.6,
             "measured": 164.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 167.5,
+            "measured": 165.6,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 168.6,
+            "measured": 166.7,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 762.6,
+        "ceiling": 772.6,
         "floor": 2,
         "history": [
           {
@@ -11109,11 +11403,41 @@
             "ceiling": 762.6,
             "measured": 759.7,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 764.8,
+            "measured": 761.9,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 765.7,
+            "measured": 762.8,
+            "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 766.7,
+            "measured": 763.8,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 771.3,
+            "measured": 768.4,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 772.6,
+            "measured": 769.7,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 182.2,
+        "ceiling": 184.2,
         "floor": 1,
         "history": [
           {
@@ -11546,6 +11870,18 @@
             "ceiling": 182.2,
             "measured": 180.3,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 183.1,
+            "measured": 181.2,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 184.2,
+            "measured": 182.3,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -11553,7 +11889,7 @@
     "dist/auroradocs.full.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 609,
+        "ceiling": 618.5,
         "floor": 2,
         "history": [
           {
@@ -12178,11 +12514,29 @@
             "ceiling": 609,
             "measured": 606.1,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 616.2,
+            "measured": 613.3,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 617.6,
+            "measured": 614.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 618.5,
+            "measured": 615.6,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "brotli": {
-        "ceiling": 461.2,
+        "ceiling": 468.2,
         "floor": 2,
         "history": [
           {
@@ -12807,11 +13161,23 @@
             "ceiling": 461.2,
             "measured": 458.3,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 466.7,
+            "measured": 463.8,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 468.2,
+            "measured": 465.3,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "raw": {
-        "ceiling": 2364.2,
+        "ceiling": 2407.2,
         "floor": 4,
         "history": [
           {
@@ -13670,11 +14036,41 @@
             "ceiling": 2364.2,
             "measured": 2359.3,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 2397.2,
+            "measured": 2392.3,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 2398.5,
+            "measured": 2393.6,
+            "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 2399.5,
+            "measured": 2394.6,
+            "reason": "font-size menu ticks the current value and list menus focus the checked item"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 2405.9,
+            "measured": 2401,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 2407.2,
+            "measured": 2402.3,
+            "reason": "dialog focus trap and accessibility pass record"
           }
         ]
       },
       "brotli9": {
-        "ceiling": 509.8,
+        "ceiling": 517.6,
         "floor": 2,
         "history": [
           {
@@ -14275,6 +14671,18 @@
             "ceiling": 509.8,
             "measured": 506.9,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 515.8,
+            "measured": 512.9,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 517.6,
+            "measured": 514.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -14283,7 +14691,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 258.1,
+        "ceiling": 259.6,
         "floor": 2,
         "history": [
           {
@@ -14704,11 +15112,17 @@
             "ceiling": 258.1,
             "measured": 255.2,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 259.6,
+            "measured": 256.7,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 219.8,
+        "ceiling": 222.3,
         "floor": 2,
         "history": [
           {
@@ -15081,6 +15495,18 @@
             "ceiling": 219.8,
             "measured": 216.9,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 221,
+            "measured": 218.1,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 222.3,
+            "measured": 219.4,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -15093,7 +15519,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 147.4,
+        "ceiling": 148.8,
         "floor": 1.5,
         "history": [
           {
@@ -15448,11 +15874,17 @@
             "ceiling": 147.4,
             "measured": 145,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 148.8,
+            "measured": 146.4,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 121.6,
+        "ceiling": 124.1,
         "floor": 1.5,
         "history": [
           {
@@ -15801,12 +16233,24 @@
             "ceiling": 121.6,
             "measured": 120.05,
             "reason": "Release 1.0.1: the version banner and regenerated metadata compress 0.2 KB larger under brotli."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 122.8,
+            "measured": 120.4,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 124.1,
+            "measured": 121.7,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "maxFiles": 2,
       "wire": {
-        "ceiling": 146.6,
+        "ceiling": 148,
         "floor": 0.1,
         "history": [
           {
@@ -16036,6 +16480,12 @@
             "ceiling": 146.6,
             "measured": 145.6,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 148,
+            "measured": 147,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       }
@@ -16053,7 +16503,7 @@
         "dist/plugins/revisions/aurora-revisions.min.js"
       ],
       "gzip": {
-        "ceiling": 198.5,
+        "ceiling": 200,
         "floor": 2,
         "history": [
           {
@@ -16456,11 +16906,17 @@
             "ceiling": 198.5,
             "measured": 195.6,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 200,
+            "measured": 197.1,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       },
       "brotli": {
-        "ceiling": 167.3,
+        "ceiling": 169.7,
         "floor": 2,
         "history": [
           {
@@ -16833,12 +17289,24 @@
             "ceiling": 167.3,
             "measured": 165.11,
             "reason": "Release 1.0.1: the version banner and regenerated metadata compress 0.2 KB larger under brotli."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 168.4,
+            "measured": 165.5,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 169.7,
+            "measured": 166.8,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 199.3,
+        "ceiling": 200.7,
         "floor": 0.1,
         "history": [
           {
@@ -17116,6 +17584,12 @@
             "ceiling": 199.3,
             "measured": 198.3,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 200.7,
+            "measured": 199.7,
+            "reason": "modern toolbar styling and overflow menu fixes"
           }
         ]
       }
@@ -17125,17 +17599,17 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening. The total rose to 925 KB and the wire ceiling to 192.5 KB for shared CSP metadata, the network request helper and the generated plugin CSP table.",
-      "maxPageKB": 12.3,
-      "maxTotalKB": 925,
+      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening. The total rose to 925 KB and the wire ceiling to 192.5 KB for shared CSP metadata, the network request helper and the generated plugin CSP table. The 1.0.2 follow-up batch raised the per-page limit to 12.8 KB and the total to 930 KB for the permission column and regenerated demo metadata, and the German example sample limit to 354 KB brotli for the rebuilt editor bundle.",
+      "maxPageKB": 12.8,
+      "maxTotalKB": 930,
       "maxFiles": 6,
-      "wireKB": 192.5
+      "wireKB": 195.5
     },
     "pages": {
       "docs.html": {
         "$comment": "The guide reproduces the README and the generated size block, so it grows when the documentation does: 60 KB for the history's version and commit columns, 61 for the ratchet rule and CI changes, 62 for the two-probe weekly run, the documentation-only job and the timing trend. It was raised to 63 once for the ratchet's coverage, the parallel suite and the flake trend and brought back to 62 by compressing those paragraphs: the budget is a page weight, not a place to put the prose that did not fit.",
         "htmlKB": {
-          "ceiling": 85.1,
+          "ceiling": 86.3,
           "floor": 0.5,
           "history": [
             {
@@ -17311,6 +17785,12 @@
               "ceiling": 85.1,
               "measured": 83.7,
               "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 86.3,
+              "measured": 84.9,
+              "reason": "1.0.2 review fixes: docs cover demo auth, collab CSRF, offline outbox and eviction, and Python sanitizer"
             }
           ]
         }
@@ -18431,7 +18911,7 @@
       },
       "theming.html": {
         "htmlKB": {
-          "ceiling": 35.9,
+          "ceiling": 37,
           "floor": 0.3,
           "history": [
             {
@@ -18529,6 +19009,12 @@
               "ceiling": 35.9,
               "measured": 34.7,
               "reason": "the revisions diff theme tokens are documented on the theming page"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 37,
+              "measured": 35.8,
+              "reason": "toolbar theming tokens documentation"
             }
           ]
         }
@@ -18635,7 +19121,7 @@
       },
       "examples.html": {
         "htmlKB": {
-          "ceiling": 72.2,
+          "ceiling": 73.1,
           "floor": 0.2,
           "history": [
             {
@@ -18751,6 +19237,12 @@
               "ceiling": 72.2,
               "measured": 71.85,
               "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 73.1,
+              "measured": 72,
+              "reason": "manual screen-reader pass fixes and accessibility pass record"
             }
           ]
         }
@@ -18967,7 +19459,7 @@
       },
       "compatibility.html": {
         "htmlKB": {
-          "ceiling": 24.9,
+          "ceiling": 27.2,
           "floor": 0.3,
           "history": [
             {
@@ -19047,6 +19539,12 @@
               "ceiling": 24.9,
               "measured": 23.7,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 27.2,
+              "measured": 26,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
             }
           ]
         }
@@ -19103,7 +19601,7 @@
       },
       "save.html": {
         "htmlKB": {
-          "ceiling": 34.8,
+          "ceiling": 47,
           "floor": 0.2,
           "history": [
             {
@@ -19189,13 +19687,25 @@
               "ceiling": 34.8,
               "measured": 33.7,
               "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 46,
+              "measured": 44.9,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 47,
+              "measured": 45.9,
+              "reason": "1.0.2 review fixes: docs cover demo auth, collab CSRF, offline outbox and eviction, and Python sanitizer"
             }
           ]
         }
       },
       "a11y.html": {
         "htmlKB": {
-          "ceiling": 15,
+          "ceiling": 24.7,
           "floor": 0.2,
           "history": [
             {
@@ -19239,13 +19749,25 @@
               "ceiling": 15,
               "measured": 13.9,
               "reason": "toast follow-ups: action button, close(tag), repeat count, alert region, progress line, shared cap, resize shift"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 16.7,
+              "measured": 15.6,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 24.7,
+              "measured": 23.6,
+              "reason": "manual screen-reader pass fixes and accessibility pass record"
             }
           ]
         }
       },
       "a11y-statement.html": {
         "htmlKB": {
-          "ceiling": 15,
+          "ceiling": 17.4,
           "floor": 0.3,
           "history": [
             {
@@ -19277,6 +19799,12 @@
               "ceiling": 15,
               "measured": 14.64,
               "reason": "popup ARIA state and plugin checks in the accessibility statement"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 17.4,
+              "measured": 16.2,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
             }
           ]
         }
@@ -19397,8 +19925,8 @@
           ]
         },
         "maxFiles": 3,
-        "wireKB": 21.8,
-        "$comment": "The compressed page and its request overhead stay under 21 KB; the builder page grew slightly with the footnote dialog and emoji picker styles, then with the larger emoji list and tone controls, and with the seven plugin follow-up entries."
+        "wireKB": 22.5,
+        "$comment": "The compressed page and its request overhead stay under 22 KB; the builder page grew slightly with the footnote dialog and emoji picker styles, then with the larger emoji list and tone controls, with the seven plugin follow-up entries, and with the modern toolbar styles."
       },
       "features.html": {
         "htmlKB": {
@@ -19470,7 +19998,7 @@
       },
       "options.html": {
         "htmlKB": {
-          "ceiling": 59.8,
+          "ceiling": 61,
           "floor": 0.5,
           "history": [
             {
@@ -19634,6 +20162,12 @@
               "ceiling": 59.8,
               "measured": 58.32,
               "reason": "documentation for the new core and plugin features"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 61,
+              "measured": 59.6,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
             }
           ]
         }
@@ -19708,7 +20242,7 @@
       },
       "translating.html": {
         "htmlKB": {
-          "ceiling": 10.9,
+          "ceiling": 13,
           "floor": 0.5,
           "history": [
             {
@@ -19734,6 +20268,12 @@
               "ceiling": 10.9,
               "measured": 10.17,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 13,
+              "measured": 11.6,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
             }
           ]
         }
@@ -20618,7 +21158,7 @@
       },
       "security.html": {
         "htmlKB": {
-          "ceiling": 31.1,
+          "ceiling": 33.8,
           "floor": 0.5,
           "history": [
             {
@@ -20698,13 +21238,19 @@
               "ceiling": 31.1,
               "measured": 29.7,
               "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 33.8,
+              "measured": 32.4,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
             }
           ]
         }
       },
       "developing.html": {
         "htmlKB": {
-          "ceiling": 52.1,
+          "ceiling": 56.6,
           "floor": 0.5,
           "history": [
             {
@@ -20856,6 +21402,18 @@
               "ceiling": 52.1,
               "measured": 50.7,
               "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 55.5,
+              "measured": 54.1,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 56.6,
+              "measured": 55.2,
+              "reason": "GitHub Wiki docs build moves plugin live examples and updates the docs"
             }
           ]
         }
@@ -21038,7 +21596,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 239.8,
+          "ceiling": 247.2,
           "floor": 0.5,
           "history": [
             {
@@ -21382,13 +21940,25 @@
               "ceiling": 239.8,
               "measured": 238.4,
               "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 246.2,
+              "measured": 244.8,
+              "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+            },
+            {
+              "date": "2026-12-31",
+              "ceiling": 247.2,
+              "measured": 245.8,
+              "reason": "1.0.2 review fixes: docs cover demo auth, collab CSRF, offline outbox and eviction, and Python sanitizer"
             }
           ]
         }
       }
     },
-    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page. The shared example ceiling rose to 336 KB brotli for the core and plugin feature batch, and to 346 KB for the follow-up batch. The per-demo-page wire ceiling rose to 182.5 KB for the core and plugin feature batch.",
-    "exampleMaxKB": 352,
+    "$comment": "Example pages load the whole editor and its icon sprite. The heaviest (markdown-reference-de.html) measured 250.8 KB brotli after the email export dialog's styles joined the stylesheet, so the shared example ceiling moved to 252 KB, then to 258 KB when the export engine itself grew for the Outlook tables, plain-text part and dialog options, then to 262 KB for the responsive/dark style block, preview widths and merge-tag list. The example ceiling rose to 264 KB brotli because the German reference now links the CMS plugins from every generated page, and to 266 KB when the CMS guide joined the navigation of every page, and to 267 KB when the version compare dialog moved its inline styles into the stylesheet, and to 268 KB for the twelve authoring plugin follow-ups, and to 269 KB when fullscreen began writing its layout inline, and to 272 KB for the authoring follow-ups and the phone fullscreen toolbar rule. The ceiling rose to 273 KB for the phone fullscreen strip, its exit button and the touch selection bar. The ceiling is 274.5 KB with the toast notifications in the core. The ceiling is 275 KB after the toast review. The ceiling is 276.5 KB after the toast corner follow-ups: four corners, a theme on each card, a fair card cap, a paused countdown, a short-screen fit and the stack cleanup. The ceiling rose to 277.5 KB for the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, and to 279 KB for the print document paginator that shows page numbers in Chrome, and to 280 KB for splitting tall list items and table rows inside their list and table wrappers. The ceiling is 288 KB for the footnote editing and searchable named emoji picker, and 294.5 KB for the larger emoji list with skin tones and keywords. The ceiling rose to 303 KB for emoji category filters, shortcode search and the footnote draft and focus follow-ups. The ceiling rose to 304 KB after the shared text and dialog helpers moved into the core. The shared example ceiling rose to 309 KB brotli for the four new plugins and five plugin improvements loaded by every example page. The shared example ceiling rose to 312 KB brotli for the plugin follow-up features and their docs loaded by every example page, and to 313 KB for the next follow-up batch: auto theme, RTL mirroring, pin announcements and shared helpers. The shared example ceiling rose to 315 KB brotli for the section numbers plugin, citation styles and the table of contents block in every example page. The shared example ceiling rose to 336 KB brotli for the core and plugin feature batch, and to 346 KB for the follow-up batch. The per-demo-page wire ceiling rose to 182.5 KB for the core and plugin feature batch. The shared example ceiling rose to 356 KB for the manual screen-reader pass dialog focus, menu and panel fixes.",
+    "exampleMaxKB": 356,
     "exampleMaxFiles": 52,
     "media": {
       "maxFileKB": 130,
@@ -21397,17 +21967,18 @@
   },
   "assets": {
     "lang": {
-      "maxKB": 66,
+      "maxKB": 102,
       "maxFileKB": 22,
-      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch. The total cap moved to 56 KB for the skin-tone labels. The total cap moved to 58 KB and the per-file cap to 19 KB for emoji category filters, shortcode search, singular match counts and removal status strings. The total cap moved to 66 KB and the per-file cap to 22 KB for the core additions: text case, list styles, spacing, date/time, search options, table sorting and smart typography."
+      "$comment": "The language files carry the toast helper labels. The total cap moved from 54 KB to 55 KB and the per-file cap from 17 KB to 18 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch. The total cap moved to 56 KB for the skin-tone labels. The total cap moved to 58 KB and the per-file cap to 19 KB for emoji category filters, shortcode search, singular match counts and removal status strings. The total cap moved to 66 KB and the per-file cap to 22 KB for the core additions: text case, list styles, spacing, date/time, search options, table sorting and smart typography. The total cap moved to 102 KB for the Spanish and Arabic translations added in 1.0.2."
     },
     "vendor": {
       "maxKB": 900,
       "maxFileKB": 420
     },
     "sw": {
-      "maxKB": 4,
-      "maxFileKB": 4
+      "maxKB": 13,
+      "maxFileKB": 13,
+      "$comment": "The offline worker grew in 1.0.2 when it gained the outbox Background Sync handler beside the app-shell cache."
     },
     "plugins/templates/content": {
       "maxKB": 16,
@@ -21421,7 +21992,7 @@
   "sources": {
     "README.md": {
       "raw": {
-        "ceiling": 62.4,
+        "ceiling": 63.5,
         "floor": 1.5,
         "history": [
           {
@@ -21555,6 +22126,12 @@
             "ceiling": 62.4,
             "measured": 60,
             "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 63.5,
+            "measured": 61.1,
+            "reason": "GitHub Wiki docs build moves plugin live examples and updates the docs"
           }
         ]
       }
@@ -21929,7 +22506,7 @@
     },
     "index.html": {
       "raw": {
-        "ceiling": 33.4,
+        "ceiling": 34.4,
         "floor": 0.5,
         "history": [
           {
@@ -22045,13 +22622,19 @@
             "ceiling": 33.4,
             "measured": 32.67,
             "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 34.4,
+            "measured": 33,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
           }
         ]
       }
     },
     "docs/PLUGIN-REFERENCE.md": {
       "raw": {
-        "ceiling": 182.7,
+        "ceiling": 187.9,
         "floor": 1.5,
         "history": [
           {
@@ -22353,6 +22936,18 @@
             "ceiling": 182.7,
             "measured": 180.3,
             "reason": "Security follow-up: property-aware CSS and shared URL policy, streaming network helper, plugin CSP metadata, server hardening and security docs."
+          },
+          {
+            "date": "2026-12-31",
+            "ceiling": 187,
+            "measured": 184.6,
+            "reason": "1.0.2 follow-up batch: plugin permission metadata, offline outbox and background sync, accessibility target and focus controls, RTL direction support, new languages and docs."
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 187.9,
+            "measured": 185.5,
+            "reason": "manual screen-reader pass fixes and accessibility pass record"
           }
         ]
       }
@@ -22363,8 +22958,8 @@
     "maxEachKB": 52,
     "growthKB": 2,
     "maxEachBrotliKB": 14.5,
-    "totalMinifiedKB": 765,
-    "totalBrotliKB": 244
+    "totalMinifiedKB": 775,
+    "totalBrotliKB": 248
   },
   "pack": {
     "$comment": "The tarball ceiling is derived rather than typed: packed bytes must stay within the unpacked cap and compress to at most `maxPackedRatio` of their unpacked size. Content that grows is caught by the unpacked cap, and content that stops compressing (a bundled corpus, duplicated minified files) by the ratio, so neither check needs a hand-tuned byte count after every docs or icon change. `maxRatioSlack` is the ratio's floor: the ratio may sit at most this far above what the tree measures, so the two typed numbers cannot drift away from it, and the unpacked cap that multiplies it stays the absolute anchor. It moved to 9.2 MB for the templates, dialog fallback, fullscreen style-context and template picker work, to 9.4 MB for the email export's Outlook tables, palettes, plain-text part and dialog options, and to 9.6 MB for the export's brand palette, layout choice, multipart `.eml` and the two new checks. The file ceiling moved to 340 for the German entries, the export chunk and its recorded document, and to 360 for the three CMS plugins, their demo pages and their media folder. It moved to 10.4 MB and 400 files for the eight CMS follow-up plugins, their pages, tests and sample indexes, to 10.5 MB for the publish queue's settled lists, timed notice and badge work, and to 10.6 MB for the CMS runbook, the TODO example's published view and the example pages the gallery check now discovers, and to 11.4 MB for the twelve authoring plugin follow-ups, and to 445 files for the lorem ipsum plugin, its icon and its page. It moved to 11.8 MB for the toast live region, its check and the theme tokens, to 11.9 MB when the toast project moved to vendors/aurora-toasts (its script, stylesheet, types, module entry, manifest and README are shipped with the package), and to 455 files for the authoring follow-ups: citation locators, a chart that can be edited in place, the CSV mail merge, the style check's ignore list, the export QA panel and book cover, two-version compare, the reference panel, the folded email note, the example page with every dialog and the two checks for a narrow screen and a phone. It moved to 12.1 MB for the toast follow-up batch: live configure, focus return, hold/resume, containers, per-kind timeouts, the Toastr facade and minified standalone files, to 12.2 MB for the Toasts 1.2.0 integration, to 12.4 MB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 12.5 MB and 480 files for the seven new authoring plugins and their documentation, and to 12.6 MB for the print document paginator that shows page numbers in Chrome. It moved to 13.2 MB for the expanded emoji picker with skin tones and keywords and for the footnote follow-ups. It moved to 13.8 MB and 492 files for the seven new plugins, their source, minified, ES module and stylesheet files, and to 14.0 MB for their follow-ups: watermark options, QR levels and in-place edit, semantic timeline, reading-time stop and wording, speech chunks and voices, sign-off ISO dates and stale authority rebuild. It moved to 15 MB and 510 files for the four new plugins (dictation, data table, image annotation and audio note), their source, minified, ES module and documentation files, and the five plugin improvements. It moved to 530 files for section numbering, its icon and docs, the forms builder chunk, the shared helper check and the nine new example pages. It moved to 15.5 MB for the demo security hardening, collaboration validation, sanitizer link guards and the extra documentation that ships in the package. The unpacked cap moved to 16.5 MB and the single-file cap to 2.4 MB for the documentation, source, minified, ES module and stylesheet growth of the core and plugin feature batch. It moved to 17.2 MB and 610 files for the minified plugin mirror in dist/plugins/, and maxPackedRatio tightened to 0.29 to stay within its slack above the measured ratio. It moved to 19 MB and 880 files for the complete dist runtime mirror of readable plugin scripts, CSS, content, final icons and language files, and maxPackedRatio tightened to 0.27 for the more compressible source copies. It moved to 0.28 when plugin ES module twins became thin wrappers: removing the duplicated plugin bodies lowered the unpacked size more than the compressed size, so the measured ratio rose to 0.271 while total packed bytes fell.",

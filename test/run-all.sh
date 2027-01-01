@@ -417,6 +417,7 @@ run touch                node touch.mjs
 run types                node types.mjs
 run docs-structure       node docs-structure.mjs
 run docs-drift           node docs-drift.mjs
+run wiki-docs            node wiki-docs.mjs
 run docs-markup-lists    node docs-markup-lists.mjs
 run docs-tokens          node docs-tokens.mjs
 run docs-shortcuts       node docs-shortcuts.mjs
@@ -432,6 +433,7 @@ run docs-site            node docs-site.mjs
 run drafts               node drafts.mjs
 run collab-markup        node collab-markup.mjs
 run collab-protocol      node collab-protocol.mjs
+run collab-server        node collab-server.mjs
 run render               node render.mjs
 run ribbon               node ribbon.mjs
 run ribbon-advanced      node ribbon-advanced.mjs
@@ -450,6 +452,7 @@ run docx                 node docx.mjs
 run collab               node collab.mjs
 run math                 node math.mjs
 run offline              node offline.mjs
+run offline-v2           node offline-v2.mjs
 run server-render        node server-render.mjs
 run print-page           node print-page.mjs
 run print-layout-pdf     node print-layout-pdf.mjs
@@ -481,7 +484,9 @@ run mobile               node mobile.mjs
 run clipboard-fixtures   node clipboard-fixtures.mjs
 run package-install      node package-install.mjs
 run a11y-live            node a11y-live.mjs
+run a11y-wcag22          node a11y-wcag22.mjs
 run lang-template        node lang-template.mjs
+run lang-new             node lang-new.mjs
 run release-script       node release-script.mjs
 if command -v php >/dev/null 2>&1; then
   run save-endpoints     node save-endpoints.mjs
@@ -490,6 +495,8 @@ if command -v php >/dev/null 2>&1; then
   run production-backend node production-backend.mjs
   run endpoint-contract  node endpoint-contract.mjs
   run security-preflight node security-preflight.mjs
+  run demo-hardening     node demo-hardening.mjs
+  run backend-adapter    node backend-adapter.mjs
 else
   skip save-endpoints "php CLI not found"
 fi
@@ -505,6 +512,11 @@ run sanitize-corpus      node sanitize-corpus.mjs
 run sanitize-fuzz        node sanitize-fuzz.mjs
 run sanitize-report      node sanitize-report.mjs
 run sanitize-migrate     node sanitize-migrate.mjs
+run python-sanitize      node python-sanitize.mjs
+run server-export        node server-export.mjs
+run plugin-permissions   node plugin-permissions.mjs
+run plugin-perm-check    node ../scripts/plugin-permissions.mjs --check
+run sbom-check           node ../scripts/sbom.mjs --check
 run safe-fetch           node safe-fetch.mjs
 run url-fuzz             node url-fuzz.mjs
 run lifecycle            node lifecycle.mjs
@@ -514,6 +526,7 @@ run i18n-override        node i18n-override.mjs
 run perf-budget          node perf-budget.mjs
 run perf-summary         node ../scripts/perf-summary.mjs
 run perf-trend           node perf-summary.mjs
+run perf-large-trend     node perf-large-trend.mjs
 run lazy-load           node lazy-load.mjs
 run network-budget      node network-budget.mjs
 run sw-cache            node sw-cache.mjs
@@ -577,9 +590,12 @@ run plugin-demo-flows    node plugin-demo-flows.mjs
 run icon-theme           node icon-theme.mjs
 run gate-parity          node gate-parity.mjs
 run cross-browser       node cross-browser.mjs
+run cross-browser-extended node cross-browser-extended.mjs
 run plugin-esm           node ../scripts/plugin-esm.mjs --check
 run budget-debt          node budget-debt.mjs
 run release-preflight    node release-preflight.mjs
+run release-chain        node release-chain.mjs
+run changelog-check      node ../scripts/changelog-check.mjs
 run syntax-floor         node syntax-floor.mjs
 run changelog-pages      node changelog-pages.mjs
 run pseudo-locale       node pseudo-locale.mjs

@@ -66,6 +66,27 @@ const heading = new RegExp('^## ' + version.replace(/\./g, '\\.') + '\\b', 'm');
 if (heading.test(changelog)) pass('CHANGELOG.md has a section for this version', version);
 else fail('CHANGELOG.md has a section for this version', 'no "## ' + version + '" heading');
 
+// The structural changelog check runs here too, so a malformed heading or an empty release is
+// caught before publishing. It judges the committed package.json and CHANGELOG.md.
+try {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'changelog-check.mjs'), '--json'], {
+    cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  pass('CHANGELOG.md structure is valid');
+} catch (err) {
+  fail('CHANGELOG.md structure is valid', String(err.stdout || err.stderr || err.message).slice(0, 300));
+}
+
+// The committed SBOM must describe the lockfile being released.
+try {
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'sbom.mjs'), '--check'], {
+    cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  pass('the SBOM matches the lockfile');
+} catch (err) {
+  fail('the SBOM matches the lockfile', String(err.stderr || err.stdout || err.message).slice(0, 300).trim());
+}
+
 // 2. Publishable metadata.
 if (pkg.private === true) fail('the package is publishable', 'package.json sets "private": true');
 else if (!pkg.name) fail('the package is publishable', 'package.json has no name');
@@ -141,8 +162,21 @@ try {
 
     let tags = [];
     try { tags = git('tag', '--list', 'v' + version).split('\n').filter(Boolean); } catch (e) { /* no tags */ }
-    if (tags.length) pass('the release tag exists', tags[0]);
-    else warn('the release tag exists', 'v' + version + ' is not tagged yet (the release workflow wants it)');
+    if (tags.length) {
+      pass('the release tag exists', tags[0]);
+      // Signing is recommended, not required: report the state so nobody assumes a signature.
+      let tagType = '';
+      let tagBody = '';
+      try { tagType = git('cat-file', '-t', 'refs/tags/' + tags[0]); } catch (e) { tagType = ''; }
+      try { tagBody = git('cat-file', '-p', 'refs/tags/' + tags[0]); } catch (e) { tagBody = ''; }
+      if (tagType === 'tag' && /-----BEGIN (?:PGP|SSH) SIGNATURE-----/.test(tagBody)) {
+        pass('the release tag is signed', tags[0]);
+      } else {
+        warn('the release tag is signed', tags[0] + ' is not signed; create signed tags with `git tag -s v' + version + ' -m ' + version + '`');
+      }
+    } else {
+      warn('the release tag exists', 'v' + version + ' is not tagged yet (the release workflow wants it)');
+    }
 
     let remotes = '';
     try { remotes = git('remote'); } catch (e) { remotes = ''; }
@@ -173,4 +207,7 @@ if (failures) {
   console.log('Fix the failures above before tagging; they are the checks that cannot be undone by a later commit.');
   process.exit(1);
 }
-console.log('Next: commit the bump, tag v' + version + ', push --follow-tags, and let the release workflow publish.');
+console.log('Next: commit the bump and the regenerated SBOM, check `node scripts/changelog-check.mjs --tags`');
+console.log('and `node scripts/sbom.mjs --check`, tag it with `git tag -s v' + version + ' -m ' + version + '`');
+console.log('(verified by `node scripts/verify-tag.mjs v' + version + ' --require-signature`), push --follow-tags,');
+console.log('and let the release workflow publish.');

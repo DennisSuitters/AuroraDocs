@@ -108,7 +108,7 @@ const html = `<!doctype html>
   .actions { display:flex; gap:.5rem; align-items:center; margin-top:.5rem; }
   button { font:inherit; font-size:14px; padding:.4rem .8rem; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:inherit; cursor:pointer; }
   button:hover { border-color:var(--accent); }
-  button:focus-visible, textarea:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   .note { font-size:13px; color:var(--muted); margin-top:.75rem; }
   .presets { display:flex; flex-wrap:wrap; gap:.5rem; align-items:baseline; margin:.25rem 0 .75rem; }
   .presets button { font-size:14px; }

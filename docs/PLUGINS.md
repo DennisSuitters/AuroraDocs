@@ -210,18 +210,67 @@ depend on) and `plugins`, in load order.
 | `description` | yes | One line for the catalog and the top of the plugin's page. |
 | `api` | yes | The heading id of the plugin's section in the plugin reference, so the page links it without a second map. |
 | `csp` | yes | Extra Content-Security-Policy sources the entry needs beyond the base policy, as `{ directive: [sources...] }`; `{}` means none. `scripts/plugin-csp.mjs` generates the table in the plugin reference and `examples/csp.html` from it. |
+| `permissions` | every shipped entry (optional for third-party entries) | The browser capabilities the entry uses, as an object of arrays and booleans: `network`, `storage`, `clipboard`, `download`, `media`, `serviceWorker`, `notifications`, `geolocation`. An omitted object means none are declared, so an older third-party entry stays loadable. `scripts/plugin-permissions.mjs` audits it against the source and the effective CSP. |
 | `content` | when it reads files | A folder under `plugins/` with an `index.json` the plugin fetches. |
 | `note` | when the name misleads | A sentence shown under the page lead, for cases like `blocks` versus `snippets`. |
 
 The schema is [../plugins/manifest.schema.json](../plugins/manifest.schema.json). `npm run check`
 fails on a file with no entry, an entry with no file, a dependency that loads too late, a missing
-`description`/`api`/`csp`, a bad CSP directive or source, or a `content` folder without its
-`index.json`. After changing `csp`, run `node scripts/plugin-csp.mjs` to update the generated table
-in [the plugin reference](PLUGIN-REFERENCE.md#plugin-content-security-policy) and the policy in
-`examples/csp.html`; `node scripts/plugin-csp.mjs --check` is part of the gate. `test/plugin-csp.mjs`
-tests each distinct policy profile in Chromium. `test/plugin-csp-drift.mjs` loads every manifest
-plugin and module demo under the policy built from its own `csp` field, captures CSP violations
-and network requests, and fails on an undeclared host, scheme or worker request.
+`description`/`api`/`csp`, a bad CSP directive or source, a bad `permissions` shape, or a `content`
+folder without its `index.json`. After changing `csp`, run `node scripts/plugin-csp.mjs` to update the
+generated table in [the plugin reference](PLUGIN-REFERENCE.md#plugin-content-security-policy) and
+the policy in `examples/csp.html`; `node scripts/plugin-csp.mjs --check` is part of the gate.
+`test/plugin-csp.mjs` tests each distinct policy profile in Chromium. `test/plugin-csp-drift.mjs`
+loads every manifest plugin and module demo under the policy built from its own `csp` field,
+captures CSP violations and network requests, and fails on an undeclared host, scheme or worker
+request.
+
+## Permissions
+
+Every shipped entry declares the browser capabilities it uses in `permissions`. The object is
+documented in the schema and checked against the readable scripts in the entry's folder, including
+lazy chunks:
+
+```json
+{
+  "name": "offline",
+  "file": "offline/aurora-offline.js",
+  "csp": { "worker-src": ["'self'"] },
+  "permissions": { "network": ["'self'"], "storage": ["indexeddb"], "serviceWorker": true }
+}
+```
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `network` | array of CSP sources | Hosts, schemes, paths or `'self'` the entry contacts through `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, the `AuroraDocs` network helpers, or a stylesheet link it creates. `'self'` means same-origin only. Every listed source must be allowed by the entry's effective CSP policy: the base policy, its `csp`, and the `csp` of entries it requires. Image, media and font requests stay in the matching `csp` directive. |
+| `storage` | `local`, `session`, `indexeddb` | Browser storage the entry reads or writes. |
+| `clipboard` | `read`, `write` | Clipboard API or `execCommand` direction. |
+| `download` | `true` | The entry saves a file through an object URL or a download link. |
+| `media` | `camera`, `microphone`, `speech` | Camera or microphone capture, or Web Speech recognition and synthesis. |
+| `serviceWorker` | `true` | The entry registers or talks to a service worker. |
+| `notifications` | `true` | The entry shows browser notifications. |
+| `geolocation` | `true` | The entry reads the browser location. |
+
+An entry with no capabilities declares `"permissions": {}`. The object is optional in the schema so
+a legacy third-party entry still loads, but `test/plugin-manifest.mjs` and the audit require it for
+every shipped entry. A declaration and the source must agree in both directions: an undeclared use
+fails, and so does a declared capability that no script in the folder uses. Each entry's
+`permissions` object is also copied to `plugins/registry.json`, and the generated plugin reference
+table shows it beside the CSP sources.
+
+```bash
+node scripts/plugin-permissions.mjs --check   # fails on a mismatch or a host the CSP does not allow
+node scripts/plugin-permissions.mjs --write   # fills permissions from the scanned source and CSP
+node scripts/plugin-permissions.mjs --json    # machine-readable report of declared and scanned use
+node scripts/plugin-permissions.mjs --table   # Markdown table of every declaration
+```
+
+The check strips comments before scanning, so an example in a comment does not count as a use. For
+network access it reads the effective policy built by `scripts/plugin-csp.mjs`; a new host needs a
+matching `csp` entry (`connect-src` for fetch and sockets, `style-src` and `font-src` for Google
+Fonts, `img-src` for map tiles, `worker-src` for the offline worker). **This is a build-time audit
+and CSP contract, not a runtime sandbox.** A classic plugin still shares the page origin and can
+run any script the page allows; load an untrusted plugin in an iframe or under a strict CSP.
 
 ## Adding a plugin
 
@@ -230,8 +279,10 @@ and network requests, and fails on an undeclared host, scheme or worker request.
    `AuroraDocs.make(tag, attrs, children)` and `AuroraDocs.escapeText(value)` instead of local
    copies; `test/plugin-helpers.mjs` fails when a shipped plugin keeps its own.
 2. Add an entry to `plugins` in the manifest with `name`, `file: "my-feature/aurora-my-feature.js"`,
-   `requires`, `description`, `api` and `csp` (`{}` when no extra sources are needed), then run
-   `node scripts/plugin-csp.mjs`. Write the section the `api` field names in the
+   `requires`, `description`, `api`, `csp` (`{}` when no extra sources are needed) and `permissions`
+   (`{}` when the plugin uses no browser capability, or fill it with
+   `node scripts/plugin-permissions.mjs --write`), then run `node scripts/plugin-csp.mjs` and
+   `node scripts/plugin-permissions.mjs --check`. Write the section the `api` field names in the
    [plugin reference](PLUGIN-REFERENCE.md) (`### My feature` there), not in the API reference: the
    build finds that heading and points the plugin's page at it, and a missing heading fails the
    suite. Core sections stay in [the API reference](API.md).
@@ -308,6 +359,8 @@ has no `window.AuroraDocs` to register on.
 | `test/plugin-content.mjs` | Content-folder HTML and SVG are self-contained: no scripts, handlers, forms, frames, external URLs or non-image data URLs. |
 | `test/plugin-csp.mjs` | Each manifest `csp` profile is valid and loads a real plugin under its policy in Chromium; the generated docs table and example match the manifest. |
 | `test/plugin-csp-drift.mjs` | Every manifest plugin and module demo runs under the policy from its own `csp` metadata and makes no undeclared network request or CSP violation; an under-declared policy fails as expected. |
+| `scripts/plugin-permissions.mjs --check` | Every manifest entry declares its browser capabilities, the declaration matches the scanned source, and each declared network source is allowed by the entry's effective CSP policy. |
+| `test/plugin-permissions.mjs` | The permission audit passes on the repository; bad permission shapes, undeclared use, unused declarations, hosts outside the CSP, lazy chunks, `--write` and the CLI are covered; the registry and generated docs carry the same metadata. |
 | `test/bundle-esbuild.mjs` | A real esbuild bundle of the installed tarball keeps a bare plugin import, resolves every subpath and exposes the default export. |
 | `test/plugin-lang.mjs` | Every plugin registers an English table and every other locale translates all of its keys, so a new string cannot ship English-only. |
 | `test/plugin-min.mjs` | Every plugin has a smaller minified file under `dist/plugins/` (never beside its source), and the plugin runtime assets, final icons and language files are mirrored in `dist/`. |

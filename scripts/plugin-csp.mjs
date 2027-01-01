@@ -55,7 +55,7 @@ const HOST_SOURCE = /^(?:https?|wss?):\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9
 const KEYWORD_SOURCE = /^'(?:self|none|strict-dynamic)'$/;
 const FORBIDDEN_INLINE = /'unsafe-(?:inline|eval|hashes|wasm-unsafe-eval)'|\*/i;
 
-function validSource(value) {
+export function validSource(value) {
   if (typeof value !== 'string' || !value || /\s/.test(value) || /[\u0000-\u001F\u007F]/.test(value)) return false;
   if (FORBIDDEN_INLINE.test(value)) return false;
   return KEYWORD_SOURCE.test(value) || SCHEME_SOURCE.test(value) || HOST_SOURCE.test(value);
@@ -156,23 +156,41 @@ export function cspSummary(csp) {
   return parts.length ? parts.join('<br>') : 'None';
 }
 
+/** One-line description of an entry's declared permissions, or None. */
+export function permissionsSummary(permissions) {
+  const p = permissions || {};
+  const parts = [];
+  const list = (value) => value.map((item) => '`' + item + '`').join(', ');
+  if (p.network && p.network.length) parts.push('network ' + list(p.network));
+  if (p.storage && p.storage.length) parts.push('storage ' + list(p.storage));
+  if (p.clipboard && p.clipboard.length) parts.push('clipboard ' + list(p.clipboard));
+  if (p.download === true) parts.push('download');
+  if (p.media && p.media.length) parts.push('media ' + list(p.media));
+  if (p.serviceWorker === true) parts.push('serviceWorker');
+  if (p.notifications === true) parts.push('notifications');
+  if (p.geolocation === true) parts.push('geolocation');
+  return parts.length ? parts.join('<br>') : 'None';
+}
+
 /** The generated documentation block, without the surrounding markers. */
 export function buildDocsBlock(manifest) {
   const entries = [...(manifest.modules || []), ...(manifest.plugins || [])];
   const rows = entries.map((entry) => {
     const kind = (manifest.modules || []).some((m) => m.name === entry.name) ? 'module' : 'plugin';
-    return '| `' + entry.name + '` | ' + kind + ' | ' + cspSummary(entry.csp) + ' |';
+    return '| `' + entry.name + '` | ' + kind + ' | ' + cspSummary(entry.csp) + ' | '
+      + permissionsSummary(entry.permissions) + ' |';
   });
   const allPolicy = policyForAll(manifest);
   return [
-    'The table below is generated from the `csp` fields in `plugins/manifest.json`. An entry',
-    'with **None** needs no sources beyond the base policy. Add the listed sources to a page\'s',
-    'policy only when that plugin is loaded. Run `node scripts/plugin-csp.mjs` after changing the',
-    'manifest; `node scripts/plugin-csp.mjs --check` fails when this table or `examples/csp.html`',
-    'is out of date.',
+    'The table below is generated from the `csp` and `permissions` fields in `plugins/manifest.json`.',
+    'An entry with **None** needs no sources beyond the base policy; permission columns list the',
+    'capabilities the entry declares, checked by `scripts/plugin-permissions.mjs`. Add the listed',
+    'sources to a page\'s policy only when that plugin is loaded. Run `node scripts/plugin-csp.mjs`',
+    'after changing the manifest; `node scripts/plugin-csp.mjs --check` fails when this table or',
+    '`examples/csp.html` is out of date.',
     '',
-    '| Entry | Kind | Additional CSP sources |',
-    '| --- | --- | --- |',
+    '| Entry | Kind | Additional CSP sources | Permissions |',
+    '| --- | --- | --- | --- |',
     ...rows,
     '',
     'Base policy for the core alone:',
@@ -189,24 +207,34 @@ export function buildDocsBlock(manifest) {
   ].join('\n');
 }
 
+/** Converts the inline Markdown returned by the summary helpers into safe HTML. */
+function summaryHtml(text) {
+  return String(text).split('<br>').map((part) => part
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')).join('<br>');
+}
+
 /** The generated example-page block, without the surrounding markers. */
 export function buildExampleBlock(manifest) {
   const entries = [...(manifest.modules || []), ...(manifest.plugins || [])]
-    .filter((entry) => entry.csp && Object.keys(entry.csp).length)
-    .map((entry) => '| `' + entry.name + '` | ' + cspSummary(entry.csp) + ' |');
+    .filter((entry) => (entry.csp && Object.keys(entry.csp).length)
+      || (entry.permissions && Object.keys(entry.permissions).length));
   return [
     '<h2 id="plugin-csp">Plugin CSP needs</h2>',
     '<p>This table is generated from <code>plugins/manifest.json</code> by <code>scripts/plugin-csp.mjs</code>.',
-    'Plugins not listed need no sources beyond the policy in this page\'s meta tag.</p>',
+    'Plugins not listed need no sources beyond the policy in this page\'s meta tag and declare no extra permissions.</p>',
     '<table>',
-    '<caption>Additional sources each plugin needs</caption>',
-    '<thead><tr><th>Plugin</th><th>Additional CSP sources</th></tr></thead>',
+    '<caption>Additional sources and declared permissions for each plugin</caption>',
+    '<thead><tr><th>Plugin</th><th>Additional CSP sources</th><th>Permissions</th></tr></thead>',
     '<tbody>',
-    ...entries.map((row) => '<tr>' + row.split('|').slice(1, -1).map((cell) => '<td>' + cell.trim() + '</td>').join('') + '</tr>'),
+    ...entries.map((entry) => '<tr><td><code>' + entry.name + '</code></td><td>'
+      + summaryHtml(cspSummary(entry.csp)) + '</td><td>'
+      + summaryHtml(permissionsSummary(entry.permissions)) + '</td></tr>'),
     '</tbody>',
     '</table>',
     '<p>The full policy in the meta tag merges the base policy with every plugin\'s sources. A page',
-    'that loads only a few plugins can use the base policy plus those rows.</p>'
+    'that loads only a few plugins can use the base policy plus those rows. Permission declarations',
+    'are checked against the plugin source by <code>scripts/plugin-permissions.mjs --check</code>.</p>'
   ].join('\n');
 }
 
