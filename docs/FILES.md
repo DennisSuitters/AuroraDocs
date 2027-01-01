@@ -53,7 +53,7 @@ or in the CHANGELOG is stale. Minified, before compression:
 | `dist/auroradocs.min.js` | 433.1 KB (125.4 KB gzip, 103.3 KB brotli) |
 | `dist/auroradocs.lite.min.js` | 412.5 KB (119.9 KB gzip, 98.9 KB brotli) |
 | `dist/auroradocs.full.min.js` | 1229.5 KB (363.9 KB gzip, 286.7 KB brotli) |
-| `dist/auroradocs.min.css` | 136.8 KB (21.8 KB gzip, 18.4 KB brotli) |
+| `dist/auroradocs.min.css` | 136.9 KB (21.8 KB gzip, 18.4 KB brotli) |
 | `dist/auroradocs.js` | 809.8 KB (216.5 KB gzip, 174.3 KB brotli) |
 | `dist/auroradocs.esm.js` | 809.8 KB (216.5 KB gzip, 174.2 KB brotli) |
 | `dist/auroradocs.lite.js` | 769.7 KB (206.7 KB gzip, 166.7 KB brotli) |
@@ -68,7 +68,7 @@ maximum effort serves more. `gzip -6` and brotli quality 9 are what those users 
 | `dist/auroradocs.min.js` | 125.9 KB | 112.0 KB |
 | `dist/auroradocs.lite.min.js` | 120.3 KB | 107.0 KB |
 | `dist/auroradocs.full.min.js` | 365.0 KB | 313.0 KB |
-| `dist/auroradocs.min.css` | 22.0 KB | 19.7 KB |
+| `dist/auroradocs.min.css` | 22.1 KB | 19.7 KB |
 | `dist/auroradocs.js` | 217.2 KB | 191.0 KB |
 | `dist/auroradocs.esm.js` | 217.2 KB | 190.9 KB |
 | `dist/auroradocs.lite.js` | 207.4 KB | 182.5 KB |
@@ -101,7 +101,7 @@ and from→to KB, one row per file and metric. The plugin and package caps are i
 | `dist/auroradocs.full.min.js` | brotli9 | 315.1 KB | 2 KB | 0.1 KB | 2026-12-31 |
 | `dist/auroradocs.min.css` | gzip | 23.1 KB | 0.5 KB | 0.8 KB | 2026-12-31 |
 | `dist/auroradocs.min.css` | brotli | 18.9 KB | 0.5 KB | 0.0 KB | 2026-12-26 |
-| `dist/auroradocs.min.css` | raw | 138.2 KB | 1 KB | 0.4 KB | 2026-12-31 |
+| `dist/auroradocs.min.css` | raw | 138.2 KB | 1 KB | 0.3 KB | 2026-12-31 |
 | `dist/auroradocs.min.css` | brotli9 | 20.9 KB | 0.4 KB | 0.8 KB | 2026-12-31 |
 | `dist/auroradocs.js` | gzip | 217.8 KB | 1 KB | 0.3 KB | 2027-01-01 |
 | `dist/auroradocs.js` | brotli | 175.9 KB | 1 KB | 0.6 KB | 2027-01-01 |
@@ -276,8 +276,8 @@ stylesheet already marks with comments:
 | --- | --- | --- |
 | page breaks, imported Word parts and equations | 3.1 KB | 18% |
 | CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.9 KB | 17% |
-| Dialogs (native <dialog>, created and removed on demand) | 1.5 KB | 9% |
-| Revision diff | 1.3 KB | 8% |
+| Dialogs (native <dialog>, created and removed on demand) | 1.6 KB | 9% |
+| Revision diff | 1.4 KB | 8% |
 | Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 7% |
 | Editing area | 1.0 KB | 6% |
 
@@ -396,11 +396,11 @@ version, Node, esbuild and Terser versions, commit, and tarball it packed.
 | Date | Version | Node | Minifiers (esbuild / terser) | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.0 KB | 18.4 KB | 218.9 KB | — |
-| 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.0 KB | 18.4 KB | 218.9 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.7 KB | 286.6 KB | 18.4 KB | 219.4 KB | — |
+| 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.9 KB | 286.7 KB | 18.4 KB | 219.3 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.9 KB | 286.7 KB | 18.4 KB | 219.3 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.9 KB | 286.7 KB | 18.4 KB | 219.3 KB | — |
 

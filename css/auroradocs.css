@@ -1294,6 +1294,7 @@ code { overflow-wrap: anywhere; }
 .aurora-wide[hidden] { display: none; }
 .aurora-search-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .aurora-search-bar input:not([type="checkbox"]) { font: inherit; padding: 1px 4px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); width: 130px; min-width: 96px; flex: 0 1 130px; }
+.aurora-search-bar input::placeholder { color: var(--aurora-muted); opacity: 1; }
 /* Wide desktop: the controls stay on one row. Narrower screens wrap so the extra match options do not
    push the close button off the page. */
 @media (min-width: 1024px) {

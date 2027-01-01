@@ -23,7 +23,63 @@ try {
   console.log('dark theme    notice ok', darkNotice.ok, '=> ratio', okRatio, '| error', darkNotice.err, '=> ratio', errRatio, '| bar text => ratio', baseRatio);
   const noticesOk = okRatio >= 4.5 && errRatio >= 4.5 && baseRatio >= 4.5;
   console.log(noticesOk ? 'PASS dark notice and status text meet 4.5:1' : 'FAIL dark notice contrast');
-  exitCode = okLight && okDark && noticesOk ? 0 : 1;
+  const darkBar = await p.evaluate(async () => {
+    const ed = window.AuroraDocs.get('#dk');
+    ed.openSearch('content');
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const bar = ed.root.querySelector('.aurora-search-bar');
+    const input = bar.querySelector('input:not([type="checkbox"])');
+    const mk = (cls, text, css) => {
+      const el = document.createElement('span');
+      el.className = cls;
+      el.textContent = text;
+      if (css) el.style.cssText = css;
+      ed.statusExtra.appendChild(el);
+      return el;
+    };
+    const badgeCss = 'font-size:12px;padding:0 .35rem;border-radius:999px;border:1px solid currentColor;';
+    const items = {
+      count: bar.querySelector('.aurora-search-count'),
+      label: bar.querySelector('label'),
+      button: bar.querySelector('button'),
+      input,
+      wordcount: ed.root.querySelector('.aurora-wordcount'),
+      extra: ed.statusExtra,
+      profile: ed.root.querySelector('.aurora-profile-badge'),
+      dirty: ed.root.querySelector('.aurora-dirty'),
+      limit: mk('aurora-limit', '12 of 500 Characters'),
+      limitWarn: mk('aurora-limit is-warning', '450 of 500 Characters'),
+      limitFull: mk('aurora-limit is-full', '500 of 500 Characters'),
+      workflow: mk('aurora-workflow-badge', 'Draft', badgeCss),
+      publishQueue: mk('aurora-pq-badge', '2', badgeCss),
+      publishQueueStale: mk('aurora-pq-badge', '!', badgeCss + 'color:var(--aurora-dirty, #9a5200);')
+    };
+    ed.root.querySelector('.aurora-dirty').textContent = 'Unsaved';
+    const out = {};
+    const bgWalker = (el) => {
+      let node = el;
+      while (node && node.nodeType === 1) {
+        const bg = getComputedStyle(node).backgroundColor;
+        if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') return bg;
+        node = node.parentElement;
+      }
+      return 'rgb(255, 255, 255)';
+    };
+    for (const [name, el] of Object.entries(items)) {
+      out[name] = { fg: getComputedStyle(el).color, bg: bgWalker(el) };
+    }
+    out.placeholder = { fg: getComputedStyle(input, '::placeholder').color, bg: getComputedStyle(input).backgroundColor };
+    return out;
+  });
+  let barOk = true;
+  for (const [name, pair] of Object.entries(darkBar)) {
+    const r = +ratio(pair.fg, pair.bg);
+    const ok = r >= 4.5;
+    if (!ok) barOk = false;
+    console.log((ok ? 'PASS' : 'FAIL') + ' dark status bar ' + name + ' ' + pair.fg + ' on ' + pair.bg + ' => ratio ' + r);
+  }
+  console.log(barOk ? 'PASS dark search and status controls meet 4.5:1' : 'FAIL dark status control contrast');
+  exitCode = okLight && okDark && noticesOk && barOk ? 0 : 1;
 } finally {
   await opened.close();
 }
