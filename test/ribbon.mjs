@@ -180,6 +180,8 @@ try {
       const ed = window.ed;
       ed.root.classList.toggle('aurora-theme-dark', theme === 'dark');
       ed.root.classList.toggle('aurora-theme-light', theme === 'light');
+      // Buttons transition their colour, so wait for the theme switch to settle before scanning.
+      await new Promise((r) => setTimeout(r, 250));
       const r = await axe.run(ed.toolbar, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] });
       return r.violations.map((v) => ({ id: v.id, nodes: v.nodes.length }));
     }, theme);

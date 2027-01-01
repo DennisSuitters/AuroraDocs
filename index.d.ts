@@ -997,16 +997,52 @@ export interface AuroraOutlinePluginApi {
   headings(): string[];
 }
 
+export interface AuroraOfflineConflictInfo {
+  server: Record<string, unknown>;
+  local: string;
+  rev: number;
+  baseRev: number;
+  key: string;
+}
+
+export interface AuroraOfflineOutboxEntry {
+  id: string;
+  key: string;
+  endpoint: string;
+  body: string;
+  origins: string[];
+  rev: number;
+  baseRev: number;
+  attempts: number;
+  maxAttempts: number;
+  at: number;
+}
+
+export interface AuroraOfflineStorageInfo {
+  usage: number | null;
+  quota: number | null;
+  share: number | null;
+  quotaShare: number;
+  persisted: boolean;
+  evicted: boolean;
+  full: boolean;
+}
+
 export interface AuroraOfflinePluginApi {
-  status(): 'saved' | 'pending' | 'locked' | 'conflict';
+  status(): 'saved' | 'pending' | 'locked' | 'conflict' | 'quota' | 'evicted';
   pending(): boolean;
   conflict(): boolean;
-  resolveSync(strategy: 'local' | 'server'): Promise<'local' | 'server'>;
+  conflictInfo(): AuroraOfflineConflictInfo | null;
+  attempts(): number;
+  outbox(): Promise<AuroraOfflineOutboxEntry | null>;
+  storageInfo(): Promise<AuroraOfflineStorageInfo>;
+  resolveSync(strategy: 'local' | 'server' | 'merge'): Promise<'local' | 'server' | 'merge'>;
   save(): Promise<boolean>;
   load(): Promise<{ html: string; at: number; pending: boolean } | null>;
   clear(): Promise<void>;
   sync(): Promise<boolean>;
   registerWorker(cfg?: string | { url: string; scope?: string }): Promise<boolean>;
+  registerBackgroundSync(): Promise<boolean>;
   encrypted(): boolean;
   locked(): boolean;
 }

@@ -93,9 +93,14 @@ const raiseCopy = (ceiling) => spawnSync(process.execPath,
   { cwd: copy, encoding: 'utf8', env: { ...process.env, AURORA_BUDGET: '' } });
 // The live ceiling sits inside a kilobyte of the page, so the copy gets a paragraph of its own: the
 // room the raise needs is then unambiguous, and the check measures the guard rather than today's
-// headroom.
-fs.appendFileSync(copyChangelog, '\n'
-  + 'The page raise stays out of the changelog and measures the page on disk.\n'.repeat(36));
+// headroom. The paragraph goes into the newest release, because older releases now render on their
+// own pages and the root changelog page carries only the newest one.
+const copyText = fs.readFileSync(copyChangelog, 'utf8');
+const newest = /^## .*$/m.exec(copyText);
+const insertAt = newest ? newest.index + newest[0].length : copyText.length;
+fs.writeFileSync(copyChangelog, copyText.slice(0, insertAt) + '\n\n'
+  + 'The page raise stays out of the changelog and measures the page on disk.\n'.repeat(36)
+  + copyText.slice(insertAt));
 execFileSync(process.execPath, [path.join(copy, 'build-docs.mjs')], { cwd: copy, stdio: 'pipe' });
 check('the changelog page is current before the raise', stat(copyPage) >= stat(copyChangelog));
 

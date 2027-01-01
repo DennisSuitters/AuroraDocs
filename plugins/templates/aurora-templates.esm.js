@@ -591,6 +591,11 @@ import AuroraDocs from '../../dist/auroradocs.esm.js';
     var doc = new DOMParser().parseFromString(AuroraDocs.html('<div>' + html + '</div>'), 'text/html');
     var root = doc.body.firstElementChild;
     if (!root) return '';
+    // Column-resize handles and editor-only UI are chrome: a block read from the live document
+    // carries them, and an exported email must not.
+    Array.prototype.forEach.call(root.querySelectorAll('.aurora-col-handle, [data-aurora-ui]'), function (node) {
+      node.remove();
+    });
     var stack = !!o.stack;
     // The tables are restructured first, so the stacking rules shape cells that already exist.
     if (stack) stackTables(root);

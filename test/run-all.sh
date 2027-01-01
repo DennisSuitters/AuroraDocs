@@ -429,7 +429,8 @@ run example-options      node example-options.mjs
 run option-tables        node ../scripts/option-tables.mjs
 # Rebuilds the documentation pages to age them; must not race the page checks.
 run_alone site-freshness  node site-freshness.mjs
-run docs-site            node docs-site.mjs
+# docs-site raised to 250s from 150s: the documentation suite renders and axe-scans every generated page on this machine.
+launch 250 docs-site            node docs-site.mjs
 run drafts               node drafts.mjs
 run collab-markup        node collab-markup.mjs
 run collab-protocol      node collab-protocol.mjs

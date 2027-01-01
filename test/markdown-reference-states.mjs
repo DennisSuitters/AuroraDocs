@@ -13,7 +13,14 @@ let pass = 0, fail = 0;
 const check = (ok, label) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + label); };
 
 async function openReference(p) {
-  await p.locator('#editor-top button[data-cmd="moreMenu"]').click();
+  // On a phone the text menu bar folds More into the toolbar's own More menu.
+  const moreMenu = p.locator('#editor-top button[data-cmd="moreMenu"]');
+  if (await moreMenu.isVisible()) {
+    await moreMenu.click();
+  } else {
+    await p.locator('#editor-top .aurora-toolbar-more').click();
+    await p.locator('.aurora-more-item[data-cmd="moreMenu"]').click();
+  }
   await p.locator('.aurora-popover-item', { hasText: /^Markdown$/ }).first().click();
   await p.locator('.aurora-popover-item', { hasText: /Markdown syntax/ }).first().click();
   await p.waitForSelector('dialog[open] table.aurora-md-ref > tbody > tr', { timeout: 5000 });

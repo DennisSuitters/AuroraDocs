@@ -25,7 +25,14 @@ AuroraDocs.create(document.getElementById('ta'), { id: 'ta1', theme: 'light', in
 </script></body></html>`, { waitUntil: 'load' });
 await p.waitForTimeout(1200);
 
-await p.locator('#cm .aurora-btn[data-cmd="code"]').first().click();
+// A narrow editor folds trailing commands into More, so open that menu when Code view is folded.
+const clickCode = async (scope) => {
+  const button = p.locator(`${scope} .aurora-btn[data-cmd="code"]`).first();
+  if (await button.isVisible()) return button.click();
+  await p.locator(`${scope} .aurora-toolbar-more`).click();
+  await p.locator('.aurora-more-item[data-cmd="code"]').click();
+};
+await clickCode('#cm');
 await p.waitForSelector('#cm .CodeMirror .cm-tag', { timeout: 25000 }).catch(() => {});
 await p.waitForTimeout(400);
 
@@ -45,7 +52,7 @@ if (cm) {
 }
 
 // Textarea fallback: open its code view and measure wrapping and sideways scrolling.
-await p.locator('#ta .aurora-btn[data-cmd="code"]').first().click(); await p.waitForTimeout(400);
+await clickCode('#ta'); await p.waitForTimeout(400);
 const t = await p.evaluate(() => { const x = document.querySelector('#ta .aurora-codeview'); if (!x) return null; const cs = getComputedStyle(x); return { whiteSpace: cs.whiteSpace, overflowX: cs.overflowX, sideways: x.scrollWidth > x.clientWidth, colour: cs.color, bg: cs.backgroundColor }; });
 check('textarea fallback is present', !!t);
 if (t) {

@@ -4050,7 +4050,7 @@
         ]
       },
       "raw": {
-        "ceiling": 1233.7,
+        "ceiling": 1234.8,
         "floor": 4,
         "history": [
           {
@@ -4759,6 +4759,12 @@
             "ceiling": 1233.7,
             "measured": 1228.8,
             "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 1234.8,
+            "measured": 1229.78,
+            "reason": "the template email export strips editor-only column handles from exported markup"
           }
         ]
       },
@@ -13183,7 +13189,7 @@
         ]
       },
       "raw": {
-        "ceiling": 2407.2,
+        "ceiling": 2408.2,
         "floor": 4,
         "history": [
           {
@@ -14072,6 +14078,12 @@
             "ceiling": 2407.2,
             "measured": 2402.3,
             "reason": "dialog focus trap and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 2408.2,
+            "measured": 2403.22,
+            "reason": "the template email export strips editor-only column handles from exported markup"
           }
         ]
       },
@@ -14697,7 +14709,7 @@
   "pages": {
     "playground.html": {
       "gzip": {
-        "ceiling": 259.6,
+        "ceiling": 260.6,
         "floor": 2,
         "history": [
           {
@@ -15124,6 +15136,12 @@
             "ceiling": 259.6,
             "measured": 256.7,
             "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 260.6,
+            "measured": 257.6,
+            "reason": "the template email export strips editor-only column handles from exported markup"
           }
         ]
       },
@@ -17318,7 +17336,7 @@
       },
       "maxFiles": 10,
       "wire": {
-        "ceiling": 200.7,
+        "ceiling": 201.7,
         "floor": 0.1,
         "history": [
           {
@@ -17602,6 +17620,12 @@
             "ceiling": 200.7,
             "measured": 199.7,
             "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 201.7,
+            "measured": 200.62,
+            "reason": "the template email export strips editor-only column handles from exported markup"
           }
         ]
       }
@@ -20328,7 +20352,7 @@
       },
       "changelog.html": {
         "htmlKB": {
-          "ceiling": 363.1,
+          "ceiling": 23.3,
           "floor": 0.5,
           "history": [
             {
@@ -21200,6 +21224,12 @@
               "ceiling": 363.1,
               "measured": 361.7,
               "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 23.3,
+              "measured": 22.72,
+              "reason": "the changelog index lists releases while older releases keep their own pages"
             }
           ]
         }
@@ -23066,7 +23096,7 @@
   },
   "types": {
     "$comment": "index.d.ts, the declarations a TypeScript user downloads. One cap rather than a ceiling and a floor, because the file is too small for a floor to be a meaningful part of it; scripts/file-caps.mjs measures this and the files the `styles` and `icons` sections cap.",
-    "maxKB": 93.6,
+    "maxKB": 94.8,
     "history": [
       {
         "date": "2026-12-08",
@@ -23205,6 +23235,12 @@
         "maxKB": 93.6,
         "measured": 92.6,
         "reason": "Security follow-up: sanitiser loss report and policy stamp, production backend example, preflight, CSP drift, safe fetch, Trusted Types, CMS metadata, contract runner and deep fuzzing."
+      },
+      {
+        "date": "2027-01-01",
+        "maxKB": 94.8,
+        "measured": 93.79,
+        "reason": "the offline plugin API declares its conflict, outbox and storage members"
       }
     ]
   },

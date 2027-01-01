@@ -320,13 +320,13 @@
       },
       "source": {
         "name": "templates/aurora-templates.js",
-        "bytes": 100586,
-        "sha256": "2761a7f6e1e7c9f9e1adc61a2407cef452dc68c8311e6b2e294cc2ccd5dcdefd"
+        "bytes": 100878,
+        "sha256": "15b9bde1e8f5d40f80609da5a76a3914f07f6156a1fd0e9aff70e2f2cde473e7"
       },
       "min": {
         "name": "dist/plugins/templates/aurora-templates.min.js",
-        "bytes": 52991,
-        "sha256": "4cdb69ace86d8ba7ec2305806039c6bf3b582c0e2be619c012a11b25248013b6"
+        "bytes": 53104,
+        "sha256": "cd226887afdf12225231694a916cb9d42869a4191449aa299444ffdd8c8ad8fc"
       }
     },
     {
