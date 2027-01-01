@@ -2,6 +2,24 @@
 
 All notable changes to AuroraDocs. The version number is in `package.json`, `VERSION` and `AuroraDocs.VERSION`.
 
+## 1.0.3 (2027-01-01)
+
+Patch follow-up for 1.0.2: safer offline caching, tighter responsive and touch accessibility, a cleaner template email export, complete offline API types and a stable browser suite.
+
+### Changes
+- The offline service worker (`sw/aurora-offline-sw.js`, cache version `auroradocs-offline-v5`) skips private requests and responses. It does not cache requests with `Authorization` or `cache: 'no-store'`, responses marked `Cache-Control: no-store` or `private` (or carrying `Set-Cookie`, `WWW-Authenticate` or a `Vary` of `*`, `Cookie` or `Authorization`), or API and other dynamic non-navigation GETs. `SECURITY.md` and `docs/PLUGIN-REFERENCE.md` document the headers a private page must send, and `test/sw-cache.mjs` covers the policy.
+- Demo authentication stores saved files under a SHA-256 hash of the signed-in user's `id` in `filemanager/save.php`, and the collaboration example rejects non-GET `/health` requests. `SECURITY-NOTES.md` and `docs/SAVE-ENDPOINTS.md` describe the owner key.
+
+### Fixes
+- The find bar label and buttons use the theme text colour and the search placeholder uses the muted colour, with contrast checks for the search and status controls in the light, dark and high-contrast themes in `test/contrast2.mjs`.
+- Responsive and accessibility fixes: dialogs fit short screens, search and menu touch targets are larger, capped side toolbars scroll instead of folding commands into More, bottom popovers stay above the toolbar edge, generated table wrappers are keyboard focusable, closed documentation menus stay hidden, long words wrap, and dark-theme host links keep their contrast.
+- Template email export strips column-resize handles and editor-only `[data-aurora-ui]` nodes before restyling the message, so exported email HTML carries no editor chrome.
+
+### Updates
+- `index.d.ts` declares the offline plugin's `conflictInfo()`, `attempts()`, `outbox()`, `storageInfo()` and `registerBackgroundSync()` members, adds `'quota'` and `'evicted'` to `status()` and accepts `'merge'` in `resolveSync()`. `test/plugin-api-types.mjs` keeps the declarations and runtime API in step.
+- Browser checks handle narrow toolbars that fold commands into More, wait for the ribbon theme transition before axe scans, add the freshness test paragraph to the newest changelog release, and allow 250 s for `test/docs-site.mjs`. Size records follow the template fix and the split changelog index page.
+- Version bumped to 1.0.3, with rebuilt dist files, registry, generated wiki and HTML docs, builder, size records, hashes and SBOM.
+
 ## 1.0.2 (2026-12-31)
 
 Follow-up batch for 1.0.1: endpoint and collaboration hardening, reusable backend adapters, a plugin permission model, offline sync, server export, a Python sanitiser, more languages with right-to-left support, accessibility and browser coverage, large-document performance guards and release supply-chain checks.

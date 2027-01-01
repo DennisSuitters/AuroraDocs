@@ -1,5 +1,5 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "generatedBy": "scripts/plugin-registry.mjs",
   "aliases": {
     "themeSelect": "theme-select",

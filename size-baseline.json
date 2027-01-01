@@ -13,21 +13,21 @@
       "raw": 443626,
       "gzip": 128502,
       "gzip6": 128923,
-      "brotli": 105827,
+      "brotli": 105892,
       "brotli9": 114707
     },
     "dist/auroradocs.lite.min.js": {
       "raw": 422552,
       "gzip": 122869,
       "gzip6": 123282,
-      "brotli": 101309,
+      "brotli": 101303,
       "brotli9": 109687
     },
     "dist/auroradocs.full.min.js": {
       "raw": 1259291,
       "gzip": 372746,
       "gzip6": 373888,
-      "brotli": 293552,
+      "brotli": 293654,
       "brotli9": 318932
     },
     "dist/auroradocs.min.css": {
@@ -41,48 +41,48 @@
       "raw": 829881,
       "gzip": 221911,
       "gzip6": 222646,
-      "brotli": 178607,
+      "brotli": 178603,
       "brotli9": 195737
     },
     "dist/auroradocs.esm.js": {
       "raw": 829828,
       "gzip": 221901,
       "gzip6": 222634,
-      "brotli": 178655,
+      "brotli": 178585,
       "brotli9": 195723
     },
     "dist/auroradocs.lite.js": {
       "raw": 788790,
       "gzip": 211876,
       "gzip6": 212570,
-      "brotli": 170879,
+      "brotli": 170835,
       "brotli9": 187088
     },
     "dist/auroradocs.full.js": {
       "raw": 2460901,
       "gzip": 631069,
       "gzip6": 633688,
-      "brotli": 476996,
+      "brotli": 477166,
       "brotli9": 527548
     }
   },
   "modules": {
-    "js/auroradocs.js": 26061,
-    "js/aurora-sanitize.js": 4466,
-    "js/aurora-format.js": 4823,
-    "js/aurora-tables.js": 4050,
-    "js/aurora-col-resize.js": 1195,
-    "js/aurora-search.js": 2975,
-    "js/aurora-wordcount.js": 415,
-    "js/aurora-image-resize.js": 1508,
-    "js/aurora-image-slots.js": 757,
-    "js/aurora-alt-prompt.js": 678,
-    "js/aurora-ui.js": 19637,
-    "js/aurora-modals.js": 8347,
-    "js/aurora-commands.js": 2651,
+    "js/auroradocs.js": 26059,
+    "js/aurora-sanitize.js": 4434,
+    "js/aurora-format.js": 4861,
+    "js/aurora-tables.js": 3967,
+    "js/aurora-col-resize.js": 1147,
+    "js/aurora-search.js": 2949,
+    "js/aurora-wordcount.js": 333,
+    "js/aurora-image-resize.js": 1526,
+    "js/aurora-image-slots.js": 817,
+    "js/aurora-alt-prompt.js": 575,
+    "js/aurora-ui.js": 19642,
+    "js/aurora-modals.js": 8309,
+    "js/aurora-commands.js": 2661,
     "js/aurora-extras.js": 23625,
-    "js/aurora-field.js": 561,
-    "js/aurora-diff.js": 551
+    "js/aurora-field.js": 478,
+    "js/aurora-diff.js": 480
   },
   "plugins": {
     "a11y-check/aurora-a11y-check.js": {
@@ -491,7 +491,7 @@
       "files": 35,
       "raw": 898963,
       "gzip": 263787,
-      "brotli": 224679
+      "brotli": 224744
     }
   },
   "configs": {
@@ -499,14 +499,14 @@
       "files": 2,
       "raw": 583941,
       "gzip": 150842,
-      "brotli": 124655,
+      "brotli": 124720,
       "wire": 151442
     },
     "common": {
       "files": 9,
       "raw": 737448,
       "gzip": 202738,
-      "brotli": 170815,
+      "brotli": 170880,
       "wire": 205438
     }
   }

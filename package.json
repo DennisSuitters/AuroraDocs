@@ -1,6 +1,6 @@
 {
   "name": "auroradocs",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "AuroraDocs: a plain JavaScript WYSIWYG editor. No document.execCommand(), no runtime dependencies.",
   "license": "MIT",
   "author": "AuroraDocs contributors",
