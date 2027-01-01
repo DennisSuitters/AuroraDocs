@@ -1303,8 +1303,8 @@ code { overflow-wrap: anywhere; }
 }
 /* The checkbox keeps its natural size; only the text and search fields take the 130px width above. */
 .aurora-search-bar input[type="checkbox"] { width: auto; min-width: 0; padding: 0; margin: 0 3px 0 0; border: 0; background: none; flex: 0 0 auto; }
-.aurora-search-bar button { font: inherit; padding: 1px 6px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: inherit; cursor: pointer; }
-.aurora-search-bar label { display: inline-flex; flex: 0 0 auto; width: auto; white-space: nowrap; gap: 3px; align-items: center; color: #374151; }
+.aurora-search-bar button { font: inherit; padding: 1px 6px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); cursor: pointer; }
+.aurora-search-bar label { display: inline-flex; flex: 0 0 auto; width: auto; white-space: nowrap; gap: 3px; align-items: center; color: var(--aurora-fg); }
 .aurora-mention-list .aurora-popover-item[aria-selected="true"] { background: var(--aurora-btn-active); }
 .aurora-slash-list .aurora-popover-item[aria-selected="true"] { background: var(--aurora-btn-active); }
 

@@ -276,8 +276,8 @@ stylesheet already marks with comments:
 | --- | --- | --- |
 | page breaks, imported Word parts and equations | 3.1 KB | 18% |
 | CMS plugin dialogs: page picker, media files, slug history, language versions, the publishing workflow and page metadata. Their field skins sit in the aurora.fields layer. | 2.9 KB | 17% |
-| Dialogs (native <dialog>, created and removed on demand) | 1.6 KB | 9% |
-| Revision diff | 1.4 KB | 8% |
+| Dialogs (native <dialog>, created and removed on demand) | 1.5 KB | 9% |
+| Revision diff | 1.3 KB | 8% |
 | Ribbon (options.ribbon: true): a tabbed Office-style bar | 1.2 KB | 7% |
 | Editing area | 1.0 KB | 6% |
 
@@ -395,13 +395,13 @@ version, Node, esbuild and Terser versions, commit, and tarball it packed.
 
 | Date | Version | Node | Minifiers (esbuild / terser) | Core brotli | Lite brotli | Full brotli | CSS brotli | Playground brotli | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.3 KB | 286.1 KB | 18.4 KB | 218.9 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.0 KB | 18.4 KB | 218.9 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.0 KB | 18.4 KB | 218.9 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 102.9 KB | 98.4 KB | 286.2 KB | 18.4 KB | 219.0 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.7 KB | 286.6 KB | 18.4 KB | 219.4 KB | — |
+| 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.9 KB | 286.7 KB | 18.4 KB | 219.3 KB | — |
 | 2027-01-01 | 1.0.2 | 22.23.5 | 0.28.2 / 5.51.4 | 103.3 KB | 98.9 KB | 286.7 KB | 18.4 KB | 219.3 KB | — |
 
 `npm run sizes:check` also compares `size-baseline.json`, a committed snapshot of these numbers
