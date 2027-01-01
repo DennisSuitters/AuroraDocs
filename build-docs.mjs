@@ -553,7 +553,7 @@ function pluginIndex(html) {
       + '">' + escapeHtml(h.text) + '</a></td><td>' + escapeHtml(description || '—') + '</td></tr>');
   }
   const table = rows.length
-    ? '<div class="table-wrap"><table><caption>Plugin reference</caption><thead><tr><th>Section</th>'
+    ? '<div class="table-wrap" tabindex="0"><table><caption>Plugin reference</caption><thead><tr><th>Section</th>'
       + '<th>What it covers</th></tr></thead><tbody>' + rows.join('\n') + '</tbody></table></div>'
     : '<p>No plugin section has moved off this page.</p>';
   return html.slice(0, at) + '\n' + table + html.slice(at);
@@ -862,10 +862,10 @@ const pluginRows = pluginEntries.filter((e) => !moduleNames.has(e.name)).map((e)
   pluginSourceCell(e) + pluginSizeCells(e) +
   '<td>' + loaderList(loadedBy(e)) + '</td></tr>').join('\n');
 const modulesBody = moduleRows
-  ? '<h2>Base modules</h2><div class="table-wrap"><table>' +
+  ? '<h2>Base modules</h2><div class="table-wrap" tabindex="0"><table>' +
     tableHead(['Module', 'Global', 'Source', 'Minified', 'Loaded by']) + '<tbody>' + moduleRows + '</tbody></table></div>'
   : '';
-const pluginsTableBody = '<h2>Plugins</h2><div class="table-wrap"><table>' +
+const pluginsTableBody = '<h2>Plugins</h2><div class="table-wrap" tabindex="0"><table>' +
   tableHead(['Plugin', 'Needs', 'Content', 'Source', 'Minified', 'Loaded by']) + '<tbody>' + pluginRows + '</tbody></table></div>';
 
 // A plugin's own folder does not always hold everything it reads: the Blocks picker's library is in
@@ -1001,7 +1001,7 @@ for (const e of pluginEntries) {
       ? 'Loaded by ' + loaded.map((t) => '<a href="../../' + escapeHtml(t) + '">' + escapeHtml(t) + '</a>').join(', ') + '.'
       : 'No page loads it by default; the demo below is where to try it.') + '</p>' +
     (e.note ? '<p class="plugin-note">' + escapeHtml(e.note) + '</p>' : '') +
-    '<div class="table-wrap"><table><tbody>' +
+    '<div class="table-wrap" tabindex="0"><table><tbody>' +
     '<tr><th scope="row">Source</th><td><a href="../../plugins/' + escapeHtml(e.file) + '"><code>plugins/' + escapeHtml(e.file) + '</code></a> · ' + kb(statSync(source).size) + '</td></tr>' +
     '<tr><th scope="row">Minified</th><td><a href="../../' + escapeHtml(minRel) + '"><code>' + escapeHtml(minRel) + '</code></a> · ' + kb(statSync(join(ROOT, 'dist', 'plugins', min)).size) + '</td></tr>' +
     contentRow +

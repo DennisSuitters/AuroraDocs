@@ -336,6 +336,12 @@ const snippetFiles = [...markdownPage.replace(/&quot;/g, '"')
   .matchAll(/src="((?:dist\/)?plugins\/[^"]+)"/g)].map((m) => m[1]);
 check('a plugin page names real files', snippetFiles.length > 0 && snippetFiles.every((f) => fs.existsSync(path.join(ROOT, f))), snippetFiles.join(', '));
 
+const tableWrapperCount = ALL_PAGES.reduce((n, page) => n + [...read(page).matchAll(/<div class="table-wrap"/g)].length, 0);
+const unfocusableTables = ALL_PAGES.filter((page) =>
+  [...read(page).matchAll(/<div class="table-wrap"(?![^>]*\btabindex="0")[^>]*>/g)].length > 0);
+check('every scrollable table wrapper on a generated page is keyboard focusable',
+  tableWrapperCount > 0 && unfocusableTables.length === 0, unfocusableTables.slice(0, 5).join(', '));
+
 check('the builder comes with the documentation', fs.existsSync(path.join(ROOT, 'builder.html')) && /id="bundle-data"/.test(read('builder.html')));
 check('the builder links back to the guide', /href="docs\.html"/.test(read('builder.html')));
 check('the builder names the content folders a chosen plugin needs copied',
@@ -617,6 +623,17 @@ await p.emulateMedia({ media: 'screen' });
 
 // A phone gets a wrapped bar, not a sideways scrollbar that hides links, and each group keeps its
 // own links. The closed panels do not widen the bar. The builder draws the same bar.
+await p.setViewportSize({ width: 320, height: 800 });
+for (const target of ['docs.html', 'features.html', 'options.html', 'api.html', 'security.html', 'cms.html', 'save.html', 'search.html']) {
+  await p.goto(BASE + '/' + target, { waitUntil: 'load' });
+  const narrow = await p.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    openPanels: [...document.querySelectorAll('nav details > div')]
+      .filter((panel) => !panel.parentElement.open && getComputedStyle(panel).display !== 'none').length
+  }));
+  check(target + ' reflows at 320 px and hides closed navigation menus',
+    narrow.overflow <= 1 && narrow.openPanels === 0, JSON.stringify(narrow));
+}
 await p.setViewportSize({ width: 360, height: 780 });
 for (const target of ['docs.html', 'builder.html']) {
   await p.goto(BASE + '/' + target, { waitUntil: 'load' });

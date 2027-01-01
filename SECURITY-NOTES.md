@@ -22,7 +22,8 @@ The save endpoint is a demo, but it now has an opt-in session layer shared with
 `AURORA_SAVE_REQUIRE_AUTH=1` (or `AURORA_AUTH_REQUIRED=1`, or `requireAuth` in the
 `AURORA_AUTH_CONFIG` file) to require a signed-in session, a per-session CSRF token on POST
 (`X-Aurora-CSRF` or `_csrf`) and per-owner storage under `filemanager/saved/<owner>/` (folder mode
-`0700`). Without that flag the endpoint keeps its local-demo behaviour and writes into
+`0700`; `<owner>` is the SHA-256 hash of the signed-in user's `id`). Without that flag the endpoint
+keeps its local-demo behaviour and writes into
 `filemanager/saved/` with no login; run it only on loopback for demonstrations. `ALLOWED_ORIGIN`
 and `AURORA_SAVE_CSRF` remain available as extra origin and token guards. The production example
 in `examples/production-backend/` is still the full reference for a real deployment.

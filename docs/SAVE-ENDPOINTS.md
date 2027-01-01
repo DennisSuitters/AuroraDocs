@@ -33,7 +33,8 @@ To put a session in front of the demo PHP endpoints without replacing them, set
 `AURORA_SAVE_REQUIRE_AUTH=1` or `AURORA_REVISIONS_REQUIRE_AUTH=1` (or `AURORA_AUTH_REQUIRED=1`)
 and configure `server/demo-auth.php` through `AURORA_AUTH_CONFIG` or `AURORA_AUTH_USERS`. Both
 endpoints then answer `?action=login`, `?action=logout` and `?action=session`, require the
-`X-Aurora-CSRF` token from the session on writes, and store saved files under `saved/<owner>/`.
+`X-Aurora-CSRF` token from the session on writes, and store saved files under `saved/<owner>/`
+(where `<owner>` is the SHA-256 hash of the signed-in user's `id`).
 On `revisions/index.php`, list ownership columns per table in `ownerColumns`, and read the
 optional sixth `authorize` argument `$user` to check the signed-in account. `AURORA_AUTH_TRUST_PROXY=1`
 lets `X-Forwarded-Proto` mark a request as HTTPS when a trusted proxy ends TLS. See

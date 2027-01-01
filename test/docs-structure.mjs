@@ -86,7 +86,7 @@ for (const page of DOC_PAGES) {
   const pre = (html.match(/<pre\b/g) || []).length;
   check(label + ': every fence renders as one code block', pre === fences, pre + ' <pre> for ' + fences + ' fences');
 
-  const rendered = [...html.matchAll(/<div class="table-wrap"><table>([\s\S]*?)<\/table><\/div>/g)];
+  const rendered = [...html.matchAll(/<div class="table-wrap" tabindex="0"><table>([\s\S]*?)<\/table><\/div>/g)];
   check(label + ': every table renders', rendered.length === tables.length, rendered.length + ' vs ' + tables.length);
   const shape = [];
   rendered.forEach((m, t) => {

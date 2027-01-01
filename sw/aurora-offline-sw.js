@@ -5,9 +5,12 @@
  *   AuroraDocs.create('#editor', { plugins: ['offline'],
  *     pluginOptions: { offline: { serviceWorker: { url: '/sw/aurora-offline-sw.js', scope: '/' } } } });
  *
- * The worker caches same-origin GET responses as they are first used, so a second visit works
- * with no network at all, and serves a navigation from the cache when the network fails. It
- * never caches POSTs and never touches another origin for caching. Bump VERSION to drop old caches.
+ * The worker keeps an app-shell cache of same-origin static assets and cacheable HTML navigations,
+ * so a second visit works with no network at all, and serves a navigation from the cache when the
+ * network fails. It does not cache API or other dynamic GETs, requests with an Authorization header
+ * or cache: 'no-store', or responses marked Cache-Control: no-store/private, Set-Cookie,
+ * WWW-Authenticate, or Vary: * / Cookie / Authorization. It never caches POSTs and never touches
+ * another origin for caching. Bump VERSION to drop old caches.
  *
  * It also finishes the offline plugin's save queue in the background. The plugin writes one
  * outbox entry per edited document into the shared IndexedDB store, and asks the browser for a
@@ -19,7 +22,7 @@
  */
 'use strict';
 
-var VERSION = 'auroradocs-offline-v4';
+var VERSION = 'auroradocs-offline-v5';
 // The sprite is the whole icon set in one file, so precaching it makes the toolbar work on the
 // first offline visit instead of only after every icon happened to be fetched once.
 var SHELL = ['./', './icons/sprite.svg'];
@@ -56,43 +59,99 @@ function isPluginContent(url) {
   return /\/plugins\/[^/]+\/content\//.test(url.pathname);
 }
 
+// Only static assets belong in the app-shell cache. API responses, authenticated requests and
+// dynamic pages must stay network-only so one user's data cannot be served to the next visitor.
+function isStaticAsset(url) {
+  return /\.(?:js|mjs|css|map|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot)$/i.test(url.pathname)
+    || /^\/lang\/[^/]+\.json$/i.test(url.pathname);
+}
+
+function requestUsesCache(request) {
+  if (request.cache === 'no-store') return false;
+  var headers = request.headers;
+  return !(headers && typeof headers.has === 'function' && headers.has('authorization'));
+}
+
+function responseIsCacheable(response) {
+  if (!response || !response.ok || response.type !== 'basic') return false;
+  var headers = response.headers;
+  var cacheControl = headers.get('cache-control') || '';
+  if (/no-store|private/i.test(cacheControl)) return false;
+  if (headers.has('set-cookie') || headers.has('www-authenticate')) return false;
+  var vary = (headers.get('vary') || '').toLowerCase();
+  if (vary && vary.split(',').some(function (name) {
+    name = name.trim();
+    return name === '*' || name === 'cookie' || name === 'authorization';
+  })) return false;
+  return true;
+}
+
+function storeResponse(request, response) {
+  if (!responseIsCacheable(response)) return;
+  var copy = response.clone();
+  caches.open(VERSION).then(function (cache) { cache.put(request, copy); });
+}
+
+function offlineMiss() {
+  return new Response('', { status: 504, statusText: 'Offline and not cached' });
+}
+
 self.addEventListener('fetch', function (event) {
   var request = event.request;
   if (request.method !== 'GET') return;
   var url;
   try { url = new URL(request.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
+  if (!requestUsesCache(request)) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   if (isPluginContent(url)) {
     event.respondWith(
       fetch(request).then(function (response) {
-        if (response && response.ok && response.type === 'basic') {
-          var copy = response.clone();
-          caches.open(VERSION).then(function (cache) { cache.put(request, copy); });
-        }
+        storeResponse(request, response);
         return response;
       }).catch(function () {
         return caches.open(VERSION).then(function (cache) { return cache.match(request); }).then(function (hit) {
-          return hit || new Response('', { status: 504, statusText: 'Offline and not cached' });
+          return hit || offlineMiss();
         });
       })
     );
     return;
   }
 
-  event.respondWith(
-    caches.open(VERSION).then(function (cache) {
-      return cache.match(request).then(function (hit) {
-        var network = fetch(request).then(function (response) {
-          if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
-          return response;
-        }).catch(function () {
-          // A navigation offline falls back to the cached shell entry.
-          if (request.mode === 'navigate') return cache.match(SHELL[0]) || cache.match('./index.html');
-          return hit;
+  if (isStaticAsset(url)) {
+    event.respondWith(
+      caches.open(VERSION).then(function (cache) {
+        return cache.match(request).then(function (hit) {
+          if (hit) return hit;
+          return fetch(request).then(function (response) {
+            storeResponse(request, response);
+            return response;
+          });
         });
-        return hit || network;
-      });
+      }).catch(function () { return offlineMiss(); })
+    );
+    return;
+  }
+
+  // Navigations and other dynamic GETs are network-first and never served from a stale cache.
+  // Only same-origin HTML navigations that are safe to store are cached for offline opening.
+  event.respondWith(
+    fetch(request).then(function (response) {
+      if (request.mode === 'navigate' && /^\s*text\/html/i.test(response.headers.get('content-type') || '')) {
+        storeResponse(request, response);
+      }
+      return response;
+    }).catch(function () {
+      return caches.open(VERSION).then(function (cache) {
+        return cache.match(request).then(function (hit) {
+          if (hit) return hit;
+          if (request.mode === 'navigate') return cache.match(SHELL[0]).then(function (shell) { return shell || cache.match('./index.html'); });
+          return undefined;
+        });
+      }).then(function (cached) { return cached || offlineMiss(); });
     })
   );
 });

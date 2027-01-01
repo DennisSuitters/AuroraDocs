@@ -2262,10 +2262,16 @@ A sync that comes back `409 Conflict` keeps the local copy and records the serve
   `'keep-local'`. `registerWorker({ url, scope })` registers the shipped service worker
   (`sw/aurora-offline-sw.js`, copy it beside your page); without a `scope` it takes the worker's own
   directory, so a page in a subfolder works without extra configuration. The worker (cache version
-  `auroradocs-offline-v4`) also handles the `aurora-offline-sync` event, reads the `outbox` store
+  `auroradocs-offline-v5`) also handles the `aurora-offline-sync` event, reads the `outbox` store
   (IndexedDB version 3), POSTs each entry, removes it on success, keeps it on conflict or failure,
   tells open pages through a `navigator.serviceWorker` message, and rejects the sync promise for a
-  transient failure below the entry's retry cap so the browser retries later.
+  transient failure below the entry's retry cap so the browser retries later. The worker caches
+  same-origin static assets and cacheable HTML navigations for offline use; plugin content stays
+  network-first with the cache as fallback. It does not cache requests with `Authorization` or
+  `cache: 'no-store'`, responses marked `Cache-Control: no-store` or `private` (or carrying
+  `Set-Cookie`, `WWW-Authenticate` or a `Vary` of `*`, `Cookie` or `Authorization`), or API and
+  other dynamic non-navigation GETs. Send `Cache-Control: no-store` or `private` on private HTML
+  pages that must not be stored.
 
 ## Version compare plugin
 

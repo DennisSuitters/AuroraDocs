@@ -159,7 +159,7 @@ Bearer token. In demo mode with no token, the route is open like the relay.
 | `ALLOWED_ORIGIN` | Exact page origin allowed to connect, such as `http://127.0.0.1:8080`. Default: the request `Host` over `http://` or `https://`. |
 
 `GET /health` reports `{ ok, service, clients, auth, users, storage: { ok, writable } }` without
-room names, document content or file paths.
+room names, document content or file paths. Other HTTP methods return `426`.
 
 ## Contract and limits
 

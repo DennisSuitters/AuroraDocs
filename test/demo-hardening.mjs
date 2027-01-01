@@ -3,6 +3,7 @@
 // servers with AURORA_SAVE_REQUIRE_AUTH=1 and AURORA_REVISIONS_REQUIRE_AUTH=1 plus a fixture
 // user map, logs in as two users, and proves they cannot touch each other's documents or
 // revisions while each can still use their own.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
@@ -54,6 +55,8 @@ return [
     'users' => [
         'alice' => ['id' => 'alice', 'name' => 'Alice', 'role' => 'editor', 'password' => password_hash('alice-pass', PASSWORD_DEFAULT)],
         'bob' => ['id' => 'bob', 'name' => 'Bob', 'role' => 'editor', 'password' => password_hash('bob-pass', PASSWORD_DEFAULT)],
+        'email-user' => ['id' => 'alice@example.com', 'name' => 'Email Alice', 'role' => 'editor', 'password' => password_hash('email-pass', PASSWORD_DEFAULT)],
+        'score-user' => ['id' => 'alice_example_com', 'name' => 'Score Alice', 'role' => 'editor', 'password' => password_hash('score-pass', PASSWORD_DEFAULT)],
     ],
     'loginRateLimit' => 3,
     'loginRateWindow' => 60,
@@ -151,8 +154,13 @@ function revisionPost(fields, headers) {
   return fetch(base + '/revisions/index.php', { method: 'POST', body: form, headers: headers || {} });
 }
 
-const aliceFile = path.join(ROOT, 'filemanager', 'saved', 'alice', idPrefix + '-doc.html');
-const bobFile = path.join(ROOT, 'filemanager', 'saved', 'bob', idPrefix + '-doc.html');
+const ownerKey = (id) => crypto.createHash('sha256').update(id).digest('hex');
+const aliceDir = ownerKey('alice');
+const bobDir = ownerKey('bob');
+const emailDir = ownerKey('alice@example.com');
+const scoreDir = ownerKey('alice_example_com');
+const aliceFile = path.join(ROOT, 'filemanager', 'saved', aliceDir, idPrefix + '-doc.html');
+const bobFile = path.join(ROOT, 'filemanager', 'saved', bobDir, idPrefix + '-doc.html');
 
 try {
   server = spawn('php', ['-S', '127.0.0.1:' + port], {
@@ -259,6 +267,25 @@ try {
     /Alice field save/.test(fs.readFileSync(aliceFile, 'utf8')) && fs.existsSync(bobFile)
       && /Bob overwrite attempt/.test(fs.readFileSync(bobFile, 'utf8')),
     fs.readFileSync(aliceFile, 'utf8').slice(0, 80));
+
+  const emailLogin = await login('/filemanager/save.php', 'email-user', 'email-pass');
+  const scoreLogin = await login('/filemanager/save.php', 'score-user', 'score-pass');
+  check('two users whose ids sanitise alike can both log in',
+    emailLogin.res.status === 200 && scoreLogin.res.status === 200,
+    emailLogin.res.status + ' / ' + scoreLogin.res.status);
+  const sharedId = idPrefix + '-shared';
+  const emailSave = await savePost(sharedId, '<p>Email owner</p>',
+    { Cookie: emailLogin.cookie, 'X-Aurora-CSRF': emailLogin.json.csrfToken });
+  const scoreSave = await savePost(sharedId, '<p>Score owner</p>',
+    { Cookie: scoreLogin.cookie, 'X-Aurora-CSRF': scoreLogin.json.csrfToken });
+  const emailFile = path.join(ROOT, 'filemanager', 'saved', emailDir, sharedId + '.html');
+  const scoreFile = path.join(ROOT, 'filemanager', 'saved', scoreDir, sharedId + '.html');
+  check('user ids with punctuation get separate owner folders',
+    emailSave.status === 200 && scoreSave.status === 200 && emailDir !== scoreDir
+      && fs.existsSync(emailFile) && fs.existsSync(scoreFile)
+      && /Email owner/.test(fs.readFileSync(emailFile, 'utf8'))
+      && /Score owner/.test(fs.readFileSync(scoreFile, 'utf8')),
+    emailSave.status + '/' + scoreSave.status + ' ' + emailDir + ' ' + scoreDir);
 
   // ---------- revisions endpoint: session, CSRF and ownership ----------
   const revNoLogin = await revisionPost({ id: '1', t: 'articles', c: 'body', a: 'list' });
@@ -375,11 +402,13 @@ try {
   check('demo hardening servers run', false, err && err.stack ? err.stack : String(err));
 } finally {
   if (server) killed(server);
-  for (const dir of ['alice', 'bob']) {
+  for (const dir of [aliceDir, bobDir, emailDir, scoreDir]) {
     const folder = path.join(ROOT, 'filemanager', 'saved', dir);
-    for (const suffix of ['-doc.html', '-doc.markup', '-doc.markup.json', '-doc.lock']) {
-      try { fs.unlinkSync(path.join(folder, idPrefix + suffix)); } catch (e) { /* absent */ }
-    }
+    try {
+      for (const name of fs.readdirSync(folder)) {
+        if (name.startsWith(idPrefix)) fs.unlinkSync(path.join(folder, name));
+      }
+    } catch (e) { /* absent */ }
     try { fs.rmdirSync(folder); } catch (e) { /* not empty or absent */ }
   }
   try { fs.rmSync(tempDir, { recursive: true, force: true }); } catch (e) { /* best effort */ }

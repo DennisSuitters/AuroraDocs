@@ -138,6 +138,17 @@ Complete every item that applies before untrusted writers or visitors reach the 
 - For user-uploaded or generated HTML previews, isolate the document in a sandboxed frame or a
   separate origin with its own restrictive policy.
 
+### Keep private pages out of the offline cache
+
+- If you register `sw/aurora-offline-sw.js`, send `Cache-Control: no-store` or `private` on every
+  private HTML page and API response. The worker caches same-origin static assets and cacheable
+  HTML navigations. It skips requests with `Authorization` or `cache: 'no-store'`, responses with
+  `Cache-Control: no-store`/`private`, `Set-Cookie`, `WWW-Authenticate`, or a `Vary` of `*`,
+  `Cookie` or `Authorization`, and API or other dynamic non-navigation GETs. A private HTML page
+  without those headers can still be stored for offline use.
+- Do not register the worker on shared devices when private pages must not remain in browser
+  storage; clear site data when the session ends.
+
 ### Guard outbound fetches and stored content
 
 - Keep plugin and server requests cookie-free unless a feature explicitly needs same-origin cookies.

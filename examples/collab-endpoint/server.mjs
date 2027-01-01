@@ -606,7 +606,14 @@ async function handleRequest(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   const isWrite = method !== 'GET' && method !== 'HEAD';
 
-  if (method === 'GET' && pathname === '/health') {
+  if (pathname === '/health') {
+    if (method !== 'GET') {
+      sendJson(res, 426, {
+        ok: false,
+        error: 'Use GET /health, a WebSocket connection with ?room=<name>, or GET/POST /snapshot?room=<name>'
+      });
+      return;
+    }
     sendJson(res, 200, {
       ok: true, service: 'aurora-collab', clients: clients.size,
       auth: AUTH_CONFIGURED ? 'required' : 'demo', users: USERS.size,

@@ -3,6 +3,7 @@
 // control, and inspects the cache entries and their bytes.
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 
@@ -164,6 +165,56 @@ const offlineContent = await p.evaluate(async () => {
 });
 await ctx.setOffline(false);
 check('cached plugin content is still served offline', offlineContent === 9, String(offlineContent));
+
+// The cache policy, checked directly on the worker functions: private or no-store material must
+// never enter the app-shell cache, even when the path looks like a static asset.
+const workerSource = fs.readFileSync(path.join(ROOT, 'sw', 'aurora-offline-sw.js'), 'utf8');
+const workerScope = { self: { addEventListener() {} }, caches: {}, URL, Response, Headers, console };
+vm.createContext(workerScope);
+vm.runInContext(workerSource, workerScope);
+const headerSet = (headers) => new Headers(headers);
+const cacheableResponse = (headers = {}, type = 'basic', ok = true) =>
+  workerScope.responseIsCacheable({ ok, type, headers: headerSet(headers) });
+const cacheableRequest = (headers = {}, cache = 'default') =>
+  workerScope.requestUsesCache({ cache, headers: headerSet(headers) });
+check('the cache policy skips Authorization requests and no-store fetches',
+  cacheableRequest() && !cacheableRequest({ authorization: 'Bearer token' }) && !cacheableRequest({}, 'no-store'));
+check('the cache policy skips private, no-store and uncacheable response headers',
+  cacheableResponse()
+    && !cacheableResponse({ 'cache-control': 'no-store' })
+    && !cacheableResponse({ 'cache-control': 'private, max-age=60' })
+    && !cacheableResponse({ 'set-cookie': 'sid=1; HttpOnly' })
+    && !cacheableResponse({ 'www-authenticate': 'Basic' })
+    && !cacheableResponse({ vary: '*' })
+    && !cacheableResponse({ vary: 'Accept-Encoding, Cookie' })
+    && !cacheableResponse({ vary: 'Authorization' })
+    && !cacheableResponse({}, 'opaque')
+    && !cacheableResponse({}, 'basic', false));
+
+// Dynamic and non-static responses must stay out of the app-shell cache.
+const probeFile = path.join(ROOT, '_sw-probe.json');
+fs.writeFileSync(probeFile, '{"private":true}');
+try {
+  const probe = await p.evaluate(async (version) => {
+    const response = await fetch('/_sw-probe.json');
+    const text = await response.text();
+    const c = await caches.open(version);
+    return { ok: response.ok, text, cached: !!(await c.match('/_sw-probe.json')) };
+  }, version);
+  check('a non-static JSON response is not stored in the app-shell cache',
+    probe.ok && /private/.test(probe.text) && probe.cached === false, JSON.stringify(probe));
+  await ctx.setOffline(true);
+  const probeOffline = await p.evaluate(async () => {
+    try {
+      const response = await fetch('/_sw-probe.json');
+      return { ok: response.ok, status: response.status };
+    } catch (e) { return { error: true }; }
+  });
+  await ctx.setOffline(false);
+  check('a non-static response is not served from the cache offline', !probeOffline.ok, JSON.stringify(probeOffline));
+} finally {
+  try { fs.unlinkSync(probeFile); } catch (e) { /* best effort */ }
+}
 
 await p.evaluate(async (version) => { await caches.delete(version); }, version);
 await b.close();

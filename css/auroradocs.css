@@ -373,7 +373,7 @@
 .aurora-touch-selection { position: absolute; z-index: 6; min-height: 44px; padding: 4px 10px; border: 1px solid var(--aurora-border); border-radius: 999px; background: var(--aurora-bg); color: var(--aurora-fg); box-shadow: 0 3px 12px rgba(0,0,0,.16); font: 12px/1.2 var(--aurora-font); }
 .aurora-touch-selection[hidden] { display: none; }
 @media (max-width: 640px) {
-  .aurora-dialog { max-width: calc(100vw - 8px); margin: auto auto 0; }
+  .aurora-dialog { max-width: calc(100vw - 8px); max-height: calc(100dvh - 8px); margin: auto auto 0; }
   .aurora-contextmenu { left: 0 !important; right: 0 !important; bottom: 0 !important; top: auto !important; width: 100%; max-height: 60dvh; overflow: auto; border-radius: 12px 12px 0 0; padding-bottom: max(8px, env(safe-area-inset-bottom)); box-sizing: border-box; }
   .aurora-dialog .aurora-dialog-box { max-height: calc(100dvh - 8px); border-radius: 12px 12px 0 0; }
   /* The mobile field size is a default in the same low-priority layer as the rest. */
@@ -442,7 +442,7 @@
 .aurora-toolbar.aurora-side-panel .aurora-btn-color .aurora-btn-text,
 .aurora-toolbar.aurora-side-panel .aurora-toolbar-more .aurora-btn-text { display: none; }
 .aurora-toolbar.aurora-side-panel .aurora-toolbar-more::before { content: '⋯'; font-size: 17px; }
-.aurora-toolbar.aurora-side-panel .aurora-btn { width: 100%; flex-shrink: 0; }
+.aurora-toolbar.aurora-side-panel .aurora-btn { width: 100%; flex-shrink: 0; padding-inline: 4px; }
 /* The block-type button has no icon, so its label is its only content. In the panel it shows the paragraph
    symbol instead of text that would spill out of the 46px column. */
 .aurora-toolbar.aurora-side-panel .aurora-btn[data-cmd="blockType"] .aurora-btn-text { display: none; }
@@ -1302,10 +1302,10 @@ code { overflow-wrap: anywhere; }
   .aurora-search-bar input:not([type="checkbox"]) { flex: 1 1 96px; width: auto; min-width: 96px; max-width: 130px; }
   .aurora-search-bar button { flex: 0 0 auto; }
 }
-/* The checkbox keeps its natural size; only the text and search fields take the 130px width above. */
-.aurora-search-bar input[type="checkbox"] { width: auto; min-width: 0; padding: 0; margin: 0 3px 0 0; border: 0; background: none; flex: 0 0 auto; }
-.aurora-search-bar button { font: inherit; padding: 1px 6px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); cursor: pointer; }
-.aurora-search-bar label { display: inline-flex; flex: 0 0 auto; width: auto; white-space: nowrap; gap: 3px; align-items: center; color: var(--aurora-fg); }
+/* The checkbox is a 24px touch target; only the text and search fields take the 130px width above. */
+.aurora-search-bar input[type="checkbox"] { width: 24px; height: 24px; min-width: 0; padding: 0; margin: 0 3px 0 0; border: 0; background: none; flex: 0 0 auto; }
+.aurora-search-bar button { font: inherit; padding: 1px 6px; border: 1px solid var(--aurora-border); border-radius: 3px; background: var(--aurora-bg); color: var(--aurora-fg); cursor: pointer; min-width: 24px; min-height: 24px; }
+.aurora-search-bar label { display: inline-flex; flex: 0 0 auto; width: auto; min-height: 24px; white-space: nowrap; gap: 3px; align-items: center; color: var(--aurora-fg); }
 .aurora-mention-list .aurora-popover-item[aria-selected="true"] { background: var(--aurora-btn-active); }
 .aurora-slash-list .aurora-popover-item[aria-selected="true"] { background: var(--aurora-btn-active); }
 
@@ -1589,6 +1589,7 @@ code { overflow-wrap: anywhere; }
 }
 @media (pointer: coarse) {
   .aurora-btn { min-width: 40px; height: 40px; }
+  .aurora-toolbar .aurora-menubtn { min-height: 44px; }
   .aurora-dialog button { min-height: 44px; }
   @layer aurora.fields {
     :where(.aurora-dialog input, .aurora-dialog select, .aurora-dialog textarea) { min-height: 44px; }

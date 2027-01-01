@@ -99,7 +99,7 @@ export function renderMarkdown(markdown, options = {}) {
       i += 2;
       const body = [];
       while (i < lines.length && /^\s*\|/.test(lines[i])) body.push(cells(lines[i++]));
-      html.push('<div class="table-wrap"><table><thead><tr>' +
+      html.push('<div class="table-wrap" tabindex="0"><table><thead><tr>' +
         head.map((c) => '<th scope="col">' + inline(c, link) + '</th>').join('') +
         '</tr></thead><tbody>' +
         body.map((r) => '<tr>' + r.map((c) => '<td>' + inline(c, link) + '</td>').join('') + '</tr>').join('') +
@@ -175,7 +175,8 @@ export const PAGE_CSS = `
   body > nav summary { cursor: pointer; font-size: 14px; white-space: nowrap; }
   body > nav summary[aria-current] { color: var(--accent); font-weight: 600; }
   body > nav details > div { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 5; display: flex; flex-direction: column; gap: .15rem; min-width: 11rem; padding: .4rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .14); }
-  main { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; }
+  body > nav details:not([open]) > div { display: none; }
+  main { max-width: 900px; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; overflow-wrap: anywhere; }
   h1 { font-size: 2rem; line-height: 1.2; margin: 1.5rem 0 .75rem; }
   h2 { font-size: 1.4rem; margin: 2.25rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
   h3 { font-size: 1.1rem; margin: 1.5rem 0 .4rem; }
@@ -187,6 +188,7 @@ export const PAGE_CSS = `
   pre code { background: none; padding: 0; }
   blockquote { margin: 1rem 0; padding: .25rem 0 .25rem 1rem; border-left: 3px solid var(--line); color: var(--muted); }
   .table-wrap { overflow-x: auto; }
+  .table-wrap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   table { border-collapse: collapse; font-size: 14px; margin: 1rem 0; width: 100%; }
   th, td { border: 1px solid var(--line); padding: .35rem .55rem; text-align: left; vertical-align: top; }
   /* An index row can be a bookmark target: a moved section's old anchor lands on it, so say which row. */
@@ -220,7 +222,7 @@ export const PAGE_CSS = `
   .search-results p { margin: .15rem 0 0; color: var(--muted); font-size: 14px; }
   .search-meta { color: var(--muted); font-size: 14px; }
   .doc-meta { margin: 2.5rem 0 0; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
-  mark { background: rgba(250, 204, 21, .45); color: inherit; }
+  mark { background: #fde68a; color: #1f2328; }
   /* The library ships no tooltip CSS so a CMS keeps its own; these docs pages show the editor's
      data-tooltip labels themselves. */
   [data-tooltip] { position: relative; }

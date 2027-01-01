@@ -8487,6 +8487,9 @@
   /** Folds trailing commands into a More menu when the flat bar would take too many rows. */
   P._layoutFlatToolbar = function () {
     if (this._ribbonOn() || !this._flatGroups || !this._flatMore || this._toolbarGroups() || this.options.toolbarOverflow === 'wrap') return;
+    // A capped side toolbar scrolls vertically; folding it by horizontal row count hid almost
+    // every command behind More instead of letting the column scroll.
+    if (this.options.placement === 'left' || this.options.placement === 'right') return;
     var width = this.toolbar.clientWidth;
     var maxRows = width && width <= 520 ? 1 : width && width <= 900 ? 2 : 0;
     this._flatGroups.forEach(function (g) {
@@ -9858,14 +9861,21 @@
     // toolbar. Measuring the whole bar instead put panels far from their buttons (see the placement check).
     var ar = anchor.getBoundingClientRect();
     var wantAbove = this.options.placement === 'bottom';
+    // On a bottom toolbar the button sits inside the bar padding. Keep the panel close to its
+    // button but above the bar edge too, so it does not cover the toolbar border.
+    var anchorGap = GAP;
+    if (wantAbove && this.toolbar) {
+      var barRect = this.toolbar.getBoundingClientRect();
+      anchorGap = Math.max(GAP, Math.min(8, ar.top - barRect.top - 1));
+    }
     // Cap height to the space on the preferred side first, so a long list still fits there.
     var roomBelow = vh - ar.bottom - GAP - MARGIN;
-    var roomAbove = ar.top - GAP - MARGIN;
+    var roomAbove = ar.top - anchorGap - MARGIN;
     var roomSide = wantAbove ? roomAbove : roomBelow;
     if (roomSide > 0 && pop.offsetHeight > roomSide) pop.style.maxHeight = Math.max(120, roomSide) + 'px';
     var h = pop.offsetHeight;
     var below = ar.bottom + GAP;
-    var above = ar.top - GAP - h;
+    var above = ar.top - anchorGap - h;
     var top = wantAbove ? ((above >= MARGIN || roomBelow < h) ? above : below)
       : ((below + h <= vh - MARGIN || roomAbove < h) ? below : above);
     pop.style.top = Math.max(MARGIN, Math.min(top, vh - h - MARGIN)) + 'px';

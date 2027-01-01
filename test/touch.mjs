@@ -52,7 +52,15 @@ try {
   const html = await p.evaluate(() => window.ed.getHTML());
   check('a touch tap on Bold formats the selection', /<(strong|b)>/.test(html), html.slice(0, 120));
 
-  await p.tap('button[data-cmd="table"]');
+  // Narrow phone bars fold trailing commands into More, so open that menu when Table is folded.
+  const tableVisible = await p.locator('button[data-cmd="table"]').isVisible().catch(() => false);
+  if (tableVisible) {
+    await p.tap('button[data-cmd="table"]');
+  } else {
+    await p.tap('.aurora-toolbar-more');
+    await p.waitForSelector('.aurora-more-item[data-cmd="table"]', { timeout: 3000 });
+    await p.tap('.aurora-more-item[data-cmd="table"]');
+  }
   await p.waitForSelector('dialog.aurora-dialog[data-modal="table"], .aurora-dialog[data-modal="table"]', { timeout: 3000 }).catch(() => {});
   const opened = await p.evaluate(() => {
     const dlg = document.querySelector('.aurora-dialog[data-modal="table"]');

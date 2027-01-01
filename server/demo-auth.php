@@ -178,12 +178,11 @@ function aurora_auth_user(): ?array
     ];
 }
 
-/** A filesystem-safe key for the signed-in user's storage area. */
+/** A collision-resistant, filesystem-safe key for the signed-in user's storage area. */
 function aurora_auth_owner_key(array $user): string
 {
-    $key = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string)($user['id'] ?? ''));
-    if ($key === '' || $key === null) $key = 'user';
-    return substr($key, 0, 80);
+    $id = (string)($user['id'] ?? '');
+    return hash('sha256', $id === '' ? 'user' : $id);
 }
 
 /** Returns the per-session CSRF token, creating it on first use. */

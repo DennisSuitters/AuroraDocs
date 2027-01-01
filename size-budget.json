@@ -9850,7 +9850,7 @@
     "dist/auroradocs.lite.js": {
       "maxBrotliRatio": 0.3,
       "gzip": {
-        "ceiling": 207.9,
+        "ceiling": 208,
         "floor": 1,
         "history": [
           {
@@ -10295,6 +10295,12 @@
             "ceiling": 207.9,
             "measured": 206,
             "reason": "manual screen-reader pass fixes and accessibility pass record"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 208,
+            "measured": 206.91,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -15519,7 +15525,7 @@
         "dist/auroradocs.min.css"
       ],
       "gzip": {
-        "ceiling": 148.8,
+        "ceiling": 148.9,
         "floor": 1.5,
         "history": [
           {
@@ -15880,6 +15886,12 @@
             "ceiling": 148.8,
             "measured": 146.4,
             "reason": "modern toolbar styling and overflow menu fixes"
+          },
+          {
+            "date": "2027-01-01",
+            "ceiling": 148.9,
+            "measured": 147.3,
+            "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
           }
         ]
       },
@@ -17599,9 +17611,9 @@
     "maxMB": 4,
     "maxFiles": 330,
     "pluginPages": {
-      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening. The total rose to 925 KB and the wire ceiling to 192.5 KB for shared CSP metadata, the network request helper and the generated plugin CSP table. The 1.0.2 follow-up batch raised the per-page limit to 12.8 KB and the total to 930 KB for the permission column and regenerated demo metadata, and the German example sample limit to 354 KB brotli for the rebuilt editor bundle.",
+      "$comment": "The 80 generated plugin pages and their demos. Each loads the whole editor, so this is the heaviest page family on the site and the one no per-root-page ceiling covered. The wire ceiling rose to 132 KB for the fullscreen style-context preservation, then to 133 KB when the email template card styles and image-picker code joined every demo's stylesheet and core, then to 136 KB for the rebuilt email export, and to 148 KB for the eight CMS follow-up plugin pages. The total rose to 440 KB for the three CMS demo pages and their media SVGs, then to 540 KB for the eight follow-up pages, to 545 KB for their new options and API notes, to 552 KB for the checklist page, and to 557 KB for its saved-HTML button, to 680 KB for the twelve authoring plugin pages, and to 695 KB for the lorem ipsum page. The wire ceiling rose to 187.5 KB for the follow-up batch (full plugin API types, search and typography core work, formatting tracking and plugin features). The wire ceiling rose to 137 KB for the fullscreen grip button in the core. The wire ceiling is 137.5 KB for the phone fullscreen strip, its exit button and the touch selection bar. It is 138.5 KB with the toast notifications in the core, and 139 KB with the four corners, the theme on each card, the fair card cap, the paused countdown, the short-screen fit and the stack cleanup. It is 140 KB with the rest of the toast follow-ups: duplicate folding, tags, clear-all, a remaining-time pause, length-based timeouts, phone stacking, print and forced colours, 141 KB when the toast project moved to vendors/aurora-toasts, 143 KB for the toast follow-up batch, and 144 KB for the next toast follow-ups: editor controls, callbacks, order, card variables, touch actions, line breaks and the ESM Toastr entry, 147 KB for the focus, history, per-card, action, labels, hub and keyboard follow-up batch, to 148 KB for the built AuroraToasts files, to 149 KB for the seven new authoring plugins and their dialog and content styles, and to 151 KB for the print document paginator that shows page numbers in Chrome, and to 152 KB for splitting tall list items and table rows inside their list and table wrappers. It is 157 KB with the footnote editing and searchable named emoji picker, and 162.5 KB for the larger emoji list and tone controls. The total rose to 848 KB for the seven new plugin pages: watermark, QR code, timeline, reading time, text to speech, sign-off and table of authorities. The wire ceiling is 170 KB for the seven writing plugin follow-ups and the core print and speech highlight rules. The total rose to 900 KB for the four new plugins (dictation, data table, image annotation and audio note) and the five plugin improvement pages. The wire ceiling is 170.5 KB for the checklist item labels, the citation clear confirmation, the forced-colours borders and the icon owner and mirror metadata. The total rose to 915 KB for the section numbers plugin page, the citation styles text and the table of contents commands. The wire ceiling is 172.5 KB for the sanitizer link guards and the collaboration and template preview hardening. The total rose to 925 KB and the wire ceiling to 192.5 KB for shared CSP metadata, the network request helper and the generated plugin CSP table. The 1.0.2 follow-up batch raised the per-page limit to 12.8 KB and the total to 930 KB for the permission column and regenerated demo metadata, and the German example sample limit to 354 KB brotli for the rebuilt editor bundle. The accessibility follow-up raised the total to 950 KB for the focusable table wrappers, wrapped narrow-page prose and hidden closed navigation menus that every generated page now carries.",
       "maxPageKB": 12.8,
-      "maxTotalKB": 930,
+      "maxTotalKB": 950,
       "maxFiles": 6,
       "wireKB": 195.5
     },
@@ -19021,7 +19033,7 @@
       },
       "shortcuts.html": {
         "htmlKB": {
-          "ceiling": 17.2,
+          "ceiling": 17.4,
           "floor": 0.3,
           "history": [
             {
@@ -19047,13 +19059,19 @@
               "ceiling": 17.2,
               "measured": 16.66,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 17.4,
+              "measured": 17.09,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
       },
       "recipes.html": {
         "htmlKB": {
-          "ceiling": 24.3,
+          "ceiling": 24.5,
           "floor": 0.5,
           "history": [
             {
@@ -19115,6 +19133,12 @@
               "ceiling": 24.3,
               "measured": 23.58,
               "reason": "Document the server sanitizer allowYouTube option"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 24.5,
+              "measured": 23.93,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -19275,7 +19299,7 @@
       },
       "plugins.html": {
         "htmlKB": {
-          "ceiling": 37.4,
+          "ceiling": 37.7,
           "floor": 0.2,
           "history": [
             {
@@ -19415,13 +19439,19 @@
               "ceiling": 37.4,
               "measured": 37.02,
               "reason": "section numbering, citation styles, TOC page numbers, shared helpers and the forms builder chunk"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 37.7,
+              "measured": 37.41,
+              "reason": "docs table wrappers add keyboard focus attributes"
             }
           ]
         }
       },
       "frameworks.html": {
         "htmlKB": {
-          "ceiling": 14.2,
+          "ceiling": 14.4,
           "floor": 0.2,
           "history": [
             {
@@ -19453,6 +19483,12 @@
               "ceiling": 14.2,
               "measured": 13.75,
               "reason": "the markup profiles and the moved plugin sections"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 14.4,
+              "measured": 14.14,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -19705,7 +19741,7 @@
       },
       "a11y.html": {
         "htmlKB": {
-          "ceiling": 24.7,
+          "ceiling": 25.1,
           "floor": 0.2,
           "history": [
             {
@@ -19761,6 +19797,18 @@
               "ceiling": 24.7,
               "measured": 23.6,
               "reason": "manual screen-reader pass fixes and accessibility pass record"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 24.9,
+              "measured": 24.66,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 25.1,
+              "measured": 24.87,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -21596,7 +21644,7 @@
       },
       "plugin-reference.html": {
         "htmlKB": {
-          "ceiling": 247.2,
+          "ceiling": 247.5,
           "floor": 0.5,
           "history": [
             {
@@ -21952,6 +22000,12 @@
               "ceiling": 247.2,
               "measured": 245.8,
               "reason": "1.0.2 review fixes: docs cover demo auth, collab CSRF, offline outbox and eviction, and Python sanitizer"
+            },
+            {
+              "date": "2027-01-01",
+              "ceiling": 247.5,
+              "measured": 246.95,
+              "reason": "floor repair: the measurement moved inside the floor, not past the ceiling"
             }
           ]
         }
@@ -21976,9 +22030,9 @@
       "maxFileKB": 420
     },
     "sw": {
-      "maxKB": 13,
-      "maxFileKB": 13,
-      "$comment": "The offline worker grew in 1.0.2 when it gained the outbox Background Sync handler beside the app-shell cache."
+      "maxKB": 15,
+      "maxFileKB": 15,
+      "$comment": "The offline worker grew in 1.0.2 when it gained the outbox Background Sync handler beside the app-shell cache, and to 15 KB for the cache policy that keeps API, authenticated and no-store responses out of the app shell."
     },
     "plugins/templates/content": {
       "maxKB": 16,
